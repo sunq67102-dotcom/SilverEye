@@ -12,6 +12,8 @@ import com.silvereye.app.model.AudioResult
 import com.silvereye.app.model.AudioWindowDetail
 import com.silvereye.app.model.CalibrationConfig
 import com.silvereye.app.model.FusionVerdict
+import com.silvereye.app.model.MediaElementBox
+import com.silvereye.app.model.PageElementScore
 import com.silvereye.app.model.TextResult
 import com.silvereye.app.model.VerdictLevel
 import com.silvereye.app.model.VisionFrameDetail
@@ -201,6 +203,167 @@ class SilverEyeOrtEngine(private val context: Context) {
             }
         }
         return Pair(prep.quality, out)
+    }
+
+    /**
+     * 基于无障碍 DOM 树的页面多元素精细拆解与显著度加权视觉鉴伪引擎：
+     * - 对屏幕内每个有效视觉元素（图片/视频）分别去白边裁剪并独立推理，彻底避免 UI 稀释与多图互相干扰；
+     * - 显著度权重 w_i ∝ 可视面积 × 中心权重 × 画面清晰度；
+     * - 采用「加权均值 45% + 显著主体峰值 55%」融合，同时输出每个元素的独立得分与精准全屏归一化坐标供开发者红框标注！
+     */
+    fun inferPageElements(
+        frame: Bitmap,
+        mediaElements: List<MediaElementBox>,
+        dualViewMode: PerformanceTier.DualViewMode,
+        maxElements: Int = 4,
+    ): VisionResult {
+        val selected = mediaElements.take(maxElements)
+        val croppedList = mutableListOf<Triple<VisionQuality.CroppedRoi, Float, String>>() // (roi, centerWeight, label)
+
+        for (elem in selected) {
+            val roi = VisionQuality.cropElementWithRefinedBounds(frame, elem)
+            if (roi != null) {
+                val tag = when {
+                    elem.classHint.contains("Video", true) || elem.classHint.contains("Surface", true) ||
+                        elem.classHint.contains("Texture", true) || elem.classHint.contains("Player", true) -> "视频"
+                    else -> "图片"
+                }
+                croppedList.add(Triple(roi, elem.centerWeight, tag))
+            }
+        }
+
+        // 若无障碍未捕获任何媒体控件，无缝回退到极速投影 ROI 裁边单元素
+        if (croppedList.isEmpty()) {
+            val fallback = VisionQuality.extractFallbackRoiWithBounds(frame)
+            croppedList.add(Triple(fallback, 1.0f, "画面"))
+        }
+
+        val feats = mutableListOf<FloatArray>()
+        val logits = mutableListOf<Float>()
+        val avails = mutableListOf<Float>()
+        val rawWeights = mutableListOf<Float>()
+        val details = mutableListOf<VisionFrameDetail>()
+        val elemMeta = mutableListOf<Triple<VisionQuality.CroppedRoi, Float, String>>() // (roi, areaRatio, label)
+        var anyDualView = false
+
+        try {
+            croppedList.forEachIndexed { idx, (roi, centerW, label) ->
+                val bmp = roi.bitmap
+                val (qFull, fullOut) = runSingleVisionBitmap(bmp)
+                val (fFull, lvFull, avFull) = fullOut
+                val pFull = sigmoid(lvFull / calibration.T_vs)
+
+                var lvFinal = lvFull
+                var featFinal = fFull
+                var avFinal = avFull
+                var pCrop: Float? = null
+
+                // 单元素大图或高疑元素在允许时触发双视角高清局部裁切，多图并行时控制单帧总延时 <= 70ms
+                val shouldCrop = (croppedList.size == 1) && when (dualViewMode) {
+                    PerformanceTier.DualViewMode.ALWAYS_ON -> true
+                    PerformanceTier.DualViewMode.ADAPTIVE -> pFull >= 0.28f
+                    PerformanceTier.DualViewMode.OFF -> false
+                }
+                if (shouldCrop) {
+                    val cropBmp = VisionQuality.extractNativeCenterCrop(bmp)
+                    if (cropBmp != null) {
+                        val (_, cropOut) = runSingleVisionBitmap(cropBmp)
+                        val (fCrop, lvCrop, avCrop) = cropOut
+                        cropBmp.recycle()
+                        pCrop = sigmoid(lvCrop / calibration.T_vs)
+                        lvFinal = 0.45f * lvFull + 0.55f * max(lvFull, lvCrop)
+                        featFinal = FloatArray(192) { i -> 0.5f * (fFull[i] + fCrop[i]) }
+                        avFinal = 0.5f * (avFull + avCrop)
+                        anyDualView = true
+                    }
+                }
+
+                val areaRatio = ((roi.normRight - roi.normLeft) * (roi.normBottom - roi.normTop)).coerceIn(0.01f, 1.0f)
+                val wRaw = areaRatio * centerW * max(0.25f, avFinal)
+
+                feats.add(featFinal)
+                logits.add(lvFinal)
+                avails.add(avFinal)
+                rawWeights.add(wRaw)
+                elemMeta.add(Triple(roi, areaRatio, label))
+
+                details.add(
+                    VisionFrameDetail(
+                        index = idx + 1,
+                        timeSec = 0f,
+                        probSingle = sigmoid(lvFinal / calibration.T_vs),
+                        probFull = pFull,
+                        probCrop = pCrop,
+                        quality = qFull.metrics,
+                        thumbnail = null,
+                    ),
+                )
+            }
+        } finally {
+            for ((roi, _, _) in croppedList) {
+                if (roi.bitmap !== frame) roi.bitmap.recycle()
+            }
+        }
+
+        if (logits.isEmpty()) {
+            return VisionResult(false, FloatArray(192), 0f, 0f, 0f, false, emptyList(), "未获取到有效画面元素")
+        }
+
+        val wSum = rawWeights.sum().coerceAtLeast(1e-6f)
+        val normWeights = FloatArray(rawWeights.size) { i -> rawWeights[i] / wSum }
+
+        val weightedFeat = FloatArray(192)
+        var weightedLogit = 0f
+        var weightedAvail = 0f
+        var maxSignificantLogit = -1e9f
+        var maxGlobalLogit = -1e9f
+
+        val pageScores = mutableListOf<PageElementScore>()
+        for (i in logits.indices) {
+            val w = normWeights[i]
+            val l = logits[i]
+            val (roi, areaRatio, label) = elemMeta[i]
+            for (d in 0 until 192) weightedFeat[d] += feats[i][d] * w
+            weightedLogit += l * w
+            weightedAvail += avails[i] * w
+            if (l > maxGlobalLogit) maxGlobalLogit = l
+            if ((areaRatio >= 0.06f || w >= 0.22f) && l > maxSignificantLogit) {
+                maxSignificantLogit = l
+            }
+            pageScores.add(
+                PageElementScore(
+                    index = i + 1,
+                    normLeft = roi.normLeft,
+                    normTop = roi.normTop,
+                    normRight = roi.normRight,
+                    normBottom = roi.normBottom,
+                    areaRatio = areaRatio,
+                    weight = w,
+                    prob = sigmoid(l / calibration.T_vs),
+                    logit = l,
+                    label = label,
+                ),
+            )
+        }
+
+        val peakLogit = if (maxSignificantLogit > -1e8f) maxSignificantLogit else maxGlobalLogit
+        // 单元素直接保留自身精确分；多元素采用「加权均值 45% + 显著主体峰值 55%」兼顾全盘与单张高危假图
+        val aggLogit = if (logits.size == 1) {
+            logits[0]
+        } else {
+            0.45f * weightedLogit + 0.55f * max(weightedLogit, peakLogit)
+        }
+
+        return VisionResult(
+            available = true,
+            featV = weightedFeat,
+            logitV = aggLogit,
+            probSingle = sigmoid(aggLogit / calibration.T_vs),
+            availWeight = weightedAvail,
+            usedDualView = anyDualView,
+            frames = details,
+            pageElements = pageScores,
+        )
     }
 
     /**

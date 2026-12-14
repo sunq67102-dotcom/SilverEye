@@ -22,6 +22,31 @@ data class VisionFrameDetail(
     @Transient val thumbnail: Bitmap? = null,
 )
 
+/** 无障碍 DOM 树提取出的单个屏幕视觉媒体元素（归一化全屏坐标 0..1）。 */
+data class MediaElementBox(
+    val normLeft: Float,
+    val normTop: Float,
+    val normRight: Float,
+    val normBottom: Float,
+    val areaRatio: Float,
+    val centerWeight: Float,
+    val classHint: String,
+)
+
+/** 单个页面视觉元素经 SilverEye 视觉分支精检后的独立得分与最终去白边坐标（供加权聚合与开发者红框标注）。 */
+data class PageElementScore(
+    val index: Int,
+    val normLeft: Float,
+    val normTop: Float,
+    val normRight: Float,
+    val normBottom: Float,
+    val areaRatio: Float,
+    val weight: Float,
+    val prob: Float,
+    val logit: Float,
+    val label: String,
+)
+
 data class VisionResult(
     val available: Boolean,
     val featV: FloatArray,
@@ -31,6 +56,7 @@ data class VisionResult(
     val usedDualView: Boolean,
     val frames: List<VisionFrameDetail>,
     val skipReason: String? = null,
+    val pageElements: List<PageElementScore> = emptyList(),
 )
 
 data class AudioWindowDetail(

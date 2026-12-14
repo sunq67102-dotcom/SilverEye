@@ -1,6 +1,7 @@
 package com.silvereye.app.engine
 
 import android.graphics.Bitmap
+import com.silvereye.app.model.MediaElementBox
 import com.silvereye.app.model.VisionQualityMetrics
 import kotlin.math.abs
 import kotlin.math.ln
@@ -252,6 +253,161 @@ object VisionQuality {
         val x0 = max(0, (w - side) / 2)
         val y0 = max(0, ((h - side) * 0.42f).toInt())
         return Bitmap.createBitmap(bitmap, x0, y0, side, side)
+    }
+
+    /** 裁剪出的纯净媒体子图及其精确全屏归一化坐标（供开发者模式像素级精准画框）。 */
+    data class CroppedRoi(
+        val bitmap: Bitmap,
+        val normLeft: Float,
+        val normTop: Float,
+        val normRight: Float,
+        val normBottom: Float,
+    )
+
+    /**
+     * 针对单个无障碍 DOM 媒体元素裁剪出纯净子图，并剥离控件内部可能存在的纯白/纯黑留白边，
+     * 同时返回精确换算回全屏坐标系的归一化框（红框严丝合缝贴紧画面本身）。
+     */
+    fun cropElementWithRefinedBounds(frame: Bitmap, elem: MediaElementBox): CroppedRoi? {
+        val w = frame.width
+        val h = frame.height
+        if (w < 160 || h < 160) return null
+        val x0 = (elem.normLeft * w).roundToInt().coerceIn(0, w - 1)
+        val y0 = (elem.normTop * h).roundToInt().coerceIn(0, h - 1)
+        val x1 = (elem.normRight * w).roundToInt().coerceIn(x0 + 1, w)
+        val y1 = (elem.normBottom * h).roundToInt().coerceIn(y0 + 1, h)
+        val cw = x1 - x0
+        val ch = y1 - y0
+        if (cw < 80 || ch < 80) return null
+
+        val rawCrop = runCatching { Bitmap.createBitmap(frame, x0, y0, cw, ch) }.getOrNull() ?: return null
+        // 对控件内部也做一次轻量去纯白/纯黑边精修（解决小红书全宽 ImageView 左右自带白边问题）
+        val trimRect = computeTrimMarginsRect(rawCrop, skipTopBotPct = 0.0f)
+        val bx0: Int
+        val by0: Int
+        val bx1: Int
+        val by1: Int
+        if (trimRect != null) {
+            bx0 = x0 + trimRect[0]
+            by0 = y0 + trimRect[1]
+            bx1 = x0 + trimRect[2]
+            by1 = y0 + trimRect[3]
+        } else {
+            bx0 = x0; by0 = y0; bx1 = x1; by1 = y1
+        }
+        rawCrop.recycle()
+
+        // 裁切给模型时微内缩 2.5%：避开卡片圆角阴影与开发者外缘红框像素，杜绝下一帧自激干扰！
+        val bw = bx1 - bx0
+        val bh = by1 - by0
+        val insetX = (bw * 0.025f).roundToInt().coerceAtMost(12)
+        val insetY = (bh * 0.025f).roundToInt().coerceAtMost(12)
+        val sx0 = (bx0 + insetX).coerceIn(0, w - 2)
+        val sy0 = (by0 + insetY).coerceIn(0, h - 2)
+        val swFinal = (bw - insetX * 2).coerceAtLeast(32).coerceAtMost(w - sx0)
+        val shFinal = (bh - insetY * 2).coerceAtLeast(32).coerceAtMost(h - sy0)
+        val finalBmp = runCatching { Bitmap.createBitmap(frame, sx0, sy0, swFinal, shFinal) }.getOrNull() ?: return null
+        // 对外返回精准外框坐标（用于开发者红框严丝合缝贴紧画面边缘）
+        return CroppedRoi(
+            bitmap = finalBmp,
+            normLeft = bx0.toFloat() / w,
+            normTop = by0.toFloat() / h,
+            normRight = bx1.toFloat() / w,
+            normBottom = by1.toFloat() / h,
+        )
+    }
+
+    /** 无障碍未拿到有效元素时的兜底：全屏投影裁出主体画幅并返回精确归一化坐标。 */
+    fun extractFallbackRoiWithBounds(frame: Bitmap): CroppedRoi {
+        val w = frame.width
+        val h = frame.height
+        val rect = computeTrimMarginsRect(frame, skipTopBotPct = 0.06f)
+        if (rect != null) {
+            val (x0, y0, x1, y1) = rect
+            val cropped = runCatching { Bitmap.createBitmap(frame, x0, y0, x1 - x0, y1 - y0) }.getOrNull()
+            if (cropped != null) {
+                return CroppedRoi(cropped, x0.toFloat() / w, y0.toFloat() / h, x1.toFloat() / w, y1.toFloat() / h)
+            }
+        }
+        return CroppedRoi(frame, 0.01f, 0.05f, 0.99f, 0.95f)
+    }
+
+    private fun computeTrimMarginsRect(src: Bitmap, skipTopBotPct: Float): IntArray? {
+        val w = src.width
+        val h = src.height
+        if (w < 140 || h < 140) return null
+
+        val sw = 64
+        val sh = 128
+        val tiny = Bitmap.createScaledBitmap(src, sw, sh, false)
+        val px = IntArray(sw * sh)
+        tiny.getPixels(px, 0, sw, 0, 0, sw, sh)
+        tiny.recycle()
+
+        val isFg = BooleanArray(sw * sh)
+        val rowFg = FloatArray(sh)
+        for (y in 0 until sh) {
+            val rowOff = y * sw
+            var cnt = 0
+            for (x in 0 until sw) {
+                val c = px[rowOff + x]
+                val r = (c shr 16) and 0xFF
+                val g = (c shr 8) and 0xFF
+                val b = c and 0xFF
+                val isWhiteBg = r > 235 && g > 235 && b > 235
+                val isBlackBg = r < 14 && g < 14 && b < 14
+                if (!isWhiteBg && !isBlackBg) {
+                    isFg[rowOff + x] = true
+                    cnt++
+                }
+            }
+            rowFg[y] = cnt.toFloat() / sw.toFloat()
+        }
+
+        val topIgn = (sh * skipTopBotPct).toInt()
+        val botIgn = (sh * (1f - skipTopBotPct)).toInt()
+        var bestS = 0
+        var bestE = 0
+        var curS = -1
+        for (y in topIgn until botIgn) {
+            if (rowFg[y] >= 0.28f) {
+                if (curS == -1) curS = y
+                if (y - curS + 1 > bestE - bestS) {
+                    bestS = curS
+                    bestE = y + 1
+                }
+            } else {
+                curS = -1
+            }
+        }
+        if (bestE - bestS < (sh * 0.22f).toInt()) return null
+
+        val bandH = (bestE - bestS).toFloat()
+        var firstX = -1
+        var lastX = -1
+        for (x in 0 until sw) {
+            var cnt = 0
+            for (y in bestS until bestE) {
+                if (isFg[y * sw + x]) cnt++
+            }
+            if (cnt / bandH >= 0.25f) {
+                if (firstX == -1) firstX = x
+                lastX = x
+            }
+        }
+        if (firstX == -1 || (lastX - firstX + 1) < (sw * 0.25f).toInt()) return null
+
+        val x0 = (firstX * w / sw).coerceIn(0, w - 1)
+        val x1 = ((lastX + 1) * w / sw).coerceIn(x0 + 1, w)
+        val y0 = (bestS * h / sh).coerceIn(0, h - 1)
+        val y1 = (bestE * h / sh).coerceIn(y0 + 1, h)
+        val cw = x1 - x0
+        val ch = y1 - y0
+        val areaRatio = (cw.toFloat() * ch.toFloat()) / (w.toFloat() * h.toFloat())
+        if (cw < 100 || ch < 100 || areaRatio < 0.14f || areaRatio > 0.93f) {
+            return null
+        }
+        return intArrayOf(x0, y0, x1, y1)
     }
 
     /**

@@ -1,12 +1,20 @@
 package com.silvereye.app.service
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Context
 import android.graphics.Rect
+import android.os.Build
+import android.util.DisplayMetrics
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import com.silvereye.app.model.MediaElementBox
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
 
 /**
  * 银龄慧眼无障碍守护服务：
@@ -23,6 +31,7 @@ class SilverEyeAccessibilityService : AccessibilityService() {
         val lastSwitchReason: String = "",
         val extractedScreenText: String = "",
         val primaryMediaBoundsNorm: FloatArray? = null,
+        val mediaElements: List<MediaElementBox> = emptyList(),
         val updatedAtMs: Long = 0L,
     )
 
@@ -129,32 +138,20 @@ class SilverEyeAccessibilityService : AccessibilityService() {
             }
         }
 
-        // 2. 轻量抓取当前窗口的实质标题/商品/描述文字 + 同步定位最大图片/视频媒体控件边界（零额外遍历开销）
+        // 2. 轻量抓取当前窗口实质正文 + 提取屏幕全部可见媒体元素（全屏真实物理分辨率坐标系，零错位）
         val texts = LinkedHashSet<String>()
-        val bestMediaRect = Rect()
-        var bestMediaArea = 0L
-        val dm = resources.displayMetrics
-        val sw = dm.widthPixels.coerceAtLeast(720)
-        val sh = dm.heightPixels.coerceAtLeast(1280)
+        val rawCandidates = mutableListOf<MediaElementBox>()
+        val (sw, sh) = resolveRealScreenSize()
         val screenArea = sw.toLong() * sh.toLong()
         val root = rootInActiveWindow
         if (root != null) {
-            collectVisibleTextAndMedia(root, texts, 0, sw, sh, screenArea) { rect, area ->
-                if (area > bestMediaArea) {
-                    bestMediaArea = area
-                    bestMediaRect.set(rect)
-                }
-            }
+            collectVisibleTextAndMedia(root, texts, 0, sw, sh, screenArea, rawCandidates)
             runCatching { root.recycle() }
         }
-        val normMediaBounds = if (bestMediaArea > 0L) {
-            floatArrayOf(
-                (bestMediaRect.left.toFloat() / sw).coerceIn(0f, 1f),
-                (bestMediaRect.top.toFloat() / sh).coerceIn(0f, 1f),
-                (bestMediaRect.right.toFloat() / sw).coerceIn(0f, 1f),
-                (bestMediaRect.bottom.toFloat() / sh).coerceIn(0f, 1f),
-            )
-        } else null
+        val mediaElements = deduplicateAndRankElements(rawCandidates, maxElements = 4)
+        val normMediaBounds = mediaElements.firstOrNull()?.let {
+            floatArrayOf(it.normLeft, it.normTop, it.normRight, it.normBottom)
+        }
         val merged = texts.joinToString(" ").take(260)
 
         // 3. 隐式信息变更信号：屏幕有效正文文字发生实质变化（汉字集合 Jaccard < 0.45）-> 同步清空防抖！
@@ -190,6 +187,7 @@ class SilverEyeAccessibilityService : AccessibilityService() {
                 lastSwitchReason = switchReason,
                 extractedScreenText = merged,
                 primaryMediaBoundsNorm = normMediaBounds,
+                mediaElements = mediaElements,
                 updatedAtMs = now,
             )
         }
@@ -203,6 +201,23 @@ class SilverEyeAccessibilityService : AccessibilityService() {
         return out
     }
 
+    private fun resolveRealScreenSize(): Pair<Int, Int> {
+        val wm = getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+        if (wm != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val b = wm.maximumWindowMetrics.bounds
+                if (b.width() > 0 && b.height() > 0) return Pair(b.width(), b.height())
+            } else {
+                val dm = DisplayMetrics()
+                @Suppress("DEPRECATION")
+                wm.defaultDisplay.getRealMetrics(dm)
+                if (dm.widthPixels > 0 && dm.heightPixels > 0) return Pair(dm.widthPixels, dm.heightPixels)
+            }
+        }
+        val dm = resources.displayMetrics
+        return Pair(dm.widthPixels.coerceAtLeast(720), dm.heightPixels.coerceAtLeast(1280))
+    }
+
     private fun collectVisibleTextAndMedia(
         node: AccessibilityNodeInfo?,
         out: MutableSet<String>,
@@ -210,13 +225,13 @@ class SilverEyeAccessibilityService : AccessibilityService() {
         sw: Int,
         sh: Int,
         screenArea: Long,
-        onMediaCandidate: (Rect, Long) -> Unit,
+        mediaOut: MutableList<MediaElementBox>,
     ) {
-        if (node == null || depth > 12) return
+        if (node == null || depth > 14) return
         val cls = node.className?.toString() ?: ""
 
-        // 同步定位有效图片/视频主体控件（如小红书图文卡片、朋友圈大图、内嵌播放器）
-        if (MEDIA_CLASS_HINTS.any { cls.contains(it, ignoreCase = true) }) {
+        // 同步收集屏幕内所有可见图片/视频主体控件（过滤头像/小图标/不可见越界控件）
+        if (node.isVisibleToUser && MEDIA_CLASS_HINTS.any { cls.contains(it, ignoreCase = true) }) {
             val r = Rect()
             node.getBoundsInScreen(r)
             val cl = r.left.coerceIn(0, sw)
@@ -225,11 +240,25 @@ class SilverEyeAccessibilityService : AccessibilityService() {
             val cb = r.bottom.coerceIn(0, sh)
             val rw = cr - cl
             val rh = cb - ct
-            if (rw >= 220 && rh >= 220) {
+            // 排除极小头像、底部导航图标与细长分割条
+            val aspect = max(rw, rh).toFloat() / max(1, min(rw, rh)).toFloat()
+            if (rw >= 135 && rh >= 135 && aspect <= 4.2f) {
                 val area = rw.toLong() * rh.toLong()
-                val ratio = area.toFloat() / screenArea.toFloat()
-                if (ratio in 0.14f..0.92f) {
-                    onMediaCandidate(Rect(cl, ct, cr, cb), area)
+                val areaRatio = area.toFloat() / screenArea.toFloat()
+                // 仅收录占屏 2.5%..99% 的有效视觉元素（过滤全屏背景嵌套非视频大框）
+                val isVideoSurf = cls.contains("Surface", true) || cls.contains("Texture", true) || cls.contains("Video", true) || cls.contains("Player", true)
+                if (areaRatio >= 0.025f && (areaRatio <= 0.94f || isVideoSurf)) {
+                    val nl = cl.toFloat() / sw
+                    val nt = ct.toFloat() / sh
+                    val nr = cr.toFloat() / sw
+                    val nb = cb.toFloat() / sh
+                    val cx = 0.5f * (nl + nr)
+                    val cy = 0.5f * (nt + nb)
+                    // 越靠近屏幕视觉中心（0.5, 0.46）权重越高
+                    val dist = hypot((cx - 0.5f).toDouble(), (cy - 0.46f).toDouble()).toFloat()
+                    val centerWeight = (1.0f - 0.55f * dist).coerceIn(0.45f, 1.0f)
+                    val shortCls = cls.substringAfterLast('.')
+                    mediaOut.add(MediaElementBox(nl, nt, nr, nb, areaRatio, centerWeight, shortCls))
                 }
             }
         }
@@ -251,10 +280,50 @@ class SilverEyeAccessibilityService : AccessibilityService() {
         for (i in 0 until node.childCount) {
             val child = node.getChild(i)
             if (child != null) {
-                collectVisibleTextAndMedia(child, out, depth + 1, sw, sh, screenArea, onMediaCandidate)
+                collectVisibleTextAndMedia(child, out, depth + 1, sw, sh, screenArea, mediaOut)
                 runCatching { child.recycle() }
             }
         }
+    }
+
+    /**
+     * 对无障碍提取出的重叠/嵌套媒体框做 NMS 去重（优先保留内层紧致框），
+     * 并按显著度（面积 × 中心权重）选出页面 Top-K 核心视觉元素。
+     */
+    private fun deduplicateAndRankElements(candidates: List<MediaElementBox>, maxElements: Int): List<MediaElementBox> {
+        if (candidates.size <= 1) return candidates
+        // 先按面积从小到大去重：如果小框被大框高度包含（>85%），保留更精准的内层框，避免外层容器重复计算
+        val deduped = mutableListOf<MediaElementBox>()
+        val sortedByAsc = candidates.sortedBy { it.areaRatio }
+        for (c in sortedByAsc) {
+            var dup = false
+            for (kept in deduped) {
+                val iou = boxIoU(c, kept)
+                val containKeptInC = boxIntersectionArea(c, kept) / max(1e-6f, kept.areaRatio)
+                val containCInKept = boxIntersectionArea(c, kept) / max(1e-6f, c.areaRatio)
+                if (iou > 0.68f || containKeptInC > 0.85f || containCInKept > 0.85f) {
+                    dup = true
+                    break
+                }
+            }
+            if (!dup) deduped.add(c)
+        }
+        return deduped
+            .sortedByDescending { it.areaRatio * it.centerWeight }
+            .take(maxElements)
+    }
+
+    private fun boxIntersectionArea(a: MediaElementBox, b: MediaElementBox): Float {
+        val ix = (min(a.normRight, b.normRight) - max(a.normLeft, b.normLeft)).coerceAtLeast(0f)
+        val iy = (min(a.normBottom, b.normBottom) - max(a.normTop, b.normTop)).coerceAtLeast(0f)
+        return ix * iy
+    }
+
+    private fun boxIoU(a: MediaElementBox, b: MediaElementBox): Float {
+        val inter = boxIntersectionArea(a, b)
+        if (inter <= 0f) return 0f
+        val union = a.areaRatio + b.areaRatio - inter
+        return if (union > 1e-6f) inter / union else 0f
     }
 
     override fun onInterrupt() {

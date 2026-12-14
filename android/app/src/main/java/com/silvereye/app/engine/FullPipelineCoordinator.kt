@@ -13,6 +13,7 @@ import com.silvereye.app.config.AppSettingsRepository
 import com.silvereye.app.config.PerformanceTier
 import com.silvereye.app.model.AsrResult
 import com.silvereye.app.model.FullDetectionReport
+import com.silvereye.app.model.MediaElementBox
 import com.silvereye.app.model.OcrResult
 import com.silvereye.app.model.PerfTelemetry
 import kotlinx.coroutines.CoroutineScope
@@ -328,6 +329,7 @@ class FullPipelineCoordinator(
         a11yText: String,
         sourceLabel: String,
         mediaBoundsNorm: FloatArray? = null,
+        mediaElements: List<MediaElementBox> = emptyList(),
     ): FullDetectionReport = withContext(Dispatchers.Default) {
         inferMutex.withLock {
             val tStart = System.currentTimeMillis()
@@ -335,19 +337,27 @@ class FullPipelineCoordinator(
             val tier = settingsRepo.state.value.effectiveTier
             val epochAtStart = liveEpoch.get()
 
-            // 1. 快通道：自动定位并剥离 App 纯白 UI/留白/文字边（ROI Auto-Crop），仅喂纯净图片/视频主体给视觉鉴伪！
+            // 1. 快通道：基于无障碍 DOM 树的多元素精细拆解 + 显著度加权视觉鉴伪（旗舰最多 4 元素，均衡 3，省电 2）
             val tVis0 = System.currentTimeMillis()
             val liveDualMode = if (tier.dualViewMode == PerformanceTier.DualViewMode.OFF) {
                 PerformanceTier.DualViewMode.OFF
             } else {
                 PerformanceTier.DualViewMode.ADAPTIVE
             }
-            val roiFrame = VisionQuality.extractMediaRoiBitmap(frame, mediaBoundsNorm)
-            val visRes = try {
-                ortEngine.inferVisionFrames(listOf(Pair(0f, roiFrame)), liveDualMode, keepThumbs = false)
-            } finally {
-                if (roiFrame !== frame) roiFrame.recycle()
+            val maxElem = when (tier) {
+                PerformanceTier.FLAGSHIP -> 4
+                PerformanceTier.ECO -> 2
+                else -> 3
             }
+            val effectiveElems = if (mediaElements.isNotEmpty()) {
+                mediaElements
+            } else if (mediaBoundsNorm != null && mediaBoundsNorm.size == 4) {
+                val ar = ((mediaBoundsNorm[2] - mediaBoundsNorm[0]) * (mediaBoundsNorm[3] - mediaBoundsNorm[1])).coerceIn(0.05f, 1f)
+                listOf(MediaElementBox(mediaBoundsNorm[0], mediaBoundsNorm[1], mediaBoundsNorm[2], mediaBoundsNorm[3], ar, 1f, "ImageView"))
+            } else {
+                emptyList()
+            }
+            val visRes = ortEngine.inferPageElements(frame, effectiveElems, liveDualMode, maxElements = maxElem)
             val visionMs = System.currentTimeMillis() - tVis0
 
             // 2. 异步触发慢通道 PP-OCRv4（完全非阻塞：不卡主鉴伪延迟；若无障碍已抓到长文案则适当拉长冷却）

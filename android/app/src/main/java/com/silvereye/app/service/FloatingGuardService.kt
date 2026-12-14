@@ -102,6 +102,7 @@ class FloatingGuardService : Service() {
     private var audioRingFilled = 0
 
     private var windowManager: WindowManager? = null
+    private var devOverlayView: DevElementOverlayView? = null
     private var rootContainer: LinearLayout? = null
     private var miniPill: LinearLayout? = null
     private var miniDot: TextView? = null
@@ -425,6 +426,7 @@ class FloatingGuardService : Service() {
                     clearAudioRing()
                     val reason = a11y.lastSwitchReason.ifBlank { "切屏" }
                     withContext(Dispatchers.Main) {
+                        devOverlayView?.clearBoxes()
                         if (!isDev && isExpanded) toggleExpanded(false)
                         setMiniStatus("#4C7A61", if (isDev) "AI --% · ${reason}重算" else "守护中 · 重新采样", darkStyle = isDev)
                     }
@@ -439,8 +441,9 @@ class FloatingGuardService : Service() {
                         currentVideoKey += 1L
                         app.coordinator.resetLiveContext()
                         clearAudioRing()
-                        if (!isDev && isExpanded) {
-                            withContext(Dispatchers.Main) { toggleExpanded(false) }
+                        withContext(Dispatchers.Main) {
+                            devOverlayView?.clearBoxes()
+                            if (!isDev && isExpanded) toggleExpanded(false)
                         }
                     }
                     lastSceneSignature = sig
@@ -455,6 +458,7 @@ class FloatingGuardService : Service() {
                             a11yText = a11y.extractedScreenText,
                             sourceLabel = "跨应用守护 · ${a11y.foregroundAppLabel}",
                             mediaBoundsNorm = a11y.primaryMediaBoundsNorm,
+                            mediaElements = a11y.mediaElements,
                         )
                     }.getOrNull()
                     bmp.recycle()
@@ -486,6 +490,8 @@ class FloatingGuardService : Service() {
     private fun renderOverlayForState(report: FullDetectionReport?, isDev: Boolean) {
         if (rootContainer == null) return
         if (report == null) {
+            devOverlayView?.visibility = if (isDev) View.VISIBLE else View.GONE
+            devOverlayView?.clearBoxes()
             setMiniStatus("#4C7A61", if (isDev) "AI --% · 监测中" else "守护中 · 等待画面", darkStyle = isDev)
             panelHeaderTitle?.text = if (isDev) "SilverEye v2.1 · DEV 实时面板" else "银龄慧眼 · 守护状态"
             panelBodyPrimary?.text = "正在离线采集屏幕画面与音频，请打开任意短视频播放即可实时显示结果。"
@@ -511,10 +517,21 @@ class FloatingGuardService : Service() {
         }
 
         if (isDev) {
-            setMiniStatus(dotCol, "AI $maxPct · 画$pvPct 音$paPct · ${t.totalMs}ms", darkStyle = true)
+            val elems = report.vision?.pageElements.orEmpty()
+            devOverlayView?.visibility = View.VISIBLE
+            devOverlayView?.updateBoxes(elems, v.visionThreshold, v.visionWatchThreshold)
+
+            val elemCountTag = if (elems.size > 1) " · ${elems.size}框" else ""
+            setMiniStatus(dotCol, "AI $maxPct · 画$pvPct 音$paPct$elemCountTag · ${t.totalMs}ms", darkStyle = true)
             panelHeaderTitle?.text = "SilverEye v2.1 · 开发者悬浮监控"
+            val elemSummary = if (elems.isNotEmpty()) {
+                "元素(${elems.size}): " + elems.joinToString(" | ") { e ->
+                    "#${e.index}${e.label}(${(e.areaRatio * 100).toInt()}%) ${(e.prob * 100).toInt()}%"
+                } + "\n"
+            } else ""
             panelBodyPrimary?.apply {
                 text = "综合最高 AI: $maxPct   |   结论: ${v.level.name}\n" +
+                    elemSummary +
                     "画面(M3): $pvPct (单路 ${v.visionProbSingle?.let { "${(it * 100).toInt()}%" } ?: "--"} / 红线 ${(v.visionThreshold * 100).toInt()}%)\n" +
                     "声音(M3): $paPct (单路 ${v.audioProbSingle?.let { "${(it * 100).toInt()}%" } ?: "--"} / 红线 ${(v.audioThreshold * 100).toInt()}%)\n" +
                     "M1平均: ${v.m1SimpleAvg?.let { "${(it * 100).toInt()}%" } ?: "--"} (${if (v.m1Alert) "触发" else "未触发"}) | M2:${if (v.m2SplitAlert) "触发" else "否"} | M3:${if (v.m3GatedAlert) "触发" else "否"}"
@@ -538,6 +555,8 @@ class FloatingGuardService : Service() {
             panelBtnSpeak?.visibility = View.GONE
             applyExpandedCardStyle(v.level, isDev = true)
         } else {
+            devOverlayView?.visibility = View.GONE
+            devOverlayView?.clearBoxes()
             val miniLabel = when (v.level) {
                 VerdictLevel.HIGH -> "警惕！疑似 AI 合成"
                 VerdictLevel.MEDIUM -> "提示 · 建议核实"
@@ -628,6 +647,32 @@ class FloatingGuardService : Service() {
         if (rootContainer != null) return
         val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         windowManager = wm
+
+        // 0. 开发者模式全屏透明穿透红框层（先于胶囊添加，确保位于胶囊下方且 100% 不拦截任何触摸！）
+        val boxLayer = DevElementOverlayView(this).apply {
+            val isDevInit = (application as SilverEyeApplication).settingsRepo.state.value.appMode == AppMode.DEVELOPER
+            visibility = if (isDevInit) View.VISIBLE else View.GONE
+        }
+        val boxParams = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        runCatching {
+            wm.addView(boxLayer, boxParams)
+            devOverlayView = boxLayer
+        }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -904,6 +949,8 @@ class FloatingGuardService : Service() {
         settingsWatchJob?.cancel()
         scope.cancel()
         releaseProjection()
+        devOverlayView?.let { runCatching { windowManager?.removeView(it) } }
+        devOverlayView = null
         rootContainer?.let { runCatching { windowManager?.removeView(it) } }
         rootContainer = null
         runCatching { tts?.stop(); tts?.shutdown() }
