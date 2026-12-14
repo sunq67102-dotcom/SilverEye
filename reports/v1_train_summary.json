@@ -1,0 +1,118 @@
+{
+  "mode": "full_train",
+  "elapsed_sec": 1242.8,
+  "params": {
+    "vision_M": 1.784,
+    "audio_M": 2.137,
+    "text_M": 2.366,
+    "fusion_M": 0.917,
+    "total_M": 7.204,
+    "est_int8_mb": 7.56
+  },
+  "phase1": {
+    "vision_val_auc": 0.8882,
+    "vision_pos_weight": 0.627,
+    "audio_val_auc": 0.9851,
+    "audio_pos_weight": 1.167,
+    "text_val_scene_acc": 0.9607,
+    "text_val_ai_text_auc": 0.9791,
+    "text_val_risk_auc": 0.9537,
+    "text_val_composite": 0.9645
+  },
+  "phase2": {
+    "fusion_val_loss": 1.1334
+  },
+  "calibration": {
+    "target_rr_fpr": 0.05,
+    "T_vs": 2.1463,
+    "T_as": 1.5051,
+    "T_vg": 2.1052,
+    "T_ag": 1.4395,
+    "T_j": 2.0373,
+    "th_m1_avg": 0.5058,
+    "th_m2_v": 0.903281,
+    "th_m2_a": 0.916327,
+    "th_m3_v": 0.866383,
+    "th_m3_a": 0.927737,
+    "th_m3j_v": 0.866699,
+    "th_m3j_a": 0.927993,
+    "th_m3j_j": 0.904348,
+    "calib_rr_fpr_m2": 0.05,
+    "calib_rr_fpr_m3": 0.05,
+    "calib_rr_fpr_m3j": 0.05
+  },
+  "blind_test_benchmark": {
+    "M1_avg_RR_FPR": 0.1467,
+    "M1_avg_RF_recall": 0.6767,
+    "M1_avg_FR_recall": 0.255,
+    "M2_split_RR_FPR": 0.1333,
+    "M2_split_RF_recall": 0.6383,
+    "M2_split_RF_audio_hit": 0.635,
+    "M2_split_RF_wrong_vision": 0.015,
+    "M2_split_FR_vision_hit": 0.5283,
+    "M3_gated_RR_FPR": 0.135,
+    "M3_gated_RF_recall": 0.63,
+    "M3_gated_RF_audio_hit": 0.63,
+    "M3_gated_RF_wrong_vision": 0.01,
+    "M3_gated_FR_vision_hit": 0.515,
+    "M3_gated_FF_both_hit": 0.305,
+    "M3_plus_joint_RR_FPR": 0.1483,
+    "M3_plus_joint_RF_recall": 0.6383,
+    "vision_single_AUC": 0.9221,
+    "audio_single_AUC": 0.9031,
+    "vision_gated_AUC": 0.9167,
+    "audio_gated_AUC": 0.9015
+  },
+  "unseen_av_benchmark": {
+    "M1_avg_RR_FPR": 0.11,
+    "M1_avg_RF_recall": 0.2367,
+    "M1_avg_FR_recall": 0.25,
+    "M2_split_RR_FPR": 0.08,
+    "M2_split_RF_recall": 0.1667,
+    "M2_split_RF_audio_hit": 0.1633,
+    "M2_split_RF_wrong_vision": 0.0033,
+    "M2_split_FR_vision_hit": 0.0867,
+    "M3_gated_RR_FPR": 0.0767,
+    "M3_gated_RF_recall": 0.1567,
+    "M3_gated_RF_audio_hit": 0.1533,
+    "M3_gated_RF_wrong_vision": 0.0033,
+    "M3_gated_FR_vision_hit": 0.1267,
+    "M3_gated_FF_both_hit": 0.0133,
+    "M3_plus_joint_RR_FPR": 0.08,
+    "M3_plus_joint_RF_recall": 0.19,
+    "vision_single_AUC": 0.7829,
+    "audio_single_AUC": 0.7475,
+    "vision_gated_AUC": 0.7825,
+    "audio_gated_AUC": 0.7445
+  },
+  "unseen_single_modality": {
+    "unseen_gen_vision_AUC": 0.7691,
+    "unseen_gen_vision_recall_at_th": 0.0932,
+    "unseen_vocoder_audio_AUC": 0.7485,
+    "unseen_vocoder_audio_recall_at_th": 0.1624
+  },
+  "text_blind_test": {
+    "scene_acc": 0.9595,
+    "ai_text_auc": 0.9729,
+    "risk_auc": 0.9464,
+    "composite": 0.9596
+  },
+  "onnx_verification": {
+    "vision_branch.onnx": {
+      "size_mb": 6.83,
+      "max_abs_diff": 2e-06
+    },
+    "audio_branch.onnx": {
+      "size_mb": 8.16,
+      "max_abs_diff": 1e-06
+    },
+    "text_branch.onnx": {
+      "size_mb": 9.04,
+      "max_abs_diff": 1e-06
+    },
+    "fusion_gate.onnx": {
+      "size_mb": 3.53,
+      "max_abs_diff": 0.0
+    }
+  }
+}

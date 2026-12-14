@@ -1,0 +1,42 @@
+{
+  "int8_sizes_mb": {
+    "vision_branch.onnx": 3.63,
+    "audio_branch.onnx": 4.24,
+    "text_branch.onnx": 2.3,
+    "fusion_gate.onnx": 0.38
+  },
+  "total_int8_mb": 10.55,
+  "aac_regression_n": 59,
+  "aac_metrics": {
+    "v1_clean": {
+      "auc": 0.9241,
+      "fake_mean": 0.8712,
+      "real_mean": 0.3207
+    },
+    "v1_aac": {
+      "auc": 0.9276,
+      "fake_mean": 0.862,
+      "real_mean": 0.319
+    },
+    "v2_clean": {
+      "auc": 0.9253,
+      "fake_mean": 0.6613,
+      "real_mean": 0.0266
+    },
+    "v2_aac": {
+      "auc": 0.931,
+      "fake_mean": 0.6817,
+      "real_mean": 0.0229
+    },
+    "v2i8_clean": {
+      "auc": 0.9241,
+      "fake_mean": 0.6496,
+      "real_mean": 0.0243
+    },
+    "v2i8_aac": {
+      "auc": 0.9287,
+      "fake_mean": 0.6714,
+      "real_mean": 0.0213
+    }
+  }
+}

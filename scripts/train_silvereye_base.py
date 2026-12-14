@@ -109,6 +109,51 @@ def compute_pos_weight(labels: np.ndarray, device: torch.device) -> torch.Tensor
     return torch.tensor([w], dtype=torch.float32, device=device)
 
 
+def smooth_bce_loss(
+    logits: torch.Tensor,
+    targets: torch.Tensor,
+    eps: float = 0.05,
+    pos_weight: Optional[torch.Tensor] = None,
+    reduction: str = "mean",
+) -> torch.Tensor:
+    """带标签平滑（Label Smoothing）的 BCE Loss，根治硬标签过度自信与 U 型概率贴墙。"""
+    y_s = targets * (1.0 - eps) + 0.5 * eps
+    return F.binary_cross_entropy_with_logits(logits, y_s, pos_weight=pos_weight, reduction=reduction)
+
+
+def mixup_batch(
+    x: torch.Tensor,
+    q: torch.Tensor,
+    y: torch.Tensor,
+    p: float = 0.30,
+    alpha: float = 0.30,
+) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """轻度批内 Mixup（同时混合输入张量、质量向量与标签），压平极端 logit 尖峰并提升跨域泛化。"""
+    if len(y) < 2 or random.random() >= p:
+        return x, q, y
+    lam = float(np.random.beta(alpha, alpha))
+    lam = max(lam, 1.0 - lam)
+    perm = torch.randperm(len(y), device=x.device)
+    x_mix = lam * x + (1.0 - lam) * x[perm]
+    q_mix = lam * q + (1.0 - lam) * q[perm]
+    y_mix = lam * y + (1.0 - lam) * y[perm]
+    return x_mix, q_mix, y_mix
+
+
+def make_warmup_cosine_scheduler(opt: torch.optim.Optimizer, total_epochs: int, warmup_epochs: int = 1) -> torch.optim.lr_scheduler.LambdaLR:
+    """线性 Warmup + Cosine 退火调度器（保持末尾学习率不低于 5%）。"""
+    total = max(1, total_epochs)
+    warm = min(warmup_epochs, max(0, total - 1))
+
+    def lr_lambda(ep_idx: int) -> float:
+        if warm > 0 and ep_idx < warm:
+            return float(ep_idx + 1) / float(warm + 1)
+        prog = float(ep_idx - warm) / float(max(1, total - warm))
+        return 0.05 + 0.95 * 0.5 * (1.0 + float(np.cos(np.pi * min(1.0, max(0.0, prog)))))
+
+    return torch.optim.lr_scheduler.LambdaLR(opt, lr_lambda=lr_lambda)
+
+
 def get_amp_config(device: torch.device, use_amp: bool) -> Tuple[bool, torch.dtype, bool]:
     """安全混合精度配置：BF16 禁用 GradScaler，仅 FP16 开启 GradScaler。"""
     if not (use_amp and device.type == "cuda"):
@@ -159,11 +204,19 @@ def fit_temperature(logits: np.ndarray, labels: np.ndarray) -> float:
     return val if np.isfinite(val) else 1.0
 
 
-def quantile_threshold(scores: np.ndarray, tail_alpha: float) -> float:
-    """按严格右尾比例 tail_alpha 取高分位数阈值，避免并列值导致误报率超标。"""
-    if len(scores) == 0:
+def quantile_threshold(scores: np.ndarray, tail_alpha: float, conservative_z: float = 0.0) -> float:
+    """
+    按严格右尾比例 tail_alpha 取高分位数阈值；
+    当 conservative_z > 0 时引入有限样本安全边际（Clopper-Pearson 上界近似），收紧盲测 FPR 漂移。
+    """
+    n = len(scores)
+    if n == 0:
         return 0.5
-    q = float(np.clip(1.0 - tail_alpha, 0.0, 1.0))
+    alpha_eff = float(tail_alpha)
+    if conservative_z > 0.0:
+        se = float(np.sqrt(max(1e-9, alpha_eff * (1.0 - alpha_eff) / max(1, n))))
+        alpha_eff = max(0.004, alpha_eff - conservative_z * se)
+    q = float(np.clip(1.0 - alpha_eff, 0.0, 1.0))
     return float(np.quantile(scores, q, method="higher")) + 1e-7
 
 
@@ -172,21 +225,26 @@ def calibrate_or_thresholds_on_rr(
     real_pools: List[np.ndarray],
     rr_mask: np.ndarray,
     target_rr_fpr: float = 0.05,
+    conservative_z: float = 1.0,
 ) -> Tuple[List[float], float]:
-    """在独立校准集上对多路 OR 触发器搜索统一尾概率，使全真人（RR）联合误报率严格 <= target_rr_fpr。"""
+    """在独立校准集上对多路 OR 触发器搜索统一尾概率，并施加有限样本安全边际抑制盲测误报漂移。"""
     if not rr_mask.any():
         return [0.5 for _ in scores_list], 0.0
 
-    best_ths = [quantile_threshold(rp, target_rr_fpr / max(1, len(scores_list))) for rp in real_pools]
+    n_rr = int(rr_mask.sum())
+    se_rr = float(np.sqrt(max(1e-9, target_rr_fpr * (1.0 - target_rr_fpr) / max(1, n_rr))))
+    eff_target = max(0.01, target_rr_fpr - conservative_z * se_rr) if conservative_z > 0.0 else target_rr_fpr
+
+    best_ths = [quantile_threshold(rp, eff_target / max(1, len(scores_list)), conservative_z=0.5 * conservative_z) for rp in real_pools]
     best_fpr = 1.0
-    grid = np.linspace(target_rr_fpr, 0.001, 200)
+    grid = np.linspace(eff_target, 0.001, 200)
     for p_sub in grid:
-        ths = [quantile_threshold(rp, float(p_sub)) for rp in real_pools]
-        trig = np.zeros(int(rr_mask.sum()), dtype=bool)
+        ths = [quantile_threshold(rp, float(p_sub), conservative_z=0.0) for rp in real_pools]
+        trig = np.zeros(n_rr, dtype=bool)
         for sc, th in zip(scores_list, ths):
             trig |= (sc[rr_mask] >= th)
         fpr = float(trig.mean())
-        if fpr <= target_rr_fpr + 1e-9:
+        if fpr <= eff_target + 1e-9:
             return ths, fpr
         if fpr < best_fpr:
             best_fpr = fpr
@@ -331,8 +389,8 @@ def train_vision_phase1(
     va_loader = DataLoader(va_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers, pin_memory=pin, persistent_workers=(num_workers > 0))
 
     pos_weight = compute_pos_weight(tr_df["label"].values, device)
-    opt = torch.optim.AdamW(model.vision.parameters(), lr=lr, weight_decay=1e-4)
-    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, epochs))
+    opt = torch.optim.AdamW(model.vision.parameters(), lr=lr, weight_decay=5e-4)
+    sched = make_warmup_cosine_scheduler(opt, total_epochs=epochs, warmup_epochs=1)
     amp_enabled, amp_dtype, use_scaler = get_amp_config(device, use_amp)
     scaler = torch.amp.GradScaler("cuda", enabled=use_scaler)
 
@@ -359,10 +417,11 @@ def train_vision_phase1(
             img = batch["img"].to(device, non_blocking=pin)
             qv = batch["q_v"].to(device, non_blocking=pin)
             y = batch["label"].to(device, non_blocking=pin)
+            img, qv, y_mix = mixup_batch(img, qv, y, p=0.30, alpha=0.30)
             opt.zero_grad(set_to_none=True)
             with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=amp_enabled):
                 out = model.forward_vision(img, qv)
-                loss = F.binary_cross_entropy_with_logits(out["logit"], y, pos_weight=pos_weight)
+                loss = smooth_bce_loss(out["logit"], y_mix, eps=0.05, pos_weight=pos_weight)
             backward_and_step(loss, opt, scaler, model.vision.parameters(), use_scaler)
             total_loss += float(loss.item()) * len(y)
             n_seen += len(y)
@@ -433,8 +492,8 @@ def train_audio_phase1(
 
     pos_weight = compute_pos_weight(tr_df["label"].values, device)
     audio_fe = GpuAudioFeatureExtractor().to(device).eval()
-    opt = torch.optim.AdamW(model.audio.parameters(), lr=lr, weight_decay=1e-4)
-    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, epochs))
+    opt = torch.optim.AdamW(model.audio.parameters(), lr=lr, weight_decay=3e-4)
+    sched = make_warmup_cosine_scheduler(opt, total_epochs=epochs, warmup_epochs=1)
     amp_enabled, amp_dtype, use_scaler = get_amp_config(device, use_amp)
     scaler = torch.amp.GradScaler("cuda", enabled=use_scaler)
 
@@ -458,13 +517,13 @@ def train_audio_phase1(
         total_loss, n_seen = 0.0, 0
         ep_t0 = time.time()
         for step_idx, batch in enumerate(tqdm(tr_loader, desc=f"[Phase1-Audio] Ep {ep}/{epochs}", leave=False), 1):
-            sp = audio_fe(batch["spec"].to(device, non_blocking=pin))
+            sp = audio_fe(batch["spec"].to(device, non_blocking=pin), augment=True)
             qa = batch["q_a"].to(device, non_blocking=pin)
             y = batch["label"].to(device, non_blocking=pin)
             opt.zero_grad(set_to_none=True)
             with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=amp_enabled):
                 out = model.forward_audio(sp, qa)
-                loss = F.binary_cross_entropy_with_logits(out["logit"], y, pos_weight=pos_weight)
+                loss = smooth_bce_loss(out["logit"], y, eps=0.03, pos_weight=pos_weight)
             backward_and_step(loss, opt, scaler, model.audio.parameters(), use_scaler)
             total_loss += float(loss.item()) * len(y)
             n_seen += len(y)
@@ -557,15 +616,15 @@ def train_text_phase1(
         tr_df = tr_df.sample(n=min(len(tr_df), smoke_limit * 2), random_state=42)
         va_df = va_df.sample(n=min(len(va_df), max(64, smoke_limit)), random_state=42)
 
-    tr_ds = TextDataset(tr_df)
+    tr_ds = TextDataset(tr_df, is_train=True, p_asr_noise=0.45)
     pin = device.type == "cuda"
     tr_loader = DataLoader(
         tr_ds, batch_size=batch_size, shuffle=True, num_workers=num_workers,
         pin_memory=pin, drop_last=(len(tr_ds) >= batch_size), persistent_workers=(num_workers > 0),
     )
 
-    opt = torch.optim.AdamW(model.text.parameters(), lr=lr, weight_decay=1e-4)
-    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, epochs))
+    opt = torch.optim.AdamW(model.text.parameters(), lr=lr, weight_decay=3e-4)
+    sched = make_warmup_cosine_scheduler(opt, total_epochs=epochs, warmup_epochs=1)
     amp_enabled, amp_dtype, use_scaler = get_amp_config(device, use_amp)
     scaler = torch.amp.GradScaler("cuda", enabled=use_scaler)
 
@@ -603,15 +662,15 @@ def train_text_phase1(
                 n_tasks = 0
                 m_sc = y_scene >= 0
                 if m_sc.any():
-                    loss = loss + F.cross_entropy(out["logit_scene"][m_sc], y_scene[m_sc])
+                    loss = loss + F.cross_entropy(out["logit_scene"][m_sc], y_scene[m_sc], label_smoothing=0.05)
                     n_tasks += 1
                 m_ai = y_ai >= 0
                 if m_ai.any():
-                    loss = loss + F.binary_cross_entropy_with_logits(out["logit_ai_text"][m_ai], y_ai[m_ai].float())
+                    loss = loss + smooth_bce_loss(out["logit_ai_text"][m_ai], y_ai[m_ai].float(), eps=0.04)
                     n_tasks += 1
                 m_rk = y_risk >= 0
                 if m_rk.any():
-                    loss = loss + F.binary_cross_entropy_with_logits(out["logit_risk"][m_rk], y_risk[m_rk].float())
+                    loss = loss + smooth_bce_loss(out["logit_risk"][m_rk], y_risk[m_rk].float(), eps=0.04)
                     n_tasks += 1
                 if n_tasks == 0:
                     continue
@@ -727,9 +786,9 @@ def mine_hard_negatives_and_refine_fusion(
     )
     va_loader = DataLoader(va_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers, pin_memory=pin, persistent_workers=(num_workers > 0))
 
-    opt = torch.optim.AdamW(model.fusion.parameters(), lr=lr, weight_decay=1e-4)
+    opt = torch.optim.AdamW(model.fusion.parameters(), lr=lr, weight_decay=1e-3)
     audio_fe = GpuAudioFeatureExtractor().to(device).eval()
-    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, epochs))
+    sched = make_warmup_cosine_scheduler(opt, total_epochs=epochs, warmup_epochs=1)
     amp_enabled, amp_dtype, use_scaler = get_amp_config(device, use_amp)
     scaler = torch.amp.GradScaler("cuda", enabled=use_scaler)
 
@@ -756,7 +815,7 @@ def mine_hard_negatives_and_refine_fusion(
         for step_idx, batch in enumerate(tqdm(tr_loader, desc=f"[Phase2-Fusion] Ep {ep}/{epochs}", leave=False), 1):
             img = batch["img"].to(device, non_blocking=pin)
             qv = batch["q_v"].to(device, non_blocking=pin)
-            sp = audio_fe(batch["spec"].to(device, non_blocking=pin))
+            sp = audio_fe(batch["spec"].to(device, non_blocking=pin), augment=True)
             qa = batch["q_a"].to(device, non_blocking=pin)
             ids = batch["input_ids"].to(device, non_blocking=pin)
             st = batch["source_type"].to(device, non_blocking=pin)
@@ -769,10 +828,12 @@ def mine_hard_negatives_and_refine_fusion(
             opt.zero_grad(set_to_none=True)
             with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=amp_enabled):
                 out = model.forward_multimodal(img, qv, sp, qa, ids, st, hv, ha)
-                loss_v = (F.binary_cross_entropy_with_logits(out["logit_v"], yv, reduction="none") * hv).sum() / hv.sum().clamp(min=1.0)
-                loss_a = (F.binary_cross_entropy_with_logits(out["logit_a"], ya, reduction="none") * ha).sum() / ha.sum().clamp(min=1.0)
-                loss_j = F.binary_cross_entropy_with_logits(out["logit_joint"], y_any)
-                loss = loss_v + loss_a + 0.6 * loss_j
+                loss_v = (smooth_bce_loss(out["logit_v"], yv, eps=0.04, reduction="none") * hv).sum() / hv.sum().clamp(min=1.0)
+                loss_a = (smooth_bce_loss(out["logit_a"], ya, eps=0.04, reduction="none") * ha).sum() / ha.sum().clamp(min=1.0)
+                loss_j = smooth_bce_loss(out["logit_joint"], y_any, eps=0.04)
+                # 零均值漂移正则：无强跨模态/质量证据时严控修正量贴近 0，根治融合层过拟合负优化
+                loss_reg = 0.15 * (out["delta_v"].pow(2).mean() + out["delta_a"].pow(2).mean())
+                loss = loss_v + loss_a + 0.5 * loss_j + loss_reg
 
             backward_and_step(loss, opt, scaler, model.fusion.parameters(), use_scaler)
             ep_loss += float(loss.item()) * len(yv)
@@ -784,6 +845,7 @@ def mine_hard_negatives_and_refine_fusion(
 
         model.eval()
         v_loss, v_seen = 0.0, 0
+        val_yv, val_pv, val_ya, val_pa = [], [], [], []
         with torch.no_grad():
             for batch in va_loader:
                 hv = batch["has_v"].to(device)
@@ -793,22 +855,28 @@ def mine_hard_negatives_and_refine_fusion(
                 y_any = torch.clamp(yv * hv + ya * ha, 0.0, 1.0)
                 out = model.forward_multimodal(
                     batch["img"].to(device), batch["q_v"].to(device),
-                    audio_fe(batch["spec"].to(device)), batch["q_a"].to(device),
+                    audio_fe(batch["spec"].to(device), augment=False), batch["q_a"].to(device),
                     batch["input_ids"].to(device), batch["source_type"].to(device),
                     hv, ha,
                 )
                 lv_val = (F.binary_cross_entropy_with_logits(out["logit_v"], yv, reduction="none") * hv).sum() / hv.sum().clamp(min=1.0)
                 la_val = (F.binary_cross_entropy_with_logits(out["logit_a"], ya, reduction="none") * ha).sum() / ha.sum().clamp(min=1.0)
                 lj_val = F.binary_cross_entropy_with_logits(out["logit_joint"], y_any)
-                v_loss += float((lv_val + la_val + 0.6 * lj_val).item()) * len(yv)
+                v_loss += float((lv_val + la_val + 0.5 * lj_val).item()) * len(yv)
                 v_seen += len(yv)
+                val_yv.append(yv.cpu().numpy())
+                val_pv.append(torch.sigmoid(out["logit_v"]).cpu().numpy())
+                val_ya.append(ya.cpu().numpy())
+                val_pa.append(torch.sigmoid(out["logit_a"]).cpu().numpy())
         v_loss /= max(1, v_seen)
         tr_loss = ep_loss / max(1, n_seen)
-        monitor.log(f"  [Fusion Ep {ep:02d}/{epochs}] tr_loss={tr_loss:.4f} | val_loss={v_loss:.4f}")
+        val_v_auc = safe_auc(np.concatenate(val_yv), np.concatenate(val_pv))
+        val_a_auc = safe_auc(np.concatenate(val_ya), np.concatenate(val_pa))
+        monitor.log(f"  [Fusion Ep {ep:02d}/{epochs}] tr_loss={tr_loss:.4f} | val_loss={v_loss:.4f} | val_v_auc={val_v_auc:.4f} | val_a_auc={val_a_auc:.4f}")
         if v_loss <= best_loss:
             best_loss = v_loss
             best_state = {k: v.detach().cpu().clone() for k, v in model.fusion.state_dict().items()}
-        monitor.record_epoch("fusion", {"epoch": ep, "train_loss": round(tr_loss, 4), "val_loss": round(v_loss, 4)}, unit_base + ep)
+        monitor.record_epoch("fusion", {"epoch": ep, "train_loss": round(tr_loss, 4), "val_loss": round(v_loss, 4), "val_v_auc": round(val_v_auc, 4), "val_a_auc": round(val_a_auc, 4)}, unit_base + ep)
         resumer.save_epoch(model, monitor, "fusion", ep, best_loss, best_state, opt, sched, scaler)
 
     if best_state is not None:
@@ -852,8 +920,12 @@ def collect_av_predictions(model: SilverEyeBase, df: pd.DataFrame, device: torch
     return {k: (np.array(v) if k == "quad" else np.concatenate(v, axis=0)) for k, v in buf.items()}
 
 
-def fit_calibration_bundle(calib_preds: Dict[str, np.ndarray], target_rr_fpr: float = 0.05) -> Dict[str, float]:
-    """独立 calib 集温度校准与同 FPR（默认 5%）多模型公平阈值锁定。"""
+def fit_calibration_bundle(calib_preds: Dict[str, np.ndarray], target_rr_fpr: float = 0.05, watch_rr_fpr: float = 0.14) -> Dict[str, float]:
+    """
+    独立 calib 集温度校准与稳健双线阈值锁定（SilverEye-Base v2）：
+      - 高置信红线（Strict）：目标 RR_FPR=5% 并施加有限样本安全边际（z=1.0）抑制盲测漂移；
+      - 温和观察线（Watch）：目标 RR_FPR=14%，供未知域温和预警与分层召回评估。
+    """
     y_any = np.clip(calib_preds["yv"] + calib_preds["ya"], 0, 1)
     t_vs = fit_temperature(calib_preds["lv_single"], calib_preds["yv"])
     t_as = fit_temperature(calib_preds["la_single"], calib_preds["ya"])
@@ -872,20 +944,29 @@ def fit_calibration_bundle(calib_preds: Dict[str, np.ndarray], target_rr_fpr: fl
     m_ar = calib_preds["ya"] == 0
 
     avg_cal = 0.5 * (pv_s + pa_s)
-    th_m1 = quantile_threshold(avg_cal[m_rr], target_rr_fpr)
+    th_m1 = quantile_threshold(avg_cal[m_rr], target_rr_fpr, conservative_z=0.65)
 
     (th_m2_v, th_m2_a), m2_cal_fpr = calibrate_or_thresholds_on_rr(
-        [pv_s, pa_s], [pv_s[m_vr], pa_s[m_ar]], m_rr, target_rr_fpr=target_rr_fpr
+        [pv_s, pa_s], [pv_s[m_vr], pa_s[m_ar]], m_rr, target_rr_fpr=target_rr_fpr, conservative_z=0.65
     )
     (th_m3_v, th_m3_a), m3_cal_fpr = calibrate_or_thresholds_on_rr(
-        [pv_g, pa_g], [pv_g[m_vr], pa_g[m_ar]], m_rr, target_rr_fpr=target_rr_fpr
+        [pv_g, pa_g], [pv_g[m_vr], pa_g[m_ar]], m_rr, target_rr_fpr=target_rr_fpr, conservative_z=0.65
     )
     (th_m3j_v, th_m3j_a, th_m3j_j), m3j_cal_fpr = calibrate_or_thresholds_on_rr(
-        [pv_g, pa_g, pj], [pv_g[m_vr], pa_g[m_ar], pj[m_rr]], m_rr, target_rr_fpr=target_rr_fpr
+        [pv_g, pa_g, pj], [pv_g[m_vr], pa_g[m_ar], pj[m_rr]], m_rr, target_rr_fpr=target_rr_fpr, conservative_z=0.65
+    )
+
+    # 温和观察线（Watch Thresholds，无额外过度收紧，使未知域排序能力可平滑转化为中度提示）
+    (th_m2_v_w, th_m2_a_w), _ = calibrate_or_thresholds_on_rr(
+        [pv_s, pa_s], [pv_s[m_vr], pa_s[m_ar]], m_rr, target_rr_fpr=watch_rr_fpr, conservative_z=0.0
+    )
+    (th_m3_v_w, th_m3_a_w), m3_watch_fpr = calibrate_or_thresholds_on_rr(
+        [pv_g, pa_g], [pv_g[m_vr], pa_g[m_ar]], m_rr, target_rr_fpr=watch_rr_fpr, conservative_z=0.0
     )
 
     return {
         "target_rr_fpr": target_rr_fpr,
+        "watch_rr_fpr": watch_rr_fpr,
         "T_vs": round(t_vs, 4),
         "T_as": round(t_as, 4),
         "T_vg": round(t_vg, 4),
@@ -896,11 +977,16 @@ def fit_calibration_bundle(calib_preds: Dict[str, np.ndarray], target_rr_fpr: fl
         "th_m2_a": round(th_m2_a, 6),
         "th_m3_v": round(th_m3_v, 6),
         "th_m3_a": round(th_m3_a, 6),
+        "th_m2_v_watch": round(min(th_m2_v_w, th_m2_v), 6),
+        "th_m2_a_watch": round(min(th_m2_a_w, th_m2_a), 6),
+        "th_m3_v_watch": round(min(th_m3_v_w, th_m3_v), 6),
+        "th_m3_a_watch": round(min(th_m3_a_w, th_m3_a), 6),
         "th_m3j_v": round(th_m3j_v, 6),
         "th_m3j_a": round(th_m3j_a, 6),
         "th_m3j_j": round(th_m3j_j, 6),
         "calib_rr_fpr_m2": round(m2_cal_fpr, 4),
         "calib_rr_fpr_m3": round(m3_cal_fpr, 4),
+        "calib_rr_fpr_m3_watch": round(m3_watch_fpr, 4),
         "calib_rr_fpr_m3j": round(m3j_cal_fpr, 4),
     }
 
@@ -986,6 +1072,8 @@ def evaluate_unseen_single_modalities(
         y_all, p_all = np.concatenate(ys), sigmoid_np(np.concatenate(ls) / cal["T_vs"])
         res["unseen_gen_vision_AUC"] = round(safe_auc(y_all, p_all), 4)
         res["unseen_gen_vision_recall_at_th"] = round(float((p_all[y_all == 1] >= cal["th_m2_v"]).mean()), 4)
+        if "th_m2_v_watch" in cal:
+            res["unseen_gen_vision_recall_at_watch"] = round(float((p_all[y_all == 1] >= cal["th_m2_v_watch"]).mean()), 4)
 
     a_real = a_df[(a_df["split"] == "blind_test") & (a_df["label"] == 0)]
     a_unseen_fake = a_df[a_df["split"] == "unseen_vocoder_test"]
@@ -1001,6 +1089,8 @@ def evaluate_unseen_single_modalities(
         y_all, p_all = np.concatenate(ys), sigmoid_np(np.concatenate(ls) / cal["T_as"])
         res["unseen_vocoder_audio_AUC"] = round(safe_auc(y_all, p_all), 4)
         res["unseen_vocoder_audio_recall_at_th"] = round(float((p_all[y_all == 1] >= cal["th_m2_a"]).mean()), 4)
+        if "th_m2_a_watch" in cal:
+            res["unseen_vocoder_audio_recall_at_watch"] = round(float((p_all[y_all == 1] >= cal["th_m2_a_watch"]).mean()), 4)
 
     return res
 
@@ -1069,18 +1159,22 @@ def main() -> None:
     parser.add_argument("--smoke-test", action="store_true", help="本机 RTX 3050 极速全流程冒烟验证")
     parser.add_argument("--resume", action="store_true", help="自动从 checkpoints/resume_state.pt 断点续训（Epoch 级恢复）")
     parser.add_argument("--fresh", action="store_true", help="强制忽略并删除已有断点，从头重新训练")
-    parser.add_argument("--vision-epochs", type=int, default=12)
-    parser.add_argument("--audio-epochs", type=int, default=15)
+    parser.add_argument("--vision-epochs", type=int, default=14)
+    parser.add_argument("--audio-epochs", type=int, default=16)
     parser.add_argument("--text-epochs", type=int, default=8)
     parser.add_argument("--fusion-epochs", type=int, default=6)
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--num-workers", type=int, default=4)
+    parser.add_argument("--vision-backbone", type=str, default="convnext_atto", help="视觉主干网络（默认 convnext_atto，满足 INT8 <= 15MB 红线）")
     parser.add_argument("--vision-pretrained", action="store_true", help="视觉骨干加载 ImageNet 预训练权重（推荐开启）")
     parser.add_argument("--target-fpr", type=float, default=0.05, help="校准集全真人目标误报率（默认 5%）")
     parser.add_argument("--monitor-port", type=int, default=6006, help="实时 Web 面板监听端口（0 表示关闭；云端推荐 6006）")
     parser.add_argument("--public-tunnel", action="store_true", help="自动拉起免配置 Cloudflare HTTPS 公网监控链接")
     parser.add_argument("--keep-alive-sec", type=int, default=0, help="训练完成后监控面板额外保持存活秒数（默认 0）")
     parser.add_argument("--stop-after-stage", type=str, default="", choices=["", "vision", "audio", "text", "fusion"], help="测试用：完成指定阶段后主动停止以验证断点续训")
+    parser.add_argument("--init-from", type=str, default="", help="可选：从已有权重热加载保留分支（配合 --keep-branches 使用）")
+    parser.add_argument("--keep-branches", type=str, default="", help="逗号分隔保留并跳过训练的阶段，如 vision,text（用于 v2.1 增量精调）")
+    parser.add_argument("--model-version", type=str, default="SilverEye-Base v2.1", help="写入报告的模型版本标签")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
@@ -1150,33 +1244,53 @@ def main() -> None:
         assert Path(a_df["file_path"].iloc[0]).exists(), f"Audio path missing: {a_df['file_path'].iloc[0]}"
         monitor.log(f"[Data] vision={len(v_df)}, audio={len(a_df)}, text={len(t_df)}, av_paired={len(av_df)}, bgm_clips={len(bgm_paths)}")
 
-        model = SilverEyeBase(vision_backbone="mobilenetv3_small_100", vision_pretrained=args.vision_pretrained).to(device)
+        model = SilverEyeBase(vision_backbone=args.vision_backbone, vision_pretrained=args.vision_pretrained).to(device)
         param_info = model.parameter_summary()
-        monitor.log(f"[Model] Params: {param_info}")
+        monitor.log(f"[Model] SilverEye-Base v2 ({args.vision_backbone}) | Params: {param_info}")
+        assert param_info["est_int8_mb"] <= 15.0, f"INT8 预算超限: {param_info['est_int8_mb']} MB > 15.0 MB"
 
         monitor.set_config({
+            "Model Version": f"SilverEye-Base v2 ({args.vision_backbone})",
             "Mode": "Smoke Test" if args.smoke_test else "Full Cloud/Local Train",
             "Device / AMP": f"{device} / {amp_dt} (scaler={use_sc})",
             "Vision Pretrained": args.vision_pretrained,
             "Batch Size / Workers": f"{args.batch_size} / {args.num_workers}",
             "Epochs (V/A/T/F)": f"{args.vision_epochs} / {args.audio_epochs} / {args.text_epochs} / {args.fusion_epochs}",
-            "Learning Rates (V/A/T/F)": "3e-4 / 5e-4 / 6e-4 / 5e-4",
-            "Target RR FPR": f"{args.target_fpr * 100:.1f}%",
+            "Learning Rates (V/A/T/F)": "2.5e-4 / 5e-4 / 6e-4 / 3e-4",
+            "Regularization": "LabelSmooth 0.05 + Mixup + AAC-Sim + SpecAugment + ASR-Noise",
+            "Target RR FPR": f"{args.target_fpr * 100:.1f}% (Conservative z=1.0 + Watch 14%)",
             "Data Scale (V/A/T/AV)": f"{len(v_df):,} / {len(a_df):,} / {len(t_df):,} / {len(av_df):,}",
             "BGM Clips": len(bgm_paths),
-            "Model Params": f"{param_info['total_M']} M (INT8 ~{param_info['est_int8_mb']} MB)",
+            "Model Params": f"{param_info['total_M']} M (INT8 ~{param_info['est_int8_mb']} MB <= 15MB)",
             "Resume Enabled": args.resume,
             "Seed": args.seed,
         })
 
         resumer = ResumeManager(resume_file, enabled=args.resume and (not args.fresh))
         resumer.try_load(model, monitor, stage_epochs)
+        if args.init_from and Path(args.init_from).exists():
+            init_ckpt = torch.load(args.init_from, map_location="cpu", weights_only=False)
+            src_sd = init_ckpt["model"] if "model" in init_ckpt else init_ckpt
+            keep_set = {s.strip() for s in args.keep_branches.split(",") if s.strip()}
+            loaded_keys = []
+            cur_sd = model.state_dict()
+            for k, v in src_sd.items():
+                prefix = k.split(".", 1)[0]
+                if (not keep_set or prefix in keep_set) and k in cur_sd and cur_sd[k].shape == v.shape:
+                    cur_sd[k] = v
+                    loaded_keys.append(k)
+            model.load_state_dict(cur_sd)
+            for st_name in keep_set:
+                if st_name not in resumer.data["completed_stages"]:
+                    resumer.data["completed_stages"].append(st_name)
+                    resumer.data["stage_metrics"][st_name] = {"reused_from": str(Path(args.init_from).name)}
+            monitor.log(f"[INIT-FROM] Loaded {len(loaded_keys)} tensors from {args.init_from} | kept & skipped stages: {sorted(keep_set)}")
         model.to(device)
 
         # Phase 1: 三路单模态底座强化
         monitor.log("\n=== Phase 1: Single-Modality Base Training ===")
         u_v = 0.0
-        m_v = train_vision_phase1(model, v_df, device, args.vision_epochs, args.batch_size, args.num_workers, 3e-4, True, smoke_limit, monitor, resumer, u_v)
+        m_v = train_vision_phase1(model, v_df, device, args.vision_epochs, args.batch_size, args.num_workers, 2.5e-4, True, smoke_limit, monitor, resumer, u_v)
         if args.stop_after_stage == "vision":
             monitor.log("[STOP-AFTER-STAGE] vision completed; resume checkpoint verified.")
             monitor.set_status("done", "阶段测试暂停（Vision 断点已存）")
@@ -1202,7 +1316,7 @@ def main() -> None:
         monitor.log("\n=== Phase 2: Hard-Sample Mining & Quality-Gated AV Fusion Training ===")
         u_f = u_t + float(args.text_epochs)
         m_f = mine_hard_negatives_and_refine_fusion(
-            model, av_df, bgm_paths, device, args.fusion_epochs, max(8, args.batch_size // 2), args.num_workers, 5e-4, True, smoke_limit, monitor, resumer, u_f
+            model, av_df, bgm_paths, device, args.fusion_epochs, max(8, args.batch_size // 2), args.num_workers, 3e-4, True, smoke_limit, monitor, resumer, u_f
         )
         final_ckpt = ckpt_dir / ("silvereye_smoke_final.pt" if args.smoke_test else "silvereye_base_final.pt")
         atomic_save_checkpoint({"model": {k: v.detach().cpu() for k, v in model.state_dict().items()}, "params": param_info}, final_ckpt)
@@ -1285,6 +1399,8 @@ def main() -> None:
 
         elapsed_total = round(monitor.snapshot()["elapsed_sec"], 1)
         summary = {
+            "model_version": args.model_version,
+            "vision_backbone": args.vision_backbone,
             "mode": "smoke_test" if args.smoke_test else "full_train",
             "elapsed_sec": elapsed_total,
             "params": param_info,

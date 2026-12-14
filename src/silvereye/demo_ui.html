@@ -130,7 +130,7 @@
 <div class="wrap">
   <header>
     <div>
-      <div class="eyebrow">SILVEREYE-BASE · LOCAL ONNX EDGE ENGINE (7.20M PARAMS)</div>
+      <div class="eyebrow">SILVEREYE-BASE V2 · LOCAL ONNX EDGE ENGINE (INT8 &le; 15 MB)</div>
       <h1>银龄慧眼 · 实时 AI 视频鉴伪台</h1>
       <div class="sub">完全运行在你本机 ONNX Runtime 端侧模型上 · 拖入抖音/B站/小红书视频、粘贴截图，或 3 秒倒计时抓屏即刻实测</div>
     </div>
@@ -202,7 +202,7 @@
     </section>
 
     <div class="card" style="margin-bottom:22px">
-      <div class="field-label"><span>M1 简单平均 vs M2 分路判断 vs M3 质量门控（现场对照）</span><span>方向 A 核心机制</span></div>
+      <div class="field-label"><span>M1 简单平均 vs M2 分路判断 vs M3 质量门控（现场对照）</span><span>音画协同机制</span></div>
       <table class="booktabs" id="cmpTable">
         <thead><tr><th>决策机制</th><th>融合/分路得分</th><th>是否触发预警</th><th>特征说明</th></tr></thead>
         <tbody></tbody>
@@ -408,23 +408,25 @@ function renderResult(d) {
 
   // Vision meter
   const vp = s.vision_prob_gated;
+  const vWatch = s.vision_watch_threshold ?? 0.55;
   document.getElementById("vProb").textContent = pctStr(vp);
-  document.getElementById("vStatus").textContent = vp == null ? "跳过计算" : (s.vision_alert ? "超红线报警" : (vp >= 0.55 ? "偏高警惕" : "常规区间"));
+  document.getElementById("vStatus").textContent = vp == null ? "跳过计算" : (s.vision_alert ? "超红线报警" : (vp >= vWatch ? "超观察线提示" : "常规区间"));
   const vb = document.getElementById("vBar");
   vb.style.width = vp == null ? "0%" : (vp * 100) + "%";
-  vb.className = "meter-fill " + (s.vision_alert ? "high" : (vp >= 0.55 ? "warn" : ""));
+  vb.className = "meter-fill " + (s.vision_alert ? "high" : (vp >= vWatch ? "warn" : ""));
   document.getElementById("vTh").style.left = (s.vision_threshold * 100) + "%";
-  document.getElementById("vSub").textContent = vp == null ? "未提供画面输入" : `单路原始: ${pctStr(s.vision_prob_single)} ｜ 报警线: ${pctStr(s.vision_threshold)}`;
+  document.getElementById("vSub").textContent = vp == null ? "未提供画面输入" : `单路原始: ${pctStr(s.vision_prob_single)} ｜ 观察线: ${pctStr(vWatch)} ｜ 红线: ${pctStr(s.vision_threshold)}`;
 
   // Audio meter
   const ap = s.audio_prob_gated;
+  const aWatch = s.audio_watch_threshold ?? 0.55;
   document.getElementById("aProb").textContent = pctStr(ap);
-  document.getElementById("aStatus").textContent = ap == null ? "跳过计算" : (s.audio_alert ? "超红线报警" : (ap >= 0.55 ? "偏高警惕" : "常规区间"));
+  document.getElementById("aStatus").textContent = ap == null ? "跳过计算" : (s.audio_alert ? "超红线报警" : (ap >= aWatch ? "超观察线提示" : "常规区间"));
   const ab = document.getElementById("aBar");
   ab.style.width = ap == null ? "0%" : (ap * 100) + "%";
-  ab.className = "meter-fill " + (s.audio_alert ? "high" : (ap >= 0.55 ? "warn" : ""));
+  ab.className = "meter-fill " + (s.audio_alert ? "high" : (ap >= aWatch ? "warn" : ""));
   document.getElementById("aTh").style.left = (s.audio_threshold * 100) + "%";
-  document.getElementById("aSub").textContent = ap == null ? (d.audio_detail ? d.audio_detail.reason : "未提供音频") : `单路原始: ${pctStr(s.audio_prob_single)} ｜ 报警线: ${pctStr(s.audio_threshold)}`;
+  document.getElementById("aSub").textContent = ap == null ? (d.audio_detail ? d.audio_detail.reason : "未提供音频") : `单路原始: ${pctStr(s.audio_prob_single)} ｜ 观察线: ${pctStr(aWatch)} ｜ 红线: ${pctStr(s.audio_threshold)}`;
 
   // Text meter
   const t = d.text_detail;
@@ -456,9 +458,10 @@ function renderResult(d) {
     fs.classList.remove("hidden");
     document.getElementById("framesGrid").innerHTML = d.vision_detail.frames.map(f => {
       const isHi = f.prob >= s.vision_threshold;
+      const cropTag = f.prob_crop != null ? ` (局部 ${(f.prob_crop*100).toFixed(0)}%)` : "";
       return `<div class="frame-item ${isHi ? "alert" : ""}">
         <img src="${f.thumb}" alt="frame" />
-        <div class="frame-cap"><span>${f.time_sec}s</span><span style="color:${isHi ? "var(--crimson)" : "var(--ink-primary)"};font-weight:700">${(f.prob*100).toFixed(1)}%</span></div>
+        <div class="frame-cap"><span>${f.time_sec}s</span><span style="color:${isHi ? "var(--crimson)" : "var(--ink-primary)"};font-weight:700">${(f.prob*100).toFixed(1)}%${cropTag}</span></div>
       </div>`;
     }).join("");
   } else {

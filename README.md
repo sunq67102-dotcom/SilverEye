@@ -1,126 +1,120 @@
-# 银龄慧眼（SilverEye）—— 面向老年群体的多模态短视频 AI 合成鉴伪与风险提示系统
+# 银龄慧眼（SilverEye）—— 面向老年群体的全离线多模态短视频 AI 合成鉴伪与风险提示系统
 
-> **统一轻量底座 `SilverEye-Base v1` · 7.204 M 参数 · 4 路端侧 ONNX（INT8 ~7.56 MB）· 全维度零泄露数据治理 · 本地实时鉴伪检测台**
+> **最新里程碑 `SilverEye-Base v2.1` + Android 全离线版** · `10.587 M` 参数 · **实测 4 子图 INT8 仅 `10.56 MB`（≤ 15 MB 端侧红线）** · 内置开源中文 **PP-OCRv4 + Paraformer-zh-small ASR** · 三代实证打假审计（[Releases](https://github.com/sunq67102-dotcom/SilverEye/releases)）
 
-![银龄慧眼多模态系统架构](docs/project_archive/01%20%E9%A1%B9%E7%9B%AE%E6%B1%87%E6%80%BB/%E5%A4%9A%E6%A8%A1%E6%80%81%E5%80%99%E9%80%89%E6%9E%B6%E6%9E%84.png)
+![三代底模全维度演进](docs/charts/01_evolution_auc_bars.png)
 
 ---
 
-## 一、项目全景与仓库结构
+## 一、三代通用底模演进全景（`v1.0 → v2.0 → v2.1`）
 
-本仓库集中收纳了 **「银龄慧眼」** 项目截至目前的全部核心资产：统一基础模型架构、全链路开源数据清洗与零泄露体检管线、支持 Epoch 级原子断点续训与 Anthropic 风格实时监控面板的训练引擎、已训练完成的 **`SilverEye-Base v1` 完整权重与 4 个端侧 ONNX 模型**、本地实时短视频鉴伪检测台，以及完整的项目研究档案与后续演进路线。
+我们坚持**严格零泄露同盲测集对比**（复核 `train ∩ blind_test = 0`、`train ∩ calib = 0`、`calib ∩ blind_test = 0`）与**零隐瞒科研审计**（完整保留 `v2.0` 因声学增强过猛导致的退步教训，详见 [reports/v1_vs_v2_comparison.md](reports/v1_vs_v2_comparison.md) 与复测脚本 [scripts/audit_v1_vs_v2.py](scripts/audit_v1_vs_v2.py)）：
+
+| 评测维度 | 核心指标 | `v1.0` 基线 | `v2.0`（声学过增强踩坑） | **`v2.1`（克制增强终版）** | `v2.1` vs `v1.0` |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **端侧体量** | 总参数 / 实测 INT8 体积 | 7.204 M / ~7.56 MB | 10.587 M / 10.55 MB | **10.587 M / 10.56 MB** | 稳控 ≤ 15 MB 红线 |
+| **视觉盲测** | 独立 ONNX 801 图 AUC（FP32 / INT8） | 0.9247 | 0.9382 / 0.9398 | **0.9382 / 0.9398** | **+1.51%** |
+| **视觉融合** | `vision_single → vision_gated` AUC | 0.9221 → 0.9167（负） | 0.9395 → 0.9397 | **0.9395 → 0.9396（正）** | **+2.29%** |
+| **未知视觉生成器** | `flux.2-klein-9b` AUC (N=441, INT8) | 0.7691 | 0.8157 / 0.8210 | **0.8157 / 0.8210** | **+5.19%** |
+| **声学盲测** | `audio_single → audio_gated` AUC | 0.9031 → 0.9015（负） | 0.8508 → 0.8495（跌） | **0.9056 → 0.9058（正）** | **+0.43%** |
+| **双盲未知声码器** | `world + tacohifigan` AUC | 0.7485 | 0.7320（跌） | **0.9130** | **+16.45%** |
+| **大样本 N=198 声学** | Clean AUC / **FFmpeg AAC-64k AUC** | 0.8173 / 0.8169 | 0.7392 / 0.7437（跌） | **0.8282 / 0.8346** | **+1.09% / +1.77%** |
+| **误报漂移控制** | 盲测全真人 `M3_gated_RR_FPR` | 13.50%（严重漂移） | 2.17% | **1.83%**（严格 ≤ 5%） | **-11.67%** |
+| **同等误报公平比** | `FR 视觉 / RF 声学` @ `13.3% RR_FPR` | 51.50% / 63.00% | 77.33% / 63.33% | **78.00% / 72.83%** | **+26.5% / +9.83%** |
+| **文本盲测** | 场景 Acc / AI 文案 / 风险 AUC | 95.95 / 97.29 / 94.64% | 96.80 / 98.36 / 95.03% | **96.80 / 98.36 / 95.03%** | **全线提升** |
+
+### 核心可视化实证图表（全自动数据驱动，零手工修图）
+
+| 防误报漂移 & 同起跑线检出对比 | 大样本 N=198 FFmpeg AAC-64k 分来源诊断 |
+| :---: | :---: |
+| ![防误报与同起跑线检出](docs/charts/02_equal_fpr_tradeoff.png) | ![AAC-64k 分来源诊断](docs/charts/03_audio_source_aac_breakdown.png) |
+
+| Phase 2 融合稳定性 & 温度校准健康度 | 端侧 15 MB 体量红线 & 动态 INT8 量化无损 |
+| :---: | :---: |
+| ![融合与温度校准诊断](docs/charts/04_fusion_and_calibration.png) | ![端侧体量与 INT8 量化](docs/charts/05_edge_budget_int8.png) |
+
+---
+
+## 二、Android 全离线全链路版（内置 OCR + ASR + 四档性能分级）
+
+完整 Android 工程位于 [`android/`](android/)，所有模型统一运行于**单份 `onnxruntime-android`**（零 `.so` 符号冲突，彻底断网离线运行）：
+
+![Android 全离线全链路架构与四档性能配置](docs/charts/06_android_pipeline_tiers.png)
+
+- **全量内置离线模型**：
+  - **`SilverEye-Base v2.1` 四子图 INT8（`10.56 MB`）**：`vision_branch (3.63 MB)` + `audio_branch (4.24 MB)` + `text_branch (2.30 MB)` + `fusion_gate (0.38 MB)`；
+  - **开源中文屏幕 OCR（`14.88 MB`）**：`PP-OCRv4 Mobile ONNX`（`det 4.53 MB` + `rec 10.35 MB` + 6623 字词典，画面变化度门控去重触发）；
+  - **开源中文语音 ASR（`78.04 MB`）**：`Paraformer-zh-small INT8 ONNX`（纯 Kotlin Kaldi FBank + LFR(7,6) + CMVN，与声学鉴伪解耦）；
+- **全权限跨应用守护 & 本地实测台**：
+  - 跨应用悬浮胶囊（`SYSTEM_ALERT_WINDOW` + `MediaProjection` + Android 10+ `AudioPlaybackCapture` 内录 / 麦克风兜底）+ 无障碍服务（`AccessibilityService`，感知滑屏切视频自动清除旧结果 + 抓取标题/商品节点文字）；
+  - 内置 **类抖音上下滑本机短视频连续播放台（Media3 ExoPlayer）**、**相册/文件全链路精检台** 与 **系统分享接收**；
+- **Anthropic 暖纸适老 UI × 顶栏一键双模式切换**：
+  - **普通用户模式**：超大高对比字体 + 部位明示（画面 / 配音 / 话术）+ 大白话分场景核实建议 + 一键系统 TTS 语音播报；
+  - **开发者模式**：即时展开 6 阶段端到端耗时瀑布（ms）、实时 PSS 内存、电池温度、CPU / NNAPI / 高通 QNN 探针、M1/M2/M3 三线表、OCR/ASR 原文调试窗与 JSON 实验日志导出；
+- **四档性能等级配置**：支持 **自动适配（Auto） / 旗舰高性能（骁龙 8 系 4.5 fps） / 均衡流畅档（骁龙 6/7 系 2 fps） / 省电老年档（1 fps 按需 ASR）**，按需平衡首判速度与机身温控。
+
+> 如需直接体验，请前往 [Releases](https://github.com/sunq67102-dotcom/SilverEye/releases) 下载 `v2.1-base-android` 附带的离线 APK；如需从源码自行编译，先运行 `python scripts/prepare_android_assets.py` 一键拉齐 OCR/ASR 权重与 INT8 量化，再在 `android/` 下执行 Gradle `:app:assembleDebug` 即可。
+
+---
+
+## 三、仓库结构全景
 
 ```text
 SilverEye/
-├── README.md                              # 项目总览与快速上手指南
-├── requirements.txt                       # Python 依赖清单
+├── README.md                              # 项目总览、三代性能演进图谱与快速上手
+├── android/                               # Android 全离线 App（Kotlin + Compose + ExoPlayer + 统一 ORT + 无障碍/悬浮窗）
 ├── docs/
-│   ├── ROADMAP.md                         # 通用底模 V2 升级清单 & 五大候选研究方向全景（A-E 中立梳理）
+│   ├── charts/                            # 6 组三代演进与端侧架构科研图表（PNG 240DPI + 矢量 SVG）
+│   ├── ROADMAP.md                         # 通用底模演进路线 & 五大候选研究方向全景（A-E 严格中立）
 │   └── project_archive/                   # 完整项目阶段资料包（汇总/研究台账/五方向图解/查新证据库/申报依据）
 ├── src/silvereye/
-│   ├── model.py                           # SilverEyeBase (7.204M)：MobileNetV3+NPR / LiteSpecResNet-SE / 2L-Text / QualityGatedFusion
-│   ├── augmentations.py                   # 短视频视觉退化 + 内存BGM缓存 + 37×加速 GPU 批量 STFT/Log-Mel/Delta 前端
-│   ├── dataset.py                         # 四模态 Dataset 与确定性中文字符哈希分词器
-│   ├── monitor.py & dashboard.html        # 零外部依赖实时监控服务（6006 端口 + Anthropic 暖纸刊物风界面 + 公网隧道）
-│   ├── inference.py & demo_ui.html        # 纯 ONNXRuntime 本地推理引擎与实时 AI 视频/截图鉴伪台前端
-│   └── env_config.py                      # Windows / Linux 云端自适应路径与缓存隔离配置
+│   ├── model.py                           # SilverEyeBase v2.1 (10.59M)：ConvNeXt-Atto+多尺度NPR / LiteSpecResNet-V2 / 2L-Text / 有界残差Fusion
+│   ├── augmentations.py                   # 国产短视频画面退化 + 原生高清裁切 + GPU 批量抗 AAC 声学前端 + SpecAugment
+│   ├── dataset.py                         # 四模态 Dataset + ASR 口语噪声增强 + 确定性中文字符哈希分词器
+│   ├── monitor.py & dashboard.html        # 6006 实时监控服务（Anthropic 暖纸刊物风 + 公网隧道）
+│   ├── inference.py & demo_ui.html        # 纯 ONNXRuntime 本地推理引擎（整图+高清局部双视角 + 红线/观察线分级）
+│   └── env_config.py                      # Windows / Linux 自适应路径与 .cache 隔离（自动镜像）
 ├── scripts/
-│   ├── 00_register_licenses.py            # 开源数据集许可证自动备案归档
-│   ├── 01_prepare_vision.py               # 视觉五道安检清洗、5维画质特征与 pHash 去重
-│   ├── 02_prepare_audio.py                # 声学多声码器均衡抽样、VAD 去静音与双盲说话人切分
-│   ├── 03_prepare_text.py                 # 中文文本三任务清洗与长度捷径消除
-│   ├── 04_prepare_av_paired.py            # 严格 split 内隔离构造音画四组合（RR / RF / FR / FF）
-│   ├── 05_shortcut_audit.py               # 全模态跨集零泄露 & 物理属性偏移（Cohen's d）自动体检器
-│   ├── 06_pack_for_cloud.py               # 云端强卡无压缩高速 tar 一键部署打包器
-│   ├── 07_ingest_local_videos.py          # 自建实拍短视频接入脚本
-│   ├── train_silvereye_base.py            # 三阶段自动接力训练引擎（原子断点续训 + 困难样本挖掘 + 公平校准 + ONNX 校验）
+│   ├── 00~05_prepare_*.py                 # 全模态零泄露清洗、多声码器均衡与反捷径体检管线
+│   ├── train_silvereye_base.py            # 三阶段训练引擎（原子断点续训 + 增量分支热加载 + 双线校准 + ONNX 校验）
+│   ├── audit_v1_vs_v2.py                  # 独立打假审计脚本（同台 ONNX 复测 + Equal-FPR + N=198 AAC-64k 分来源拆解）
+│   ├── prepare_android_assets.py          # 一键 INT8 量化 + 下载 PP-OCRv4 & Paraformer-zh-small 填入 Android assets
+│   ├── generate_release_charts.py         # 全自动读取实测 JSON 生成 6 组刊物风图表
 │   └── run_local_demo.py                  # 本地实时 AI 短视频/图片/音频/网页录屏鉴伪台（端口 7860）
-├── 00_manifests/                          # 全部开源许可证原文（CC-BY-4.0 / Apache-2.0 / MIT）与清洗统计 JSON
-├── 04_packed/run_on_cloud.sh              # 云端强卡一键启动脚本（默认断点续训 + 6006 监控面板）
 ├── checkpoints/
-│   ├── silvereye_base_phase1.pt           # V1 Phase 1 三路单模态最优基线权重（27.7 MB）
-│   ├── silvereye_base_final.pt            # V1 完整融合最终权重（27.7 MB）
-│   └── onnx_export/                       # 4 个已通过 ONNXRuntime 校验的端侧 ONNX 模型（总计 27.56 MB FP32）
+│   ├── silvereye_base_final.pt            # SilverEye-Base v2.1 完整最终权重
+│   ├── onnx_export/                       # 4 个 FP32 ONNX 子图（40.51 MB，误差 ≤ 3.22e-6）
+│   └── onnx_export_int8/                  # 4 个动态 INT8 ONNX 子图（实测合计仅 10.56 MB！）
 └── reports/
+    ├── v1_vs_v2_comparison.md             # v1.0 → v2.0 → v2.1 完整打假审计对比报告
+    ├── v1_train_summary.json / v2.0_train_summary.json / full_train_summary.json
     ├── data_audit_report.md               # 全模态零泄露与反捷径体检报告（PASS）
-    ├── full_train_summary.json            # V1 完整训练与 5 套盲测战报
-    ├── live_status.json & metrics_history.jsonl  # 完整逐 Epoch 训练曲线持久化日志
-    └── silvereye_base_cached_features.npz # 离线特征与 logits 缓存（供 CPU 0 算力反复消融/画图）
+    └── silvereye_base_cached_features.npz # 离线特征与 logits 缓存（供 CPU 0 算力消融）
 ```
 
 ---
 
-## 二、核心架构设计亮点（`SilverEye-Base`，7.204 M 参数）
+## 四、快速上手（电脑实时检测台 & 从零复现）
 
-1. **三模态四路输入 + 物理任务隔离**：
-   - **视觉分支（1.784 M）**：`MobileNetV3-Small` + 局部高频残差支路 `NPR-Lite` + 5 维画质门控（清晰度/块效应/亮度/对比度/熵）。
-   - **声学分支（2.137 M）**：`LiteSpecResNet-SE`（均值+标准差统计池化）+ 5 维声学质量门控（有效人声时长/占比/SNR/频谱带宽/过零率）。
-   - **文本与场景分支（2.366 M）**：零外部词表哈希分词 + 2 层 192d 标准 Transformer，独立输出 5 类场景、AI 文案与涉老风险；通过**固定加性注意力掩码 + `detach` 双保险**，文本内容变化对音画鉴伪输出的影响经单元测试验证严格为 `0.00e+00`。
-   - **质量门控融合（0.917 M）**：保留独立分路证据，支持单样本级缺失模态注意力屏蔽（无有效人声或画面缺失时真跳过计算，绝不将静音误判为真人）。
-2. **100% 端侧标准算子**：彻底规避 PyTorch 私有融合 Transformer 算子，4 个 ONNX 子图在 ONNXRuntime 下最大数值误差均 `≤ 1.79e-6`。
-
----
-
-## 三、`SilverEye-Base v1` 数据规模与零泄露实测战报
-
-### 1. 本地精洗数据资产与反捷径体检（详见 [reports/data_audit_report.md](reports/data_audit_report.md)）
-
-| 模态 | 精洗总量 | 核心构成与防泄露隔离 | 零泄露 / 物理捷径体检 |
-| :--- | ---: | :--- | :--- |
-| **视觉（Vision）** | **8,266 张** | `OpenFakeTiny` 全 6 分片（`core` 3,736 + 社媒二次压缩 `reddit` 1,234，占比 60.1%）+ `CelebDF-WithID`（1,036 独立视频，3,296 张）；留出 `flux.2-klein-9b`（118 张）作未知生成器盲测 | `phash` / `group_id` **零泄露 PASS**；全指标无 `HIGH` 捷径（`width/height/laplacian/brightness` 全 `LOW`） |
-| **声学（Audio）** | **19,088 条** + 60 BGM | `CFAD` 10 分片（**11 种训练集假语音声码器/机制** + **5 大中文真人库含真实手机自录**）+ `InTheWild` 野外底噪（1,600 条）+ `AISHELL-1`；精准说话人隔离（`train=1,634 / calib=174 / val=218 / blind_test=219` 位）；双盲留出 `world`(450) + `tacohifigan`(24) | `speaker_id` / `fingerprint` **零泄露 PASS**；`train ∩ unseen` 说话人交集严格为 `0`；无 `HIGH` 捷径 |
-| **文本与场景（Text）** | **31,105 条** | `HC3-Chinese`、`THUCNews`、中文医疗问答、`ChnSentiCorp`、`Chinese-Spam-Dataset`、`Elder-Fraud-QA` | `text_hash` / `group_id` **零泄露 PASS**；风险任务消除长短文捷径 |
-| **音画配对（AV Paired）** | **22,000 对** | 在各自 split 内部严格隔离构造 `RR / RF / FR / FF` 四组合，完整对齐 5 维质量向量 | 实体与说话人跨集 **零泄露 PASS** |
-
-### 2. V1 完整盲测成绩与 ONNX 校验（详见 [reports/full_train_summary.json](reports/full_train_summary.json)）
-
-| 评测任务 / 指标 | V1 实测结果 | 备注 |
-| :--- | :---: | :--- |
-| **文本盲测（3,090 条）** | 场景 **`95.95%`** ｜ AI 文案 AUC **`0.9729`** ｜ 风险 AUC **`0.9464`** | 综合 `0.9596`，与验证集零落差 |
-| **视觉盲测（同域 / 未知新生成器）** | 同域 AUC **`0.9221`** ｜ `flux.2-klein-9b` AUC **`0.7691`** | 单图 ONNX 推理 ~28 ms |
-| **声学盲测（同域 / 双盲未知声码器）** | 同域 AUC **`0.9031`** ｜ `world+tacohifigan` AUC **`0.7485`** | 单段 ONNX 推理 ~47 ms |
-| **音画对照（同 5% 校准基线）** | `FR` 检出：**M1 平均 `25.5%` → M2 分路 `52.83%`**；`RF` 错指画面：**M3 仅 `1.0%`**；`Unseen` 误报：**M3 `7.67%` 最低** | 实证单路合成会被简单平均掩盖 |
-| **4 路端侧 ONNX 校验** | `vision`(6.83M) / `audio`(8.16M) / `text`(9.04M) / `fusion`(3.53M) | 最大误差 **`≤ 1.79e-6`**，INT8 估算 ~7.56 MB |
-
----
-
-## 四、快速上手
-
-### 1. 直接运行本地实时 AI 视频鉴伪检测台（无需重训，开箱即用）
-克隆仓库并安装依赖后，直接加载 `checkpoints/onnx_export/` 下的 4 个 ONNX 模型即可本地实测：
-
+### 1. 启动电脑本地实时鉴伪检测台（加载 `SilverEye-Base v2.1`）
 ```bash
 pip install -r requirements.txt
 python scripts/run_local_demo.py --host 127.0.0.1 --port 7860
 ```
-浏览器打开 `http://127.0.0.1:7860`，支持：
-- 拖入任意 `.mp4 / .mov / .mkv / .webm` 短视频、图片或音频（需系统已安装 `ffmpeg`）；
-- 刷网页视频时按 `Win+Shift+S` 截图 → 页面内 `Ctrl+V` 粘贴秒测；
-- 点击 **“选取窗口/标签页截帧检测”** 或 **“录制 4 秒网页音画检测”** 直接检测正在播放的网页短视频。
+打开 `http://127.0.0.1:7860` 即可拖入任意短视频/图片/音频、按 `Win+Shift+S` 后 `Ctrl+V` 粘贴截图秒测，或一键录制 4 秒网页音画检测。
 
-### 2. 从零复现数据清洗与完整训练（支持断点续训与 6006 实时监控面板）
+### 2. 复现训练与独立打假审计
 ```bash
-# 1. 许可登记与四路开源数据下载清洗（需联网，原始与清洗数据不随仓库分发）
-python scripts/00_register_licenses.py
-python scripts/01_prepare_vision.py
-python scripts/02_prepare_audio.py
-python scripts/03_prepare_text.py
-python scripts/04_prepare_av_paired.py
-python scripts/05_shortcut_audit.py
+# 全量训练 v2.1（支持断点续训与 6006 实时面板）
+python scripts/train_silvereye_base.py --data-root . --resume --vision-backbone convnext_atto --vision-pretrained
 
-# 2. 启动三阶段训练（GPU 批量频谱加速 + Epoch 级断点续训 + 6006 实时监控面板）
-python scripts/train_silvereye_base.py \
-  --data-root . \
-  --resume \
-  --vision-pretrained \
-  --batch-size 64 \
-  --num-workers 4 \
-  --monitor-port 6006
+# 独立复测与三代图表生成
+python scripts/audit_v1_vs_v2.py
+python scripts/generate_release_charts.py
 ```
-若部署至云端强卡（如 RTX 4090 / AutoDL），可运行 `python scripts/06_pack_for_cloud.py` 生成单文件高速 tar 包，并在云端执行 `bash run_on_cloud.sh`（加 `ENABLE_TUNNEL=1` 可自动开启公网 HTTPS 监控链接）。
 
 ---
 
 ## 五、开源数据许可与合规声明
 
-本项目严格遵守所有上游开源数据集许可协议，**仓库中不包含任何原始或切片后的第三方音视频/图像数据集文件**，仅提供清洗复现脚本、聚合统计表与模型权重。完整许可清单及协议原文归档于 [00_manifests/license_registry.csv](00_manifests/license_registry.csv) 与 [00_manifests/licenses/](00_manifests/licenses/)。
+本项目严格遵守所有上游开源数据集与开源模型（`PP-OCRv4` Apache-2.0、`Paraformer` / `sherpa-onnx` Apache-2.0、`ONNX Runtime` MIT）许可协议，**仓库中不包含任何原始或切片后的第三方音视频/图像数据集文件**。完整许可清单及协议原文归档于 [00_manifests/license_registry.csv](00_manifests/license_registry.csv) 与 [00_manifests/licenses/](00_manifests/licenses/)。

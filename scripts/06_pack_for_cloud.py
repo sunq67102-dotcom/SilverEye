@@ -71,9 +71,10 @@ python "$WORK_DIR/scripts/train_silvereye_base.py" \\
     --data-root "$WORK_DIR" \\
     --resume \\
     --monitor-port "${MONITOR_PORT:-6006}" \\
+    --vision-backbone convnext_atto \\
     --vision-pretrained \\
-    --vision-epochs 12 \\
-    --audio-epochs 15 \\
+    --vision-epochs 14 \\
+    --audio-epochs 16 \\
     --text-epochs 8 \\
     --fusion-epochs 6 \\
     --batch-size 128 \\

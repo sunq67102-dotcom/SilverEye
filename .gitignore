@@ -18,11 +18,24 @@ __pycache__/
 checkpoints/resume_state.pt
 checkpoints/*smoke*
 checkpoints/onnx_smoke/
+checkpoints/v1_archive/
+checkpoints/v2.0_archive/
+checkpoints/onnx_export_v1/
 checkpoints/*.tmp
 reports/*smoke*
 reports/*.tmp
 reports/cloud_train.log
 reports/resume_test_*.log
+
+# Android 构建产物、本地 SDK 配置与大体积第三方开源权重（由 scripts/prepare_android_assets.py 一键自动拉齐）
+android/.gradle/
+android/local.properties
+android/build/
+android/app/build/
+*.apk
+*.aab
+android/app/src/main/assets/models/asr/*.onnx
+android/app/src/main/assets/models/ocr/*.onnx
 
 # 系统与编辑器杂项
 .DS_Store

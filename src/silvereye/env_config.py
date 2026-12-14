@@ -40,6 +40,7 @@ def setup_d_drive_env(root: Optional[Path] = None) -> Path:
         "HF_HOME": str(cache_root / "huggingface"),
         "HF_DATASETS_CACHE": str(cache_root / "huggingface" / "datasets"),
         "HUGGINGFACE_HUB_CACHE": str(cache_root / "huggingface" / "hub"),
+        "HF_ENDPOINT": "https://hf-mirror.com",
         "MODELSCOPE_CACHE": str(cache_root / "modelscope"),
         "TORCH_HOME": str(cache_root / "torch"),
         "PIP_CACHE_DIR": str(cache_root / "pip"),
@@ -51,7 +52,8 @@ def setup_d_drive_env(root: Optional[Path] = None) -> Path:
 
     for k, v in env_map.items():
         os.environ.setdefault(k, v)
-        Path(os.environ[k]).mkdir(parents=True, exist_ok=True)
+        if k != "HF_ENDPOINT":
+            Path(os.environ[k]).mkdir(parents=True, exist_ok=True)
     return ws_root
 
 
