@@ -19,6 +19,7 @@ class SilverEyeAccessibilityService : AccessibilityService() {
         val foregroundPackage: String = "",
         val foregroundAppLabel: String = "未监测到前台应用",
         val videoSwitchToken: Long = 0L,
+        val lastSwitchReason: String = "",
         val extractedScreenText: String = "",
         val updatedAtMs: Long = 0L,
     )
@@ -69,8 +70,11 @@ class SilverEyeAccessibilityService : AccessibilityService() {
             private set
     }
 
-    private var lastScrollTriggerMs = 0L
+    private var lastInteractionTriggerMs = 0L
+    private var lastContentSwitchMs = 0L
+    private var lastWindowClass = ""
     private var lastTextHash = 0
+    private var lastContentCharSet: Set<Char> = emptySet()
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -81,24 +85,44 @@ class SilverEyeAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         val pkg = event.packageName?.toString() ?: return
-        if (pkg == "com.android.systemui") return
+        // 忽略系统状态栏与银龄慧眼自身悬浮窗点击，避免展开/收起面板时误清当前视频防抖
+        if (pkg == "com.android.systemui" || pkg == "com.silvereye.app") return
 
         val appLabel = SHORT_VIDEO_PACKAGES[pkg] ?: pkg.substringAfterLast('.')
         val now = System.currentTimeMillis()
-        var switchToken = _snapshot.value.videoSwitchToken
+        val prev = _snapshot.value
+        var switchToken = prev.videoSwitchToken
+        var switchReason = prev.lastSwitchReason
+        var triggeredSwitch = false
 
-        // 检测滑屏翻页或窗口切换 -> 认为用户已划到下一条视频，递增 token 通知悬浮窗清除旧结果
-        val isSwitchEvent = when (event.eventType) {
-            AccessibilityEvent.TYPE_VIEW_SCROLLED -> (now - lastScrollTriggerMs) > 900L
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> pkg != _snapshot.value.foregroundPackage
-            else -> false
-        }
-        if (isSwitchEvent) {
-            lastScrollTriggerMs = now
-            switchToken += 1L
+        // 1. 显式用户交互与切页信号：点击、滑动、切换窗口/Activity -> 立即清空防抖重新采样！
+        when (event.eventType) {
+            AccessibilityEvent.TYPE_VIEW_CLICKED -> {
+                if ((now - lastInteractionTriggerMs) > 300L) {
+                    lastInteractionTriggerMs = now
+                    triggeredSwitch = true
+                    switchReason = "点击交互"
+                }
+            }
+            AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
+                if ((now - lastInteractionTriggerMs) > 350L) {
+                    lastInteractionTriggerMs = now
+                    triggeredSwitch = true
+                    switchReason = "滑屏切换"
+                }
+            }
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                val cls = event.className?.toString() ?: ""
+                if (pkg != prev.foregroundPackage || (cls.isNotEmpty() && cls != lastWindowClass)) {
+                    lastWindowClass = cls
+                    lastInteractionTriggerMs = now
+                    triggeredSwitch = true
+                    switchReason = "页面切换"
+                }
+            }
         }
 
-        // 轻量抓取当前窗口的标题/商品/描述文字（限制最多 18 条去重文本，严控 CPU 开销）
+        // 2. 轻量抓取当前窗口的实质标题/商品/描述文字（已过滤 App 导航/按钮噪音）
         val texts = LinkedHashSet<String>()
         val root = rootInActiveWindow
         if (root != null) {
@@ -106,18 +130,50 @@ class SilverEyeAccessibilityService : AccessibilityService() {
             runCatching { root.recycle() }
         }
         val merged = texts.joinToString(" ").take(260)
+
+        // 3. 隐式信息变更信号：屏幕有效正文文字发生实质变化（汉字集合 Jaccard < 0.45）-> 同步清空防抖！
+        if (!triggeredSwitch && merged.length >= 10 && (now - lastContentSwitchMs) > 700L) {
+            val curSet = extractZhCharSet(merged)
+            if (curSet.size >= 6 && lastContentCharSet.size >= 6) {
+                val overlap = curSet.intersect(lastContentCharSet).size.toFloat()
+                val union = curSet.union(lastContentCharSet).size.coerceAtLeast(1).toFloat()
+                if (overlap / union < 0.45f) {
+                    lastContentSwitchMs = now
+                    triggeredSwitch = true
+                    switchReason = "信息变更"
+                }
+            }
+            if (curSet.size >= 6) lastContentCharSet = curSet
+        } else if (merged.length >= 10) {
+            val curSet = extractZhCharSet(merged)
+            if (curSet.size >= 6) lastContentCharSet = curSet
+        }
+
+        if (triggeredSwitch) {
+            switchToken += 1L
+        }
+
         val h = merged.hashCode()
-        if (isSwitchEvent || h != lastTextHash || pkg != _snapshot.value.foregroundPackage) {
+        if (triggeredSwitch || h != lastTextHash || pkg != prev.foregroundPackage) {
             lastTextHash = h
             _snapshot.value = A11yContextSnapshot(
                 connected = true,
                 foregroundPackage = pkg,
                 foregroundAppLabel = appLabel,
                 videoSwitchToken = switchToken,
+                lastSwitchReason = switchReason,
                 extractedScreenText = merged,
                 updatedAtMs = now,
             )
         }
+    }
+
+    private fun extractZhCharSet(s: String): Set<Char> {
+        val out = HashSet<Char>()
+        for (ch in s) {
+            if (ch in '\u4E00'..'\u9FFF') out.add(ch)
+        }
+        return out
     }
 
     private fun collectVisibleText(node: AccessibilityNodeInfo?, out: MutableSet<String>, depth: Int) {

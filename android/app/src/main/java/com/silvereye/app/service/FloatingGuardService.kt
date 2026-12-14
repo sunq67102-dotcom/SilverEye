@@ -417,24 +417,25 @@ class FloatingGuardService : Service() {
                 val tier = settings.effectiveTier
                 val a11y = SilverEyeAccessibilityService.snapshot.value
 
-                // 1. 通过无障碍切视频事件自动重置旧结果与弹窗
+                // 1. 感知点击、滑动、切页、或屏幕信息实质变更 -> 瞬间清除防抖与音画旧状态，从头重新采样！
                 if (a11y.videoSwitchToken != lastObservedSwitchToken) {
                     lastObservedSwitchToken = a11y.videoSwitchToken
                     currentVideoKey += 1L
                     app.coordinator.resetLiveContext()
                     clearAudioRing()
+                    val reason = a11y.lastSwitchReason.ifBlank { "切屏" }
                     withContext(Dispatchers.Main) {
                         if (!isDev && isExpanded) toggleExpanded(false)
-                        setMiniStatus("#4C7A61", if (isDev) "AI --% · 切屏采样" else "守护中 · 新视频", darkStyle = isDev)
+                        setMiniStatus("#4C7A61", if (isDev) "AI --% · ${reason}重算" else "守护中 · 重新采样", darkStyle = isDev)
                     }
                 }
 
                 val bmp = acquireLatestScreenBitmap()
                 if (bmp != null) {
-                    // 2. 即使未开启无障碍，也通过画面大幅切换感知新视频
+                    // 2. 即使未开启无障碍，也通过画面切变（阈值 0.20）敏锐感知内容切换并清除防抖
                     val sig = VisionQuality.computeFrameSignature(bmp)
                     val sceneDiff = VisionQuality.signatureDiff(lastSceneSignature, sig)
-                    if (lastSceneSignature != null && sceneDiff > 0.28f) {
+                    if (lastSceneSignature != null && sceneDiff > 0.20f) {
                         currentVideoKey += 1L
                         app.coordinator.resetLiveContext()
                         clearAudioRing()
