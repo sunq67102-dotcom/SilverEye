@@ -13,17 +13,23 @@ import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Search
@@ -76,6 +82,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(android.graphics.Color.parseColor("#F4F1EA"), android.graphics.Color.parseColor("#F4F1EA")),
+            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.parseColor("#FCFBF8"), android.graphics.Color.parseColor("#FCFBF8")),
+        )
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 tts?.language = Locale.SIMPLIFIED_CHINESE
@@ -270,29 +280,38 @@ private fun SilverEyeRootApp(
     Scaffold(
         containerColor = SilverEyeColors.CanvasWarm,
         topBar = {
-            Column(modifier = Modifier.fillMaxWidth().background(SilverEyeColors.CanvasWarm)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(SilverEyeColors.CanvasWarm)
+                    .statusBarsPadding(),
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "银龄慧眼",
                             fontFamily = FontFamily.Serif,
-                            fontSize = 22.sp,
+                            fontSize = 21.sp,
                             fontWeight = FontWeight.Bold,
                             color = SilverEyeColors.InkPrimary,
+                            maxLines = 1,
                         )
                         Text(
-                            text = if (isDev) "SILVEREYE-BASE V2 · DEV BENCHMARK" else "离线全链路 AI 短视频防伪助手",
+                            text = if (isDev) "BASE v2.1 · DEV" else "离线 AI 视频防伪守护",
                             fontSize = 11.sp,
                             fontFamily = if (isDev) FontFamily.Monospace else FontFamily.SansSerif,
                             color = if (isDev) SilverEyeColors.TerracottaDeep else SilverEyeColors.InkMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    Spacer(Modifier.width(8.dp))
                     ModeSwitchPill(
                         mode = settings.appMode,
                         onSelect = { app.settingsRepo.setAppMode(it) },

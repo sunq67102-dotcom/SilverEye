@@ -73,7 +73,7 @@ fun ModeSwitchPill(
                     .clip(RoundedCornerShape(999.dp))
                     .background(bg)
                     .clickable { onSelect(item) }
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -81,12 +81,14 @@ fun ModeSwitchPill(
                     imageVector = if (item == AppMode.DEVELOPER) Icons.Rounded.Code else Icons.Rounded.Person,
                     contentDescription = item.label,
                     tint = fg,
-                    modifier = Modifier.size(14.dp),
+                    modifier = Modifier.size(13.dp),
                 )
                 Text(
                     text = item.label,
                     color = fg,
                     fontSize = 12.sp,
+                    maxLines = 1,
+                    softWrap = false,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 )
             }

@@ -13,6 +13,7 @@ import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -25,20 +26,25 @@ import android.media.MediaRecorder
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.util.DisplayMetrics
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import com.silvereye.app.MainActivity
 import com.silvereye.app.SilverEyeApplication
 import com.silvereye.app.config.AppMode
+import com.silvereye.app.engine.VisionQuality
 import com.silvereye.app.model.FullDetectionReport
 import com.silvereye.app.model.VerdictLevel
 import kotlinx.coroutines.CoroutineScope
@@ -58,15 +64,17 @@ import kotlin.math.abs
 import kotlin.math.max
 
 /**
- * 跨应用实时全链路守护前台服务：
- * - MediaProjection 定时按性能档位抓取当前屏幕画面；
- * - Android 10+ AudioPlaybackCapture 内录系统声音（若遇到禁止内录的应用且允许麦克风兜底，自动切换拾音）；
- * - 联动无障碍服务感知切视频事件：切换即清除旧结论，每条视频原则上只主动弹出一次大字适老警示；
- * - Anthropic 暖纸风格可拖动全局悬浮胶囊（普通模式看大字提示，开发者模式一眼看延迟与分数）。
+ * 银龄慧眼跨应用实时全链路守护服务（v2.1 深度重构版）：
+ * 1. 严格遵循 Android 14/15 规范：在 createVirtualDisplay 前注册 MediaProjection.Callback，彻底根治闪退；
+ * 2. 开发者模式：屏幕左上角/右上角常驻极简实时概率徽章（● AI 84% · 画84 音12 · 152ms ▾），
+ *    点击、长按或向下拖动即可平滑展开完整悬浮监控面板（概率/6阶段延迟/PSS内存/温度/OCR/ASR/无障碍原文）；
+ * 3. 普通用户模式：平时极简暖白守护胶囊不打扰，检出中/高风险自动展开醒目大字适老警示弹窗（含部位提醒+建议+语音朗读），
+ *    切视频（无障碍或画面巨变）自动收起并清空旧结果。
  */
 class FloatingGuardService : Service() {
 
     companion object {
+        private const val TAG = "SilverEyeGuard"
         const val ACTION_START = "com.silvereye.app.action.START_GUARD"
         const val ACTION_STOP = "com.silvereye.app.action.STOP_GUARD"
         const val EXTRA_RESULT_CODE = "extra_result_code"
@@ -82,28 +90,49 @@ class FloatingGuardService : Service() {
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var monitorJob: Job? = null
+    private var settingsWatchJob: Job? = null
+
     private var windowManager: WindowManager? = null
-    private var overlayRoot: LinearLayout? = null
-    private var badgeDot: TextView? = null
-    private var titleText: TextView? = null
-    private var subText: TextView? = null
+    private var rootContainer: LinearLayout? = null
+    private var miniPill: LinearLayout? = null
+    private var miniDot: TextView? = null
+    private var miniText: TextView? = null
+    private var miniArrow: TextView? = null
+
+    private var expandedPanel: LinearLayout? = null
+    private var panelHeaderTitle: TextView? = null
+    private var panelBodyPrimary: TextView? = null
+    private var panelBodyMetrics: TextView? = null
+    private var panelBodyTexts: TextView? = null
+    private var panelBtnSpeak: TextView? = null
+    private var panelBtnActionRow: LinearLayout? = null
+
     private var overlayParams: WindowManager.LayoutParams? = null
+    private var isExpanded: Boolean = false
+    private var dockedRight: Boolean = false
+    private var screenWidthPx: Int = 1080
+    private var statusBarHeightPx: Int = 96
 
     private var mediaProjection: MediaProjection? = null
+    private var projectionCallback: MediaProjection.Callback? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
 
-    private var lastAlertSwitchToken = -1L
-    private var lastObservedSwitchToken = -1L
+    private var lastAlertVideoKey: Long = -1L
+    private var currentVideoKey: Long = 0L
+    private var lastObservedSwitchToken: Long = -1L
+    private var lastSceneSignature: FloatArray? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+        statusBarHeightPx = resolveStatusBarHeight()
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 tts?.language = Locale.SIMPLIFIED_CHINESE
@@ -112,55 +141,94 @@ class FloatingGuardService : Service() {
         }
     }
 
+    private fun resolveStatusBarHeight(): Int {
+        val resId = resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (resId > 0) resources.getDimensionPixelSize(resId) else dp(32)
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             stopSelf()
             return START_NOT_STICKY
         }
 
-        val notif = buildNotification("银龄慧眼正在本地离线守护短视频")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val fgType = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-            startForeground(NOTIF_ID, notif, fgType)
-        } else {
-            startForeground(NOTIF_ID, notif)
+        val notif = buildNotification("银龄慧眼正在本地离线监测画面、声音与话术")
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val fgType = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                startForeground(NOTIF_ID, notif, fgType)
+            } else {
+                startForeground(NOTIF_ID, notif)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "startForeground dual-type failed, retrying projection-only", e)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+            } else {
+                startForeground(NOTIF_ID, notif)
+            }
         }
 
         val resCode = intent?.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED) ?: Activity.RESULT_CANCELED
         @Suppress("DEPRECATION")
         val resData = intent?.getParcelableExtra<Intent>(EXTRA_RESULT_DATA)
         if (resCode == Activity.RESULT_OK && resData != null) {
-            setupProjection(resCode, resData)
+            val ok = setupProjection(resCode, resData)
+            if (!ok) {
+                Log.e(TAG, "setupProjection failed; stopping guard service gracefully")
+                stopSelf()
+                return START_NOT_STICKY
+            }
         }
 
-        showFloatingCapsule()
+        showFloatingOverlay()
         _running.value = true
+        watchSettingsChanges()
         startMonitorLoop()
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
-    private fun setupProjection(resultCode: Int, data: Intent) {
+    private fun setupProjection(resultCode: Int, data: Intent): Boolean {
         releaseProjection()
-        val mgr = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        val proj = mgr.getMediaProjection(resultCode, data) ?: return
-        mediaProjection = proj
+        return try {
+            val mgr = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            val proj = mgr.getMediaProjection(resultCode, data) ?: return false
 
-        val dm = DisplayMetrics()
-        @Suppress("DEPRECATION")
-        (getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(dm)
-        // 降采样到 540px 宽即可兼顾双视角高清裁切与 PP-OCR，极省内存与电耗
-        val scale = (540f / max(1, dm.widthPixels)).coerceAtMost(1.0f)
-        val capW = max(320, (dm.widthPixels * scale).toInt() and 0xFFFE)
-        val capH = max(480, (dm.heightPixels * scale).toInt() and 0xFFFE)
+            // Android 14/15 强制要求：在 createVirtualDisplay 之前必须注册 MediaProjection.Callback！
+            val cb = object : MediaProjection.Callback() {
+                override fun onStop() {
+                    Log.i(TAG, "MediaProjection stopped by system/user")
+                    releaseProjection()
+                    stopSelf()
+                }
+            }
+            proj.registerCallback(cb, mainHandler)
+            mediaProjection = proj
+            projectionCallback = cb
 
-        val reader = ImageReader.newInstance(capW, capH, PixelFormat.RGBA_8888, 2)
-        imageReader = reader
-        virtualDisplay = proj.createVirtualDisplay(
-            "SilverEyeGuardDisplay",
-            capW, capH, dm.densityDpi,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-            reader.surface, null, null,
-        )
+            val dm = DisplayMetrics()
+            @Suppress("DEPRECATION")
+            (getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(dm)
+            screenWidthPx = dm.widthPixels.coerceAtLeast(720)
+
+            val scale = (540f / max(1, dm.widthPixels)).coerceAtMost(1.0f)
+            val capW = max(320, (dm.widthPixels * scale).toInt() and 0xFFFE)
+            val capH = max(480, (dm.heightPixels * scale).toInt() and 0xFFFE)
+
+            val reader = ImageReader.newInstance(capW, capH, PixelFormat.RGBA_8888, 2)
+            imageReader = reader
+            virtualDisplay = proj.createVirtualDisplay(
+                "SilverEyeGuardDisplay",
+                capW, capH, dm.densityDpi,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                reader.surface, null, mainHandler,
+            )
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "setupProjection exception", e)
+            releaseProjection()
+            false
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -170,7 +238,6 @@ class FloatingGuardService : Service() {
         val minBuf = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val bufBytes = max(minBuf * 2, sr * 2)
 
-        // 1. 优先尝试 Android 10+ AudioPlaybackCapture 内录系统播放声音
         val proj = mediaProjection
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && proj != null) {
             val captured = runCatching {
@@ -197,7 +264,6 @@ class FloatingGuardService : Service() {
             }
         }
 
-        // 2. 若目标 App 禁止内录且开启了麦克风兜底，则短暂拾音 2.2 秒
         if (useMicFallback) {
             return runCatching {
                 val rec = AudioRecord(
@@ -207,7 +273,7 @@ class FloatingGuardService : Service() {
                     AudioFormat.ENCODING_PCM_16BIT,
                     bufBytes,
                 )
-                readSamplesFromRecord(rec, (minOf(durationSec, 2.5f) * sr).toInt())
+                readSamplesFromRecord(rec, (minOf(durationSec, 2.2f) * sr).toInt())
             }.getOrNull()
         }
         return null
@@ -223,7 +289,7 @@ class FloatingGuardService : Service() {
         var offset = 0
         try {
             rec.startRecording()
-            val deadline = System.currentTimeMillis() + (targetSamples / 16L) + 800L
+            val deadline = System.currentTimeMillis() + (targetSamples / 16L) + 700L
             while (offset < targetSamples && System.currentTimeMillis() < deadline) {
                 val n = rec.read(chunk, 0, minOf(chunk.size, targetSamples - offset))
                 if (n <= 0) break
@@ -247,7 +313,7 @@ class FloatingGuardService : Service() {
     }
 
     private fun acquireLatestScreenBitmap(): Bitmap? {
-        val img = imageReader?.acquireLatestImage() ?: return null
+        val img = runCatching { imageReader?.acquireLatestImage() }.getOrNull() ?: return null
         return try {
             val plane = img.planes[0]
             val buf = plane.buffer
@@ -268,109 +334,374 @@ class FloatingGuardService : Service() {
         }
     }
 
+    private fun watchSettingsChanges() {
+        settingsWatchJob?.cancel()
+        val app = application as SilverEyeApplication
+        settingsWatchJob = scope.launch {
+            app.settingsRepo.state.collect { st ->
+                val rep = _latestLiveReport.value
+                withContext(Dispatchers.Main) {
+                    renderOverlayForState(rep, st.appMode == AppMode.DEVELOPER)
+                }
+            }
+        }
+    }
+
     private fun startMonitorLoop() {
         monitorJob?.cancel()
         val app = application as SilverEyeApplication
         monitorJob = scope.launch {
+            // 先预热模型并在悬浮窗告知进度
+            withContext(Dispatchers.Main) {
+                setMiniStatus("#D97757", "加载模型中…", darkStyle = app.settingsRepo.state.value.appMode == AppMode.DEVELOPER)
+            }
+            runCatching { app.coordinator.warmupModels() }
+
             while (isActive) {
                 val settings = app.settingsRepo.state.value
+                val isDev = settings.appMode == AppMode.DEVELOPER
                 val tier = settings.effectiveTier
                 val a11y = SilverEyeAccessibilityService.snapshot.value
 
-                // 感知到无障碍切视频 -> 立刻清空旧结论恢复静默守护状态
+                // 1. 通过无障碍切视频事件自动重置旧结果与弹窗
                 if (a11y.videoSwitchToken != lastObservedSwitchToken) {
                     lastObservedSwitchToken = a11y.videoSwitchToken
-                    updateCapsuleUi(VerdictLevel.LOW, "已切换视频 · 监测中", "离线检测当前画面与声音…")
-                }
-
-                // 若配置为每条视频只主动提示一次且已对当前视频给出高危提示，则降低轮询
-                if (settings.alertOncePerVideo && lastAlertSwitchToken == a11y.videoSwitchToken && a11y.videoSwitchToken > 0) {
-                    delay(900L)
-                    continue
+                    currentVideoKey += 1L
+                    withContext(Dispatchers.Main) {
+                        if (!isDev && isExpanded) toggleExpanded(false)
+                        setMiniStatus("#4C7A61", if (isDev) "AI --% · 切屏采样" else "守护中 · 新视频", darkStyle = isDev)
+                    }
                 }
 
                 val bmp = acquireLatestScreenBitmap()
                 if (bmp != null) {
+                    // 2. 即使未开启无障碍，也通过画面大幅切换感知新视频
+                    val sig = VisionQuality.computeFrameSignature(bmp)
+                    val sceneDiff = VisionQuality.signatureDiff(lastSceneSignature, sig)
+                    if (lastSceneSignature != null && sceneDiff > 0.28f) {
+                        currentVideoKey += 1L
+                        if (!isDev && isExpanded) {
+                            withContext(Dispatchers.Main) { toggleExpanded(false) }
+                        }
+                    }
+                    lastSceneSignature = sig
+
                     val audioPcm = captureAudioSnippet(
-                        durationSec = minOf(3.0f, tier.asrMaxSeconds),
+                        durationSec = minOf(2.4f, tier.asrMaxSeconds),
                         useMicFallback = settings.preferMicFallbackWhenCaptureMuted,
                     )
-                    val report = app.coordinator.analyzeLiveSnapshot(
-                        frame = bmp,
-                        pcm16k = audioPcm,
-                        a11yText = a11y.extractedScreenText,
-                        sourceLabel = "跨应用守护 · ${a11y.foregroundAppLabel}",
-                    )
+
+                    val report = runCatching {
+                        app.coordinator.analyzeLiveSnapshot(
+                            frame = bmp,
+                            pcm16k = audioPcm,
+                            a11yText = a11y.extractedScreenText,
+                            sourceLabel = "跨应用守护 · ${a11y.foregroundAppLabel}",
+                        )
+                    }.getOrNull()
                     bmp.recycle()
-                    _latestLiveReport.value = report
 
-                    val isDev = settings.appMode == AppMode.DEVELOPER
-                    val sub = if (isDev) {
-                        val pv = report.verdict.visionProbGated?.let { "${(it * 100).toInt()}%" } ?: "--"
-                        val pa = report.verdict.audioProbGated?.let { "${(it * 100).toInt()}%" } ?: "--"
-                        "画 $pv · 音 $pa · ${report.telemetry.totalMs}ms (${tier.displayName})"
-                    } else {
-                        report.verdict.elderAdvice.take(36)
-                    }
+                    if (report != null) {
+                        _latestLiveReport.value = report
+                        withContext(Dispatchers.Main) {
+                            renderOverlayForState(report, isDev)
 
-                    updateCapsuleUi(report.verdict.level, report.verdict.headline, sub)
-                    if (report.verdict.level == VerdictLevel.HIGH) {
-                        lastAlertSwitchToken = a11y.videoSwitchToken
-                        if (settings.ttsAutoReadHighRisk && ttsReady) {
-                            withContext(Dispatchers.Main) {
-                                tts?.speak(report.verdict.headline, TextToSpeech.QUEUE_FLUSH, null, "se_alert")
+                            // 普通用户模式：检出中/高风险时自动展开大字适老警示弹窗（每条视频只主动弹出一次）
+                            val isRisk = report.verdict.level == VerdictLevel.HIGH || report.verdict.level == VerdictLevel.MEDIUM
+                            if (!isDev && isRisk && (!settings.alertOncePerVideo || lastAlertVideoKey != currentVideoKey)) {
+                                lastAlertVideoKey = currentVideoKey
+                                toggleExpanded(true)
+                                if (report.verdict.level == VerdictLevel.HIGH && settings.ttsAutoReadHighRisk && ttsReady) {
+                                    tts?.speak(report.verdict.headline, TextToSpeech.QUEUE_FLUSH, null, "se_alert")
+                                }
                             }
                         }
                     }
                 }
-                val intervalMs = (1000f / tier.sampleFps).toLong().coerceAtLeast(500L) + tier.cooldownMs
+
+                val intervalMs = (1000f / tier.sampleFps).toLong().coerceAtLeast(450L) + tier.cooldownMs
                 delay(intervalMs)
             }
         }
     }
 
+    private fun renderOverlayForState(report: FullDetectionReport?, isDev: Boolean) {
+        if (rootContainer == null) return
+        if (report == null) {
+            setMiniStatus("#4C7A61", if (isDev) "AI --% · 监测中" else "守护中 · 等待画面", darkStyle = isDev)
+            panelHeaderTitle?.text = if (isDev) "SilverEye v2.1 · DEV 实时面板" else "银龄慧眼 · 守护状态"
+            panelBodyPrimary?.text = "正在离线采集屏幕画面与音频，请打开任意短视频播放即可实时显示结果。"
+            panelBodyMetrics?.text = ""
+            panelBodyTexts?.text = ""
+            return
+        }
+
+        val v = report.verdict
+        val t = report.telemetry
+        val pv = v.visionProbGated
+        val pa = v.audioProbGated
+        val maxAi = max(pv ?: 0f, pa ?: 0f)
+        val pvPct = pv?.let { "${(it * 100).toInt()}%" } ?: "--"
+        val paPct = pa?.let { "${(it * 100).toInt()}%" } ?: "--"
+        val maxPct = "${(maxAi * 100).toInt()}%"
+
+        val dotCol = when (v.level) {
+            VerdictLevel.HIGH -> "#E05A47"
+            VerdictLevel.MEDIUM -> "#E69156"
+            VerdictLevel.LOW -> "#57A67D"
+            VerdictLevel.INSUFFICIENT -> "#9E978B"
+        }
+
+        if (isDev) {
+            setMiniStatus(dotCol, "AI $maxPct · 画$pvPct 音$paPct · ${t.totalMs}ms", darkStyle = true)
+            panelHeaderTitle?.text = "SilverEye v2.1 · 开发者悬浮监控"
+            panelBodyPrimary?.apply {
+                text = "综合最高 AI: $maxPct   |   结论: ${v.level.name}\n" +
+                    "画面(M3): $pvPct (单路 ${v.visionProbSingle?.let { "${(it * 100).toInt()}%" } ?: "--"} / 红线 ${(v.visionThreshold * 100).toInt()}%)\n" +
+                    "声音(M3): $paPct (单路 ${v.audioProbSingle?.let { "${(it * 100).toInt()}%" } ?: "--"} / 红线 ${(v.audioThreshold * 100).toInt()}%)\n" +
+                    "M1平均: ${v.m1SimpleAvg?.let { "${(it * 100).toInt()}%" } ?: "--"} (${if (v.m1Alert) "触发" else "未触发"}) | M2:${if (v.m2SplitAlert) "触发" else "否"} | M3:${if (v.m3GatedAlert) "触发" else "否"}"
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                typeface = Typeface.MONOSPACE
+            }
+            panelBodyMetrics?.apply {
+                visibility = View.VISIBLE
+                text = "耗时 ${t.totalMs}ms  [V:${t.visionMs} O:${t.ocrMs} A:${t.audioMs} ASR:${t.asrMs} T+F:${t.textMs + t.fusionMs}]\n" +
+                    "内存 PSS ${t.pssMemoryMb.toInt()} MB  |  温度 ${"%.1f".format(t.batteryTempC)}°C  |  ${t.activeTierName}\n" +
+                    "后端: ${t.activeBackendLabel}"
+            }
+            val ocrTxt = report.ocr?.mergedText?.ifBlank { "无" }?.take(48) ?: "跳过"
+            val asrTxt = report.asr?.transcript?.ifBlank { "无" }?.take(48) ?: "跳过"
+            val a11yTxt = report.text?.a11yText?.ifBlank { "无" }?.take(48) ?: "无"
+            val sceneTxt = report.text?.let { "${it.sceneName}(风险${(it.riskProb * 100).toInt()}%)" } ?: "无文本"
+            panelBodyTexts?.apply {
+                visibility = View.VISIBLE
+                text = "场景/话术: $sceneTxt\nOCR字幕: $ocrTxt\nASR口播: $asrTxt\n无障碍: $a11yTxt"
+            }
+            panelBtnSpeak?.visibility = View.GONE
+            applyExpandedCardStyle(v.level, isDev = true)
+        } else {
+            val miniLabel = when (v.level) {
+                VerdictLevel.HIGH -> "警惕！疑似 AI 合成"
+                VerdictLevel.MEDIUM -> "提示 · 建议核实"
+                VerdictLevel.LOW -> "守护中 · 暂未见异常"
+                VerdictLevel.INSUFFICIENT -> "守护中 · 等待声音/画面"
+            }
+            setMiniStatus(dotCol, miniLabel, darkStyle = false)
+            panelHeaderTitle?.text = when (v.level) {
+                VerdictLevel.HIGH -> "⚠ 高风险防骗提醒"
+                VerdictLevel.MEDIUM -> "！谨慎核实提醒"
+                else -> "🛡 银龄慧眼守护状态"
+            }
+            panelBodyPrimary?.apply {
+                text = "${v.headline}\n\n${v.elderAdvice}"
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                typeface = Typeface.DEFAULT_BOLD
+            }
+            panelBodyMetrics?.apply {
+                visibility = View.VISIBLE
+                val tipStr = v.verifyTips.joinToString("\n") { "• $it" }
+                text = if (tipStr.isNotBlank()) "核实建议：\n$tipStr" else ""
+            }
+            panelBodyTexts?.visibility = View.GONE
+            panelBtnSpeak?.visibility = View.VISIBLE
+            panelBtnSpeak?.setOnClickListener {
+                if (ttsReady) {
+                    tts?.speak("${v.headline}。${v.elderAdvice}", TextToSpeech.QUEUE_FLUSH, null, "se_panel")
+                }
+            }
+            applyExpandedCardStyle(v.level, isDev = false)
+        }
+    }
+
+    private fun setMiniStatus(dotHex: String, label: String, darkStyle: Boolean) {
+        miniDot?.setTextColor(Color.parseColor(dotHex))
+        miniText?.text = label
+        miniArrow?.text = if (isExpanded) "▲" else "▾"
+        val bg = miniPill?.background as? GradientDrawable
+        if (darkStyle) {
+            bg?.setColor(Color.parseColor("#E6161615"))
+            bg?.setStroke(dp(1), Color.parseColor(dotHex))
+            miniText?.setTextColor(Color.parseColor("#FAF8F4"))
+            miniArrow?.setTextColor(Color.parseColor("#CFC8B8"))
+        } else {
+            bg?.setColor(Color.parseColor("#F5FCFBF8"))
+            bg?.setStroke(dp(1), Color.parseColor(dotHex))
+            miniText?.setTextColor(Color.parseColor("#141413"))
+            miniArrow?.setTextColor(Color.parseColor("#847E73"))
+        }
+    }
+
+    private fun applyExpandedCardStyle(level: VerdictLevel, isDev: Boolean) {
+        val bg = expandedPanel?.background as? GradientDrawable ?: return
+        if (isDev) {
+            bg.setColor(Color.parseColor("#F21C1B19"))
+            bg.setStroke(dp(1), Color.parseColor("#D97757"))
+            panelHeaderTitle?.setTextColor(Color.parseColor("#F4F1EA"))
+            panelBodyPrimary?.setTextColor(Color.parseColor("#FAF8F4"))
+            panelBodyMetrics?.setTextColor(Color.parseColor("#D9C7B0"))
+            panelBodyTexts?.setTextColor(Color.parseColor("#B8B2A6"))
+        } else {
+            val (fill, stroke) = when (level) {
+                VerdictLevel.HIGH -> Pair("#FCF2F0", "#B84A39")
+                VerdictLevel.MEDIUM -> Pair("#FDF6EE", "#D97757")
+                else -> Pair("#FCFBF8", "#4C7A61")
+            }
+            bg.setColor(Color.parseColor(fill))
+            bg.setStroke(dp(2), Color.parseColor(stroke))
+            panelHeaderTitle?.setTextColor(Color.parseColor(stroke))
+            panelBodyPrimary?.setTextColor(Color.parseColor("#141413"))
+            panelBodyMetrics?.setTextColor(Color.parseColor("#534F47"))
+        }
+    }
+
+    private fun toggleExpanded(expand: Boolean) {
+        isExpanded = expand
+        expandedPanel?.visibility = if (expand) View.VISIBLE else View.GONE
+        miniArrow?.text = if (expand) "▲" else "▾"
+        rootContainer?.let { root ->
+            overlayParams?.let { p ->
+                runCatching { windowManager?.updateViewLayout(root, p) }
+            }
+        }
+    }
+
     @SuppressLint("ClickableViewAccessibility")
-    private fun showFloatingCapsule() {
-        if (overlayRoot != null) return
+    private fun showFloatingOverlay() {
+        if (rootContainer != null) return
         val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         windowManager = wm
 
         val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        // 1. 顶部常驻极简胶囊（点击/长按/向下拖动展开详细面板）
+        val pill = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(8), dp(14), dp(8))
+            setPadding(dp(11), dp(7), dp(11), dp(7))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#FCFBF8"))
-                cornerRadius = dp(24).toFloat()
-                setStroke(dp(1), Color.parseColor("#CFC8B8"))
+                setColor(Color.parseColor("#E6161615"))
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.parseColor("#D97757"))
             }
             elevation = dp(6).toFloat()
         }
-
         val dot = TextView(this).apply {
             text = "●"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(Color.parseColor("#57A67D"))
+            setPadding(0, 0, dp(6), 0)
+        }
+        val tvMini = TextView(this).apply {
+            text = "银龄慧眼启动中…"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(Color.WHITE)
+            typeface = Typeface.MONOSPACE
+            maxLines = 1
+        }
+        val tvArrow = TextView(this).apply {
+            text = "▾"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(Color.parseColor("#CFC8B8"))
+            setPadding(dp(6), 0, 0, 0)
+        }
+        pill.addView(dot)
+        pill.addView(tvMini)
+        pill.addView(tvArrow)
+
+        // 2. 可展开悬浮详情面板（开发者模式看全套遥测；普通模式看适老大字弹窗）
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#F21C1B19"))
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.parseColor("#D97757"))
+            }
+            elevation = dp(8).toFloat()
+            layoutParams = LinearLayout.LayoutParams(dp(306), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(6)
+            }
+        }
+
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val tvHeader = TextView(this).apply {
+            text = "SilverEye v2.1 · 实时面板"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTextColor(Color.parseColor("#4C7A61"))
-            setPadding(0, 0, dp(8), 0)
-        }
-        val textCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val tvTitle = TextView(this).apply {
-            text = "银龄慧眼守护中"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setTextColor(Color.parseColor("#141413"))
+            setTextColor(Color.parseColor("#F4F1EA"))
             paint.isFakeBoldText = true
-            maxLines = 1
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        val tvSub = TextView(this).apply {
-            text = "离线实时检测画面与声音"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            setTextColor(Color.parseColor("#534F47"))
-            maxLines = 1
+        val btnDock = makeChipButton("左右角", "#44627B") {
+            dockedRight = !dockedRight
+            overlayParams?.let { p ->
+                p.x = if (dockedRight) max(dp(8), screenWidthPx - dp(240)) else dp(10)
+                runCatching { wm.updateViewLayout(root, p) }
+            }
         }
-        textCol.addView(tvTitle)
-        textCol.addView(tvSub)
-        root.addView(dot)
-        root.addView(textCol)
+        val btnCollapse = makeChipButton("收起", "#534F47") { toggleExpanded(false) }
+        headerRow.addView(tvHeader)
+        headerRow.addView(btnDock)
+        headerRow.addView(btnCollapse)
+
+        val scroll = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(8)
+            }
+        }
+        val contentCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val tvPrimary = TextView(this).apply {
+            text = "正在等待首次采样…"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTextColor(Color.WHITE)
+            setLineSpacing(dp(3).toFloat(), 1f)
+        }
+        val tvMetrics = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            setTextColor(Color.parseColor("#D9C7B0"))
+            typeface = Typeface.MONOSPACE
+            setPadding(0, dp(8), 0, 0)
+            setLineSpacing(dp(2).toFloat(), 1f)
+        }
+        val tvTexts = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            setTextColor(Color.parseColor("#B8B2A6"))
+            setPadding(0, dp(8), 0, 0)
+            setLineSpacing(dp(2).toFloat(), 1f)
+        }
+        contentCol.addView(tvPrimary)
+        contentCol.addView(tvMetrics)
+        contentCol.addView(tvTexts)
+        scroll.addView(contentCol)
+
+        val actionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+            setPadding(0, dp(10), 0, 0)
+        }
+        val btnSpeak = makeChipButton("🔊 语音播报", "#D97757") {}
+        val btnOpenHome = makeChipButton("回主界面", "#4C7A61") {
+            val open = Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
+            startActivity(open)
+        }
+        val btnStop = makeChipButton("停止守护", "#B84A39") { stopSelf() }
+        actionRow.addView(btnSpeak)
+        actionRow.addView(btnOpenHome)
+        actionRow.addView(btnStop)
+
+        panel.addView(headerRow)
+        panel.addView(scroll)
+        panel.addView(actionRow)
+
+        root.addView(pill)
+        root.addView(panel)
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -380,38 +711,58 @@ class FloatingGuardService : Service() {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = dp(16)
-            y = dp(110)
+            x = dp(10)
+            y = statusBarHeightPx + dp(8) // 严格避开顶部状态栏！
         }
 
+        // 手势：单击 / 长按 / 向下拉动(>28dp) -> 展开或收起悬浮面板；自由拖动可任意挪到左上/右上/边缘！
         var downX = 0f
         var downY = 0f
         var startX = 0
         var startY = 0
         var moved = false
-        root.setOnTouchListener { _, ev ->
+        var longPressFired = false
+        val longPressRunnable = Runnable {
+            longPressFired = true
+            toggleExpanded(!isExpanded)
+        }
+
+        pill.setOnTouchListener { _, ev ->
             when (ev.action) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = ev.rawX; downY = ev.rawY
                     startX = params.x; startY = params.y
                     moved = false
+                    longPressFired = false
+                    mainHandler.postDelayed(longPressRunnable, 420L)
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (ev.rawX - downX).toInt()
                     val dy = (ev.rawY - downY).toInt()
-                    if (abs(dx) > 6 || abs(dy) > 6) moved = true
-                    params.x = startX + dx
-                    params.y = startY + dy
+                    if (abs(dx) > dp(6) || abs(dy) > dp(6)) {
+                        moved = true
+                        mainHandler.removeCallbacks(longPressRunnable)
+                    }
+                    params.x = (startX + dx).coerceAtLeast(0)
+                    params.y = (startY + dy).coerceAtLeast(statusBarHeightPx)
                     runCatching { wm.updateViewLayout(root, params) }
                     true
                 }
-                MotionEvent.ACTION_UP -> {
-                    if (!moved) {
-                        val open = Intent(this, MainActivity::class.java).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    mainHandler.removeCallbacks(longPressRunnable)
+                    val dx = ev.rawX - downX
+                    val dy = ev.rawY - downY
+                    if (!longPressFired) {
+                        if (!moved) {
+                            // 单击直接切换展开/收起
+                            toggleExpanded(!isExpanded)
+                        } else if (!isExpanded && dy > dp(28) && abs(dy) > abs(dx) * 1.3f) {
+                            // 明显向下拉动胶囊 -> 展开详情悬浮窗并回弹回顶部位置
+                            params.x = startX
+                            params.y = startY
+                            toggleExpanded(true)
                         }
-                        startActivity(open)
                     }
                     true
                 }
@@ -420,27 +771,35 @@ class FloatingGuardService : Service() {
         }
 
         runCatching { wm.addView(root, params) }
-        overlayRoot = root
-        badgeDot = dot
-        titleText = tvTitle
-        subText = tvSub
+        rootContainer = root
+        miniPill = pill
+        miniDot = dot
+        miniText = tvMini
+        miniArrow = tvArrow
+        expandedPanel = panel
+        panelHeaderTitle = tvHeader
+        panelBodyPrimary = tvPrimary
+        panelBodyMetrics = tvMetrics
+        panelBodyTexts = tvTexts
+        panelBtnSpeak = btnSpeak
+        panelBtnActionRow = actionRow
         overlayParams = params
     }
 
-    private fun updateCapsuleUi(level: VerdictLevel, title: String, sub: String) {
-        scope.launch(Dispatchers.Main) {
-            val bg = overlayRoot?.background as? GradientDrawable
-            val (dotCol, bgCol, strokeCol) = when (level) {
-                VerdictLevel.HIGH -> Triple("#B84A39", "#FDF4F2", "#B84A39")
-                VerdictLevel.MEDIUM -> Triple("#D97757", "#FDF7F0", "#D97757")
-                VerdictLevel.LOW -> Triple("#4C7A61", "#FCFBF8", "#CFC8B8")
-                VerdictLevel.INSUFFICIENT -> Triple("#847E73", "#F4F1EA", "#CFC8B8")
+    private fun makeChipButton(label: String, bgHex: String, onClick: () -> Unit): TextView {
+        return TextView(this).apply {
+            text = label
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            setTextColor(Color.WHITE)
+            setPadding(dp(9), dp(5), dp(9), dp(5))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor(bgHex))
+                cornerRadius = dp(999).toFloat()
             }
-            bg?.setColor(Color.parseColor(bgCol))
-            bg?.setStroke(dp(if (level == VerdictLevel.HIGH) 2 else 1), Color.parseColor(strokeCol))
-            badgeDot?.setTextColor(Color.parseColor(dotCol))
-            titleText?.text = title.take(22)
-            subText?.text = sub
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                marginStart = dp(6)
+            }
+            setOnClickListener { onClick() }
         }
     }
 
@@ -460,7 +819,7 @@ class FloatingGuardService : Service() {
             this, 1, Intent(this, FloatingGuardService::class.java).apply { action = ACTION_STOP }, PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("银龄慧眼 · 离线守护已开启")
+            .setContentTitle("银龄慧眼 · 离线守护运行中")
             .setContentText(text)
             .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
             .setContentIntent(openIntent)
@@ -472,18 +831,22 @@ class FloatingGuardService : Service() {
     private fun releaseProjection() {
         runCatching { virtualDisplay?.release() }
         runCatching { imageReader?.close() }
-        runCatching { mediaProjection?.stop() }
-        virtualDisplay = null; imageReader = null; mediaProjection = null
+        runCatching {
+            projectionCallback?.let { mediaProjection?.unregisterCallback(it) }
+            mediaProjection?.stop()
+        }
+        virtualDisplay = null; imageReader = null; projectionCallback = null; mediaProjection = null
     }
 
     override fun onDestroy() {
         super.onDestroy()
         _running.value = false
         monitorJob?.cancel()
+        settingsWatchJob?.cancel()
         scope.cancel()
         releaseProjection()
-        overlayRoot?.let { runCatching { windowManager?.removeView(it) } }
-        overlayRoot = null
+        rootContainer?.let { runCatching { windowManager?.removeView(it) } }
+        rootContainer = null
         runCatching { tts?.stop(); tts?.shutdown() }
     }
 }
