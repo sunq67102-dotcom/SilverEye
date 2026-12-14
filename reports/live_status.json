@@ -7,359 +7,236 @@
   "step": 1,
   "step_total": 3,
   "overall_progress": 1.0,
-  "current_loss": 0.1662,
-  "current_lr": 3.3493649053890325e-05,
+  "current_loss": 0.7468,
+  "current_lr": 4.221507830157e-05,
   "iter_speed": "evaluating",
-  "elapsed_sec": 1242.8,
+  "elapsed_sec": 576.3,
   "eta_sec": 0.0,
-  "resume_note": "已从断点恢复 (已完成: ['vision'], 当前: audio Ep 2)",
+  "resume_note": "全新训练",
   "public_url": "",
   "config": {
+    "Model Version": "SilverEye-Base v2 (convnext_atto)",
     "Mode": "Full Cloud/Local Train",
     "Device / AMP": "cuda / torch.bfloat16 (scaler=False)",
-    "Vision Pretrained": true,
+    "Vision Pretrained": false,
     "Batch Size / Workers": "64 / 4",
-    "Epochs (V/A/T/F)": "12 / 15 / 8 / 6",
-    "Learning Rates (V/A/T/F)": "3e-4 / 5e-4 / 6e-4 / 5e-4",
-    "Target RR FPR": "5.0%",
+    "Epochs (V/A/T/F)": "14 / 16 / 8 / 6",
+    "Learning Rates (V/A/T/F)": "2.5e-4 / 5e-4 / 6e-4 / 3e-4",
+    "Regularization": "LabelSmooth 0.05 + Mixup + AAC-Sim + SpecAugment + ASR-Noise",
+    "Target RR FPR": "5.0% (Conservative z=1.0 + Watch 14%)",
     "Data Scale (V/A/T/AV)": "8,266 / 19,088 / 31,105 / 22,000",
     "BGM Clips": 60,
-    "Model Params": "7.204 M (INT8 ~7.56 MB)",
+    "Model Params": "10.587 M (INT8 ~11.12 MB <= 15MB)",
     "Resume Enabled": true,
     "Seed": 42
   },
   "history": {
-    "vision": [
-      {
-        "epoch": 1,
-        "train_loss": 0.4058,
-        "val_auc": 0.7817,
-        "val_acc": 0.6748
-      },
-      {
-        "epoch": 2,
-        "train_loss": 0.3149,
-        "val_auc": 0.8318,
-        "val_acc": 0.7275
-      },
-      {
-        "epoch": 3,
-        "train_loss": 0.2816,
-        "val_auc": 0.7782,
-        "val_acc": 0.6028
-      },
-      {
-        "epoch": 4,
-        "train_loss": 0.2523,
-        "val_auc": 0.871,
-        "val_acc": 0.7584
-      },
-      {
-        "epoch": 5,
-        "train_loss": 0.2224,
-        "val_auc": 0.875,
-        "val_acc": 0.7931
-      },
-      {
-        "epoch": 6,
-        "train_loss": 0.1848,
-        "val_auc": 0.858,
-        "val_acc": 0.7918
-      },
-      {
-        "epoch": 7,
-        "train_loss": 0.1472,
-        "val_auc": 0.8588,
-        "val_acc": 0.7699
-      },
-      {
-        "epoch": 8,
-        "train_loss": 0.1238,
-        "val_auc": 0.8834,
-        "val_acc": 0.7943
-      },
-      {
-        "epoch": 9,
-        "train_loss": 0.0881,
-        "val_auc": 0.8823,
-        "val_acc": 0.7918
-      },
-      {
-        "epoch": 10,
-        "train_loss": 0.0724,
-        "val_auc": 0.8882,
-        "val_acc": 0.8033
-      },
-      {
-        "epoch": 11,
-        "train_loss": 0.0554,
-        "val_auc": 0.886,
-        "val_acc": 0.8021
-      },
-      {
-        "epoch": 12,
-        "train_loss": 0.0424,
-        "val_auc": 0.8875,
-        "val_acc": 0.8008
-      }
-    ],
+    "vision": [],
     "audio": [
       {
         "epoch": 1,
-        "train_loss": 0.4658,
-        "val_auc": 0.9223,
-        "val_acc": 0.6604
+        "train_loss": 0.5428,
+        "val_auc": 0.9296,
+        "val_acc": 0.7978
       },
       {
         "epoch": 2,
-        "train_loss": 0.3236,
-        "val_auc": 0.9129,
-        "val_acc": 0.6686
+        "train_loss": 0.4616,
+        "val_auc": 0.9426,
+        "val_acc": 0.6791
       },
       {
         "epoch": 3,
-        "train_loss": 0.2651,
-        "val_auc": 0.9537,
-        "val_acc": 0.8097
+        "train_loss": 0.4027,
+        "val_auc": 0.9384,
+        "val_acc": 0.8275
       },
       {
         "epoch": 4,
-        "train_loss": 0.2211,
-        "val_auc": 0.9688,
-        "val_acc": 0.6969
+        "train_loss": 0.3459,
+        "val_auc": 0.9369,
+        "val_acc": 0.7325
       },
       {
         "epoch": 5,
-        "train_loss": 0.1917,
-        "val_auc": 0.9662,
-        "val_acc": 0.7882
+        "train_loss": 0.3133,
+        "val_auc": 0.9703,
+        "val_acc": 0.6892
       },
       {
         "epoch": 6,
-        "train_loss": 0.174,
-        "val_auc": 0.9702,
-        "val_acc": 0.8435
+        "train_loss": 0.2918,
+        "val_auc": 0.9756,
+        "val_acc": 0.927
       },
       {
         "epoch": 7,
-        "train_loss": 0.1493,
-        "val_auc": 0.9787,
-        "val_acc": 0.811
+        "train_loss": 0.2704,
+        "val_auc": 0.8997,
+        "val_acc": 0.7618
       },
       {
         "epoch": 8,
-        "train_loss": 0.1392,
-        "val_auc": 0.985,
-        "val_acc": 0.8914
+        "train_loss": 0.246,
+        "val_auc": 0.9609,
+        "val_acc": 0.7663
       },
       {
         "epoch": 9,
-        "train_loss": 0.1211,
-        "val_auc": 0.9851,
-        "val_acc": 0.8973
+        "train_loss": 0.2273,
+        "val_auc": 0.9589,
+        "val_acc": 0.7166
       },
       {
         "epoch": 10,
-        "train_loss": 0.1065,
-        "val_auc": 0.9772,
-        "val_acc": 0.89
+        "train_loss": 0.2234,
+        "val_auc": 0.9672,
+        "val_acc": 0.7901
       },
       {
         "epoch": 11,
-        "train_loss": 0.0956,
-        "val_auc": 0.977,
-        "val_acc": 0.8097
+        "train_loss": 0.2049,
+        "val_auc": 0.9814,
+        "val_acc": 0.7837
       },
       {
         "epoch": 12,
-        "train_loss": 0.0877,
-        "val_auc": 0.9846,
-        "val_acc": 0.8991
+        "train_loss": 0.1914,
+        "val_auc": 0.9676,
+        "val_acc": 0.7782
       },
       {
         "epoch": 13,
-        "train_loss": 0.0704,
-        "val_auc": 0.982,
-        "val_acc": 0.885
+        "train_loss": 0.1843,
+        "val_auc": 0.945,
+        "val_acc": 0.7581
       },
       {
         "epoch": 14,
-        "train_loss": 0.0727,
-        "val_auc": 0.9797,
-        "val_acc": 0.8699
+        "train_loss": 0.1707,
+        "val_auc": 0.9632,
+        "val_acc": 0.7914
       },
       {
         "epoch": 15,
-        "train_loss": 0.0627,
-        "val_auc": 0.9802,
-        "val_acc": 0.8649
+        "train_loss": 0.1722,
+        "val_auc": 0.973,
+        "val_acc": 0.848
+      },
+      {
+        "epoch": 16,
+        "train_loss": 0.1624,
+        "val_auc": 0.979,
+        "val_acc": 0.874
       }
     ],
-    "text": [
-      {
-        "epoch": 1,
-        "train_loss": 0.555,
-        "scene_acc": 0.884,
-        "ai_text_auc": 0.9253,
-        "risk_auc": 0.9485,
-        "composite": 0.9193
-      },
-      {
-        "epoch": 2,
-        "train_loss": 0.2951,
-        "scene_acc": 0.8834,
-        "ai_text_auc": 0.9662,
-        "risk_auc": 0.9541,
-        "composite": 0.9345
-      },
-      {
-        "epoch": 3,
-        "train_loss": 0.2169,
-        "scene_acc": 0.9518,
-        "ai_text_auc": 0.9694,
-        "risk_auc": 0.9576,
-        "composite": 0.9596
-      },
-      {
-        "epoch": 4,
-        "train_loss": 0.158,
-        "scene_acc": 0.9399,
-        "ai_text_auc": 0.9726,
-        "risk_auc": 0.9523,
-        "composite": 0.9549
-      },
-      {
-        "epoch": 5,
-        "train_loss": 0.119,
-        "scene_acc": 0.9548,
-        "ai_text_auc": 0.9768,
-        "risk_auc": 0.9556,
-        "composite": 0.9624
-      },
-      {
-        "epoch": 6,
-        "train_loss": 0.084,
-        "scene_acc": 0.9572,
-        "ai_text_auc": 0.9761,
-        "risk_auc": 0.9555,
-        "composite": 0.9629
-      },
-      {
-        "epoch": 7,
-        "train_loss": 0.0555,
-        "scene_acc": 0.9578,
-        "ai_text_auc": 0.979,
-        "risk_auc": 0.953,
-        "composite": 0.9633
-      },
-      {
-        "epoch": 8,
-        "train_loss": 0.0413,
-        "scene_acc": 0.9607,
-        "ai_text_auc": 0.9791,
-        "risk_auc": 0.9537,
-        "composite": 0.9645
-      }
-    ],
+    "text": [],
     "fusion": [
       {
         "epoch": 1,
-        "train_loss": 0.2373,
-        "val_loss": 1.1334
+        "train_loss": 0.6045,
+        "val_loss": 1.1424,
+        "val_v_auc": 0.8898,
+        "val_a_auc": 0.9804
       },
       {
         "epoch": 2,
-        "train_loss": 0.2327,
-        "val_loss": 1.2492
+        "train_loss": 0.607,
+        "val_loss": 1.1127,
+        "val_v_auc": 0.89,
+        "val_a_auc": 0.9803
       },
       {
         "epoch": 3,
-        "train_loss": 0.2265,
-        "val_loss": 1.3102
+        "train_loss": 0.5919,
+        "val_loss": 1.1585,
+        "val_v_auc": 0.89,
+        "val_a_auc": 0.9802
       },
       {
         "epoch": 4,
-        "train_loss": 0.2124,
-        "val_loss": 1.2664
+        "train_loss": 0.5921,
+        "val_loss": 1.157,
+        "val_v_auc": 0.89,
+        "val_a_auc": 0.9803
       },
       {
         "epoch": 5,
-        "train_loss": 0.2077,
-        "val_loss": 1.271
+        "train_loss": 0.5857,
+        "val_loss": 1.1435,
+        "val_v_auc": 0.89,
+        "val_a_auc": 0.9803
       },
       {
         "epoch": 6,
-        "train_loss": 0.2056,
-        "val_loss": 1.2979
+        "train_loss": 0.5886,
+        "val_loss": 1.1358,
+        "val_v_auc": 0.89,
+        "val_a_auc": 0.9803
       }
     ]
   },
   "benchmarks": {
-    "BlindTest · M1 SimpleAvg (RR_FPR / RF_Rec)": "0.1467 / 0.6767",
-    "BlindTest · M2 Split (RR_FPR / RF_Rec / WrongVis)": "0.1333 / 0.6383 / 0.015",
-    "BlindTest · M3 Gated (RR_FPR / RF_Rec / WrongVis)": "0.135 / 0.63 / 0.01",
-    "BlindTest · Vision / Audio Gated AUC": "0.9167 / 0.9015",
-    "Unseen Gen Vision AUC": 0.7691,
-    "Unseen Vocoder Audio AUC": 0.7485,
-    "Text BlindTest (Scene / AI / Risk)": "0.9595 / 0.9729 / 0.9464",
-    "ONNX 4 Subgraphs Max Diff": 2e-06
+    "BlindTest · M1 SimpleAvg (RR_FPR / RF_Rec)": "0.01 / 0.4917",
+    "BlindTest · M2 Split (RR_FPR / RF_Rec / WrongVis)": "0.0167 / 0.4767 / 0.0067",
+    "BlindTest · M3 Gated (RR_FPR / RF_Rec / WrongVis)": "0.0183 / 0.4783 / 0.0083",
+    "BlindTest · Vision / Audio Gated AUC": "0.9396 / 0.9058",
+    "Unseen Gen Vision AUC": 0.8157,
+    "Unseen Vocoder Audio AUC": 0.913,
+    "Text BlindTest (Scene / AI / Risk)": "0.968 / 0.9836 / 0.9503",
+    "ONNX 4 Subgraphs Max Diff": 3e-06
   },
   "gpu": {
     "name": "NVIDIA GeForce RTX 3050",
-    "mem_used_mb": 2811,
+    "mem_used_mb": 3024,
     "mem_total_mb": 8192,
-    "util_pct": 0,
-    "temp_c": 47
+    "util_pct": 7,
+    "temp_c": 50
   },
   "logs": [
-    "[22:09:09] [Monitor] Live Web Dashboard listening at http://0.0.0.0:6006 (云端平台可直接打开 6006 自定义服务)",
-    "[22:09:09] [SilverEye-Base] root=D:\\SilverEye-Workspace | Device=cuda | AMP=True(torch.bfloat16, scaler=False) | resume=True | smoke=False",
-    "[22:09:10] [Data] vision=8266, audio=19088, text=31105, av_paired=22000, bgm_clips=60",
-    "[22:09:11] [Model] Params: {'vision_M': 1.784, 'audio_M': 2.137, 'text_M': 2.366, 'fusion_M': 0.917, 'total_M': 7.204, 'est_int8_mb': 7.56}",
-    "[22:09:11] [RESUME] Loaded checkpoint from D:\\SilverEye-Workspace\\checkpoints\\resume_state.pt | 已从断点恢复 (已完成: ['vision'], 当前: audio Ep 2)",
-    "[22:09:11] \n=== Phase 1: Single-Modality Base Training ===",
-    "[22:09:11]   [Vision] Skipped (already completed in resume checkpoint: {'vision_val_auc': 0.8882, 'vision_pos_weight': 0.627})",
-    "[22:09:12]   [Audio] Resuming from Epoch 3/15 (prev best_auc=0.9223)",
-    "[22:09:51]   [Audio  Ep 03/15] loss=0.2651 | val_auc=0.9537 | val_acc=0.8097",
-    "[22:09:59]   [Audio  Ep 04/15] loss=0.2211 | val_auc=0.9688 | val_acc=0.6969",
-    "[22:10:07]   [Audio  Ep 05/15] loss=0.1917 | val_auc=0.9662 | val_acc=0.7882",
-    "[22:10:14]   [Audio  Ep 06/15] loss=0.1740 | val_auc=0.9702 | val_acc=0.8435",
-    "[22:10:22]   [Audio  Ep 07/15] loss=0.1493 | val_auc=0.9787 | val_acc=0.8110",
-    "[22:10:29]   [Audio  Ep 08/15] loss=0.1392 | val_auc=0.9850 | val_acc=0.8914",
-    "[22:10:37]   [Audio  Ep 09/15] loss=0.1211 | val_auc=0.9851 | val_acc=0.8973",
-    "[22:10:44]   [Audio  Ep 10/15] loss=0.1065 | val_auc=0.9772 | val_acc=0.8900",
-    "[22:10:52]   [Audio  Ep 11/15] loss=0.0956 | val_auc=0.9770 | val_acc=0.8097",
-    "[22:10:59]   [Audio  Ep 12/15] loss=0.0877 | val_auc=0.9846 | val_acc=0.8991",
-    "[22:11:07]   [Audio  Ep 13/15] loss=0.0704 | val_auc=0.9820 | val_acc=0.8850",
-    "[22:11:14]   [Audio  Ep 14/15] loss=0.0727 | val_auc=0.9797 | val_acc=0.8699",
-    "[22:11:22]   [Audio  Ep 15/15] loss=0.0627 | val_auc=0.9802 | val_acc=0.8649",
-    "[22:12:05]   [Text   Ep 01/8] loss=0.5550 | scene_acc=0.8840 | ai_auc=0.9253 | risk_auc=0.9485",
-    "[22:12:31]   [Text   Ep 02/8] loss=0.2951 | scene_acc=0.8834 | ai_auc=0.9662 | risk_auc=0.9541",
-    "[22:12:58]   [Text   Ep 03/8] loss=0.2169 | scene_acc=0.9518 | ai_auc=0.9694 | risk_auc=0.9576",
-    "[22:13:24]   [Text   Ep 04/8] loss=0.1580 | scene_acc=0.9399 | ai_auc=0.9726 | risk_auc=0.9523",
-    "[22:13:50]   [Text   Ep 05/8] loss=0.1190 | scene_acc=0.9548 | ai_auc=0.9768 | risk_auc=0.9556",
-    "[22:14:16]   [Text   Ep 06/8] loss=0.0840 | scene_acc=0.9572 | ai_auc=0.9761 | risk_auc=0.9555",
-    "[22:14:43]   [Text   Ep 07/8] loss=0.0555 | scene_acc=0.9578 | ai_auc=0.9790 | risk_auc=0.9530",
-    "[22:15:10]   [Text   Ep 08/8] loss=0.0413 | scene_acc=0.9607 | ai_auc=0.9791 | risk_auc=0.9537",
-    "[22:15:11] \n=== Phase 2: Hard-Sample Mining & Quality-Gated AV Fusion Training ===",
-    "[22:15:43]   [HardMining] RR mean_w=1.38 | RF mean_w=1.41",
-    "[22:16:36]   [Fusion Ep 01/6] tr_loss=0.2373 | val_loss=1.1334",
-    "[22:16:58]   [Fusion Ep 02/6] tr_loss=0.2327 | val_loss=1.2492",
-    "[22:17:22]   [Fusion Ep 03/6] tr_loss=0.2265 | val_loss=1.3102",
-    "[22:17:44]   [Fusion Ep 04/6] tr_loss=0.2124 | val_loss=1.2664",
-    "[22:18:08]   [Fusion Ep 05/6] tr_loss=0.2077 | val_loss=1.2710",
-    "[22:18:32]   [Fusion Ep 06/6] tr_loss=0.2056 | val_loss=1.2979",
-    "[22:18:34] \n=== Phase 3: Calibration, M1/M2/M3 & Unseen Benchmark, Feature Cache & ONNX Verification ===",
-    "[22:20:24]   [Calibration] {\n  \"target_rr_fpr\": 0.05,\n  \"T_vs\": 2.1463,\n  \"T_as\": 1.5051,\n  \"T_vg\": 2.1052,\n  \"T_ag\": 1.4395,\n  \"T_j\": 2.0373,\n  \"th_m1_avg\": 0.5058,\n  \"th_m2_v\": 0.903281,\n  \"th_m2_a\": 0.916327,\n  \"th_m3_v\": 0.866383,\n  \"th_m3_a\": 0.927737,\n  \"th_m3j_v\": 0.866699,\n  \"th_m3j_a\": 0.927993,\n  \"th_m3j_j\": 0.904348,\n  \"calib_rr_fpr_m2\": 0.05,\n  \"calib_rr_fpr_m3\": 0.05,\n  \"calib_rr_fpr_m3j\": 0.05\n}",
-    "[22:20:24]   [BlindTest Benchmark] {\n  \"M1_avg_RR_FPR\": 0.1467,\n  \"M1_avg_RF_recall\": 0.6767,\n  \"M1_avg_FR_recall\": 0.255,\n  \"M2_split_RR_FPR\": 0.1333,\n  \"M2_split_RF_recall\": 0.6383,\n  \"M2_split_RF_audio_hit\": 0.635,\n  \"M2_split_RF_wrong_vision\": 0.015,\n  \"M2_split_FR_vision_hit\": 0.5283,\n  \"M3_gated_RR_FPR\": 0.135,\n  \"M3_gated_RF_recall\": 0.63,\n  \"M3_gated_RF_audio_hit\": 0.63,\n  \"M3_gated_RF_wrong_vision\": 0.01,\n  \"M3_gated_FR_vision_hit\": 0.515,\n  \"M3_gated_FF_both_hit\": 0.305,\n  \"M3_plus_joint_RR_FPR\": 0.1483,\n  \"M3_plus_joint_RF_recall\": 0.6383,\n  \"vision_single_AUC\": 0.9221,\n  \"audio_single_AUC\": 0.9031,\n  \"vision_gated_AUC\": 0.9167,\n  \"audio_gated_AUC\": 0.9015\n}",
-    "[22:20:24]   [Unseen AV Benchmark] {\n  \"M1_avg_RR_FPR\": 0.11,\n  \"M1_avg_RF_recall\": 0.2367,\n  \"M1_avg_FR_recall\": 0.25,\n  \"M2_split_RR_FPR\": 0.08,\n  \"M2_split_RF_recall\": 0.1667,\n  \"M2_split_RF_audio_hit\": 0.1633,\n  \"M2_split_RF_wrong_vision\": 0.0033,\n  \"M2_split_FR_vision_hit\": 0.0867,\n  \"M3_gated_RR_FPR\": 0.0767,\n  \"M3_gated_RF_recall\": 0.1567,\n  \"M3_gated_RF_audio_hit\": 0.1533,\n  \"M3_gated_RF_wrong_vision\": 0.0033,\n  \"M3_gated_FR_vision_hit\": 0.1267,\n  \"M3_gated_FF_both_hit\": 0.0133,\n  \"M3_plus_joint_RR_FPR\": 0.08,\n  \"M3_plus_joint_RF_recall\": 0.19,\n  \"vision_single_AUC\": 0.7829,\n  \"audio_single_AUC\": 0.7475,\n  \"vision_gated_AUC\": 0.7825,\n  \"audio_gated_AUC\": 0.7445\n}",
-    "[22:20:24]   [Unseen Single-Modality] {\n  \"unseen_gen_vision_AUC\": 0.7691,\n  \"unseen_gen_vision_recall_at_th\": 0.0932,\n  \"unseen_vocoder_audio_AUC\": 0.7485,\n  \"unseen_vocoder_audio_recall_at_th\": 0.1624\n}",
-    "[22:20:24]   [Text BlindTest] {\n  \"scene_acc\": 0.9595,\n  \"ai_text_auc\": 0.9729,\n  \"risk_auc\": 0.9464,\n  \"composite\": 0.9596\n}",
-    "[22:20:25]   [ONNX OK] vision_branch.onnx   |   6.83 MB | max_diff=1.79e-06",
-    "[22:20:25]   [ONNX OK] audio_branch.onnx    |   8.16 MB | max_diff=8.34e-07",
-    "[22:20:25]   [ONNX OK] text_branch.onnx     |   9.04 MB | max_diff=1.43e-06",
-    "[22:20:25]   [ONNX OK] fusion_gate.onnx     |   3.53 MB | max_diff=4.77e-07",
-    "[22:20:25] \n[ALL DONE] Total Elapsed 1242.8s | Summary saved to D:\\SilverEye-Workspace\\reports\\full_train_summary.json"
+    "[23:35:13] [Monitor] Live Web Dashboard listening at http://0.0.0.0:6006 (云端平台可直接打开 6006 自定义服务)",
+    "[23:35:13] [SilverEye-Base] root=D:\\SilverEye-Workspace | Device=cuda | AMP=True(torch.bfloat16, scaler=False) | resume=True | smoke=False",
+    "[23:35:14] [Data] vision=8266, audio=19088, text=31105, av_paired=22000, bgm_clips=60",
+    "[23:35:14] [Model] SilverEye-Base v2 (convnext_atto) | Params: {'vision_M': 3.547, 'audio_M': 4.338, 'text_M': 2.366, 'fusion_M': 0.335, 'total_M': 10.587, 'est_int8_mb': 11.12}",
+    "[23:35:14] [INIT-FROM] Loaded 198 tensors from checkpoints\\v2.0_archive\\silvereye_base_v2_0_final.pt | kept & skipped stages: ['text', 'vision']",
+    "[23:35:14] \n=== Phase 1: Single-Modality Base Training ===",
+    "[23:35:14]   [Vision] Skipped (already completed in resume checkpoint: {'reused_from': 'silvereye_base_v2_0_final.pt'})",
+    "[23:35:57]   [Audio  Ep 01/16] loss=0.5428 | val_auc=0.9296 | val_acc=0.7978",
+    "[23:36:08]   [Audio  Ep 02/16] loss=0.4616 | val_auc=0.9426 | val_acc=0.6791",
+    "[23:36:19]   [Audio  Ep 03/16] loss=0.4027 | val_auc=0.9384 | val_acc=0.8275",
+    "[23:36:30]   [Audio  Ep 04/16] loss=0.3459 | val_auc=0.9369 | val_acc=0.7325",
+    "[23:36:41]   [Audio  Ep 05/16] loss=0.3133 | val_auc=0.9703 | val_acc=0.6892",
+    "[23:36:52]   [Audio  Ep 06/16] loss=0.2918 | val_auc=0.9756 | val_acc=0.9270",
+    "[23:37:03]   [Audio  Ep 07/16] loss=0.2704 | val_auc=0.8997 | val_acc=0.7618",
+    "[23:37:14]   [Audio  Ep 08/16] loss=0.2460 | val_auc=0.9609 | val_acc=0.7663",
+    "[23:37:24]   [Audio  Ep 09/16] loss=0.2273 | val_auc=0.9589 | val_acc=0.7166",
+    "[23:37:35]   [Audio  Ep 10/16] loss=0.2234 | val_auc=0.9672 | val_acc=0.7901",
+    "[23:37:46]   [Audio  Ep 11/16] loss=0.2049 | val_auc=0.9814 | val_acc=0.7837",
+    "[23:37:57]   [Audio  Ep 12/16] loss=0.1914 | val_auc=0.9676 | val_acc=0.7782",
+    "[23:38:10]   [Audio  Ep 13/16] loss=0.1843 | val_auc=0.9450 | val_acc=0.7581",
+    "[23:38:26]   [Audio  Ep 14/16] loss=0.1707 | val_auc=0.9632 | val_acc=0.7914",
+    "[23:38:37]   [Audio  Ep 15/16] loss=0.1722 | val_auc=0.9730 | val_acc=0.8480",
+    "[23:38:49]   [Audio  Ep 16/16] loss=0.1624 | val_auc=0.9790 | val_acc=0.8740",
+    "[23:38:51]   [Text] Skipped (already completed in resume checkpoint: {'reused_from': 'silvereye_base_v2_0_final.pt'})",
+    "[23:38:51] \n=== Phase 2: Hard-Sample Mining & Quality-Gated AV Fusion Training ===",
+    "[23:39:35]   [HardMining] RR mean_w=1.41 | RF mean_w=1.53",
+    "[23:40:43]   [Fusion Ep 01/6] tr_loss=0.6045 | val_loss=1.1424 | val_v_auc=0.8898 | val_a_auc=0.9804",
+    "[23:41:08]   [Fusion Ep 02/6] tr_loss=0.6070 | val_loss=1.1127 | val_v_auc=0.8900 | val_a_auc=0.9803",
+    "[23:41:33]   [Fusion Ep 03/6] tr_loss=0.5919 | val_loss=1.1585 | val_v_auc=0.8900 | val_a_auc=0.9802",
+    "[23:41:58]   [Fusion Ep 04/6] tr_loss=0.5921 | val_loss=1.1570 | val_v_auc=0.8900 | val_a_auc=0.9803",
+    "[23:42:24]   [Fusion Ep 05/6] tr_loss=0.5857 | val_loss=1.1435 | val_v_auc=0.8900 | val_a_auc=0.9803",
+    "[23:42:49]   [Fusion Ep 06/6] tr_loss=0.5886 | val_loss=1.1358 | val_v_auc=0.8900 | val_a_auc=0.9803",
+    "[23:42:51] \n=== Phase 3: Calibration, M1/M2/M3 & Unseen Benchmark, Feature Cache & ONNX Verification ===",
+    "[23:44:48]   [Calibration] {\n  \"target_rr_fpr\": 0.05,\n  \"watch_rr_fpr\": 0.14,\n  \"T_vs\": 1.043,\n  \"T_as\": 0.6998,\n  \"T_vg\": 1.0809,\n  \"T_ag\": 0.7209,\n  \"T_j\": 1.2108,\n  \"th_m1_avg\": 0.453224,\n  \"th_m2_v\": 0.87085,\n  \"th_m2_a\": 0.738095,\n  \"th_m3_v\": 0.867262,\n  \"th_m3_a\": 0.806594,\n  \"th_m2_v_watch\": 0.793534,\n  \"th_m2_a_watch\": 0.199625,\n  \"th_m3_v_watch\": 0.793506,\n  \"th_m3_a_watch\": 0.332813,\n  \"th_m3j_v\": 0.867262,\n  \"th_m3j_a\": 0.806594,\n  \"th_m3j_j\": 0.931714,\n  \"calib_rr_fpr_m2\": 0.042,\n  \"calib_rr_fpr_m3\": 0.042,\n  \"calib_rr_fpr_m3_watch\": 0.138,\n  \"calib_rr_fpr_m3j\": 0.042\n}",
+    "[23:44:48]   [BlindTest Benchmark] {\n  \"M1_avg_RR_FPR\": 0.01,\n  \"M1_avg_RF_recall\": 0.4917,\n  \"M1_avg_FR_recall\": 0.6,\n  \"M2_split_RR_FPR\": 0.0167,\n  \"M2_split_RF_recall\": 0.4767,\n  \"M2_split_RF_audio_hit\": 0.4717,\n  \"M2_split_RF_wrong_vision\": 0.0067,\n  \"M2_split_FR_vision_hit\": 0.6583,\n  \"M3_gated_RR_FPR\": 0.0183,\n  \"M3_gated_RF_recall\": 0.4783,\n  \"M3_gated_RF_audio_hit\": 0.4717,\n  \"M3_gated_RF_wrong_vision\": 0.0083,\n  \"M3_gated_FR_vision_hit\": 0.665,\n  \"M3_gated_FF_both_hit\": 0.3233,\n  \"M3_plus_joint_RR_FPR\": 0.0183,\n  \"M3_plus_joint_RF_recall\": 0.485,\n  \"vision_single_AUC\": 0.9395,\n  \"audio_single_AUC\": 0.9056,\n  \"vision_gated_AUC\": 0.9396,\n  \"audio_gated_AUC\": 0.9058\n}",
+    "[23:44:48]   [Unseen AV Benchmark] {\n  \"M1_avg_RR_FPR\": 0.0,\n  \"M1_avg_RF_recall\": 0.2567,\n  \"M1_avg_FR_recall\": 0.0533,\n  \"M2_split_RR_FPR\": 0.0033,\n  \"M2_split_RF_recall\": 0.27,\n  \"M2_split_RF_audio_hit\": 0.2533,\n  \"M2_split_RF_wrong_vision\": 0.0167,\n  \"M2_split_FR_vision_hit\": 0.1067,\n  \"M3_gated_RR_FPR\": 0.01,\n  \"M3_gated_RF_recall\": 0.2667,\n  \"M3_gated_RF_audio_hit\": 0.25,\n  \"M3_gated_RF_wrong_vision\": 0.0167,\n  \"M3_gated_FR_vision_hit\": 0.1067,\n  \"M3_gated_FF_both_hit\": 0.0433,\n  \"M3_plus_joint_RR_FPR\": 0.01,\n  \"M3_plus_joint_RF_recall\": 0.2667,\n  \"vision_single_AUC\": 0.8288,\n  \"audio_single_AUC\": 0.9061,\n  \"vision_gated_AUC\": 0.8279,\n  \"audio_gated_AUC\": 0.907\n}",
+    "[23:44:48]   [Unseen Single-Modality] {\n  \"unseen_gen_vision_AUC\": 0.8157,\n  \"unseen_gen_vision_recall_at_th\": 0.1102,\n  \"unseen_gen_vision_recall_at_watch\": 0.2627,\n  \"unseen_vocoder_audio_AUC\": 0.913,\n  \"unseen_vocoder_audio_recall_at_th\": 0.2511,\n  \"unseen_vocoder_audio_recall_at_watch\": 0.4114\n}",
+    "[23:44:48]   [Text BlindTest] {\n  \"scene_acc\": 0.968,\n  \"ai_text_auc\": 0.9836,\n  \"risk_auc\": 0.9503,\n  \"composite\": 0.9673\n}",
+    "[23:44:49]   [ONNX OK] vision_branch.onnx   |  13.60 MB | max_diff=3.22e-06",
+    "[23:44:49]   [ONNX OK] audio_branch.onnx    |  16.56 MB | max_diff=1.43e-06",
+    "[23:44:49]   [ONNX OK] text_branch.onnx     |   9.04 MB | max_diff=1.43e-06",
+    "[23:44:50]   [ONNX OK] fusion_gate.onnx     |   1.31 MB | max_diff=4.77e-07",
+    "[23:44:50] \n[ALL DONE] Total Elapsed 576.3s | Summary saved to D:\\SilverEye-Workspace\\reports\\full_train_summary.json"
   ],
-  "updated_at": "2026-12-14 22:20:25"
+  "updated_at": "2026-12-14 23:44:50"
 }

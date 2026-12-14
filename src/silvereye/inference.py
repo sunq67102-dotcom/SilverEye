@@ -252,30 +252,68 @@ class SilverEyeONNXEngine:
         self.sess_t = ort.InferenceSession(str(self.onnx_dir / "text_branch.onnx"), sess_options=opts, providers=providers)
         self.sess_f = ort.InferenceSession(str(self.onnx_dir / "fusion_gate.onnx"), sess_options=opts, providers=providers)
 
-        # 读取真实校准温度与阈值
+        # 读取真实校准温度与双线阈值（高置信红线 + 温和观察线）
         self.cal: Dict[str, float] = {
-            "T_vs": 2.15, "T_as": 1.51, "T_vg": 2.11, "T_ag": 1.44, "T_j": 2.04,
-            "th_m1_avg": 0.506, "th_m2_v": 0.903, "th_m2_a": 0.916, "th_m3_v": 0.866, "th_m3_a": 0.928,
+            "T_vs": 1.25, "T_as": 1.25, "T_vg": 1.25, "T_ag": 1.25, "T_j": 1.25,
+            "th_m1_avg": 0.55, "th_m2_v": 0.85, "th_m2_a": 0.85,
+            "th_m3_v": 0.85, "th_m3_a": 0.85,
+            "th_m3_v_watch": 0.58, "th_m3_a_watch": 0.58,
         }
+        self.model_version = "SilverEye-Base v2"
+        self.param_summary: Dict[str, Any] = {}
         if self.summary_path.exists():
             try:
                 js = json.loads(self.summary_path.read_text(encoding="utf-8"))
                 if "calibration" in js:
                     self.cal.update(js["calibration"])
+                if "model_version" in js:
+                    self.model_version = str(js["model_version"])
+                if "params" in js:
+                    self.param_summary = js["params"]
             except Exception:
                 pass
 
     def _run_vision_image(self, im_rgb: Image.Image) -> Dict[str, Any]:
+        """
+        V2 视觉双视角推理：整图缩放视角 + 中心原生高清局部裁切视角（防止高分辨率竖屏图缩 224 丢失微纹理）。
+        当原图短边 >= 320px 时自动启用原生高清局部视角，融合取 0.45*full + 0.55*max(full, crop)。
+        """
         q_v, raw_q = _compute_vision_quality_vec(im_rgb)
-        x = _pil_to_input_tensor(im_rgb)
-        feat_v, logit_v, avail_v = self.sess_v.run(["feat_v", "logit_v", "avail_v"], {"img": x, "q_v": q_v})
-        lv = float(logit_v[0])
-        prob = _sigmoid(lv / self.cal["T_vs"])
+        x_full = _pil_to_input_tensor(im_rgb)
+        feat_full, logit_full, avail_full = self.sess_v.run(["feat_v", "logit_v", "avail_v"], {"img": x_full, "q_v": q_v})
+        lv_full = float(logit_full[0])
+        prob_full = _sigmoid(lv_full / self.cal["T_vs"])
+
+        w, h = im_rgb.size
+        lv_final = lv_full
+        feat_final = feat_full
+        avail_final = float(avail_full[0])
+        prob_crop: Optional[float] = None
+
+        if min(w, h) >= 320:
+            crop_side = max(224, int(min(w, h) * 0.55))
+            x0 = max(0, (w - crop_side) // 2)
+            # 略微偏中上（更易覆盖短视频主播面部区域）
+            y0 = max(0, int((h - crop_side) * 0.42))
+            im_crop = im_rgb.crop((x0, y0, x0 + crop_side, y0 + crop_side))
+            q_c, _ = _compute_vision_quality_vec(im_crop)
+            x_crop = _pil_to_input_tensor(im_crop)
+            feat_crop, logit_crop, avail_crop = self.sess_v.run(["feat_v", "logit_v", "avail_v"], {"img": x_crop, "q_v": q_c})
+            lv_crop = float(logit_crop[0])
+            prob_crop = _sigmoid(lv_crop / self.cal["T_vs"])
+            # 若高清局部捕获到更强的 AI 微伪影，提升权重但保持稳健防单视角偶发误报
+            lv_final = 0.45 * lv_full + 0.55 * max(lv_full, lv_crop)
+            feat_final = 0.5 * (feat_full + feat_crop)
+            avail_final = 0.5 * (avail_final + float(avail_crop[0]))
+
+        prob = _sigmoid(lv_final / self.cal["T_vs"])
         return {
-            "feat_v": feat_v,
-            "logit_v": lv,
+            "feat_v": feat_final,
+            "logit_v": lv_final,
             "prob_v_single": prob,
-            "avail_v": float(avail_v[0]),
+            "prob_full": prob_full,
+            "prob_crop": prob_crop,
+            "avail_v": avail_final,
             "quality": raw_q,
         }
 
@@ -338,13 +376,15 @@ class SilverEyeONNXEngine:
         pa_g = _sigmoid(float(ref_la[0]) / self.cal["T_ag"]) if has_a else None
         pj = _sigmoid(float(j_l[0]) / self.cal["T_j"]) if (has_v and has_a) else None
 
-        # 分别按严格校准阈值（5% FPR 高置信报警）和温和观察线（0.55 中度提示）分级
+        # 分别按严格校准红线（稳健 5% FPR 高置信报警）与自动校准观察线（Watch）分级
         th_v_hi = self.cal["th_m3_v"]
         th_a_hi = self.cal["th_m3_a"]
+        th_v_watch = float(self.cal.get("th_m3_v_watch", min(0.55, th_v_hi * 0.72)))
+        th_a_watch = float(self.cal.get("th_m3_a_watch", min(0.55, th_a_hi * 0.72)))
         v_alert = bool(pv_g is not None and pv_g >= th_v_hi)
         a_alert = bool(pa_g is not None and pa_g >= th_a_hi)
-        v_warn = bool(pv_g is not None and 0.55 <= pv_g < th_v_hi)
-        a_warn = bool(pa_g is not None and 0.55 <= pa_g < th_a_hi)
+        v_warn = bool(pv_g is not None and th_v_watch <= pv_g < th_v_hi)
+        a_warn = bool(pa_g is not None and th_a_watch <= pa_g < th_a_hi)
 
         # M1 简单平均对比（展示“仅配音合成 / 仅画面合成”会不会被平均掩盖）
         m1_avg = round(0.5 * (pv_s + pa_s), 4) if (pv_s is not None and pa_s is not None) else None
@@ -390,6 +430,9 @@ class SilverEyeONNXEngine:
             "joint_prob": round(pj, 4) if pj is not None else None,
             "vision_threshold": round(th_v_hi, 4),
             "audio_threshold": round(th_a_hi, 4),
+            "vision_watch_threshold": round(th_v_watch, 4),
+            "audio_watch_threshold": round(th_a_watch, 4),
+            "model_version": self.model_version,
             "m1_simple_avg": m1_avg,
             "m1_alert": m1_alert,
             "m2_split_alert": bool((pv_s is not None and pv_s >= self.cal["th_m2_v"]) or (pa_s is not None and pa_s >= self.cal["th_m2_a"])),
@@ -409,7 +452,12 @@ class SilverEyeONNXEngine:
             "elapsed_ms": round((time.time() - t0) * 1000, 1),
             "summary": fusion,
             "vision_detail": {
-                "frames": [{"idx": 1, "time_sec": 0.0, "prob": round(v_res["prob_v_single"], 4), "thumb": _pil_to_thumb_b64(im)}],
+                "frames": [{
+                    "idx": 1, "time_sec": 0.0, "prob": round(v_res["prob_v_single"], 4),
+                    "prob_full": round(v_res["prob_full"], 4),
+                    "prob_crop": round(v_res["prob_crop"], 4) if v_res["prob_crop"] is not None else None,
+                    "thumb": _pil_to_thumb_b64(im),
+                }],
                 "quality": v_res["quality"],
                 "avail_weight": round(v_res["avail_v"], 3),
             },
@@ -521,6 +569,8 @@ class SilverEyeONNXEngine:
                         "idx": idx_i,
                         "time_sec": ts,
                         "prob": round(vr["prob_v_single"], 4),
+                        "prob_full": round(vr["prob_full"], 4),
+                        "prob_crop": round(vr["prob_crop"], 4) if vr["prob_crop"] is not None else None,
                         "thumb": _pil_to_thumb_b64(im, max_w=220),
                         "sharpness": vr["quality"]["sharpness_lap"],
                     })

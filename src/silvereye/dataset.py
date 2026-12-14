@@ -7,6 +7,8 @@
   - AVPairedDataset（四组合 RR/RF/FR/FF + 缺失模态掩码 + 可选文本）
 """
 import hashlib
+import random
+import re
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -109,17 +111,61 @@ class AudioDataset(Dataset):
         return {"spec": x, "q_a": q, "label": y, "sample_id": str(row["sample_id"])}
 
 
+_PUNCT_RE = re.compile(r"[，。！？、；：“”‘’（）《》【】,.!?;:\"'()\[\]\-—…]+")
+_ASR_FILLERS = ("嗯", "那个", "就是", "啊", "其实", "然后")
+
+
+def simulate_asr_oral_noise(text: str) -> str:
+    """
+    轻量中文短视频 ASR 口播转写噪声模拟（升级 5）：
+      - 随机移除标点符号（无标点口播流）；
+      - 随机插入口语停顿填充词；
+      - 随机 5%~8% 轻度漏字或邻字错序，提升对真实短视频字幕/ASR 的泛化能力。
+    """
+    if not text or len(text) < 8:
+        return text
+    s = text
+    # 1. 45% 概率去掉标点（模拟无标点流式 ASR）
+    if random.random() < 0.45:
+        s = _PUNCT_RE.sub("", s)
+    # 2. 25% 概率插入 1~2 个口语填充词
+    if random.random() < 0.25 and len(s) >= 12:
+        chars = list(s)
+        for _ in range(random.randint(1, 2)):
+            pos = random.randint(2, max(2, len(chars) - 2))
+            chars.insert(pos, random.choice(_ASR_FILLERS))
+        s = "".join(chars)
+    # 3. 25% 概率随机丢弃 5%~8% 字符（模拟语音吞音/识别漏字）
+    if random.random() < 0.25 and len(s) >= 16:
+        drop_p = random.uniform(0.04, 0.08)
+        kept = [c for c in s if random.random() > drop_p]
+        if len(kept) >= 8:
+            s = "".join(kept)
+    # 4. 15% 概率轻度相邻字交换（模拟局部识别颠倒）
+    if random.random() < 0.15 and len(s) >= 12:
+        chars = list(s)
+        idx = random.randint(1, len(chars) - 2)
+        chars[idx], chars[idx + 1] = chars[idx + 1], chars[idx]
+        s = "".join(chars)
+    return s
+
+
 class TextDataset(Dataset):
-    def __init__(self, df: pd.DataFrame, vocab_size: int = 8192, max_len: int = 192):
+    def __init__(self, df: pd.DataFrame, vocab_size: int = 8192, max_len: int = 192, is_train: bool = False, p_asr_noise: float = 0.45):
         self.df = df.reset_index(drop=True)
         self.tok = FastChineseCharTokenizer(vocab_size=vocab_size, max_len=max_len)
+        self.is_train = is_train
+        self.p_asr_noise = p_asr_noise
 
     def __len__(self) -> int:
         return len(self.df)
 
     def __getitem__(self, idx: int) -> Dict[str, torch.Tensor]:
         row = self.df.iloc[idx]
-        ids = self.tok.encode(str(row["text"]))
+        txt = str(row["text"])
+        if self.is_train and random.random() < self.p_asr_noise:
+            txt = simulate_asr_oral_noise(txt)
+        ids = self.tok.encode(txt)
         ch = str(row.get("channel", "asr_or_ocr"))
         src = 0 if ch == "ocr" else (1 if ch == "asr" else 2)
         return {

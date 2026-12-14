@@ -1,0 +1,161 @@
+package com.silvereye.app.model
+
+import android.graphics.Bitmap
+
+enum class VerdictLevel { LOW, MEDIUM, HIGH, INSUFFICIENT }
+
+data class VisionQualityMetrics(
+    val sharpnessLap: Float,
+    val blockiness: Float,
+    val brightness: Float,
+    val contrast: Float,
+    val entropy: Float,
+)
+
+data class VisionFrameDetail(
+    val index: Int,
+    val timeSec: Float,
+    val probSingle: Float,
+    val probFull: Float,
+    val probCrop: Float?,
+    val quality: VisionQualityMetrics,
+    @Transient val thumbnail: Bitmap? = null,
+)
+
+data class VisionResult(
+    val available: Boolean,
+    val featV: FloatArray,
+    val logitV: Float,
+    val probSingle: Float,
+    val availWeight: Float,
+    val usedDualView: Boolean,
+    val frames: List<VisionFrameDetail>,
+    val skipReason: String? = null,
+)
+
+data class AudioWindowDetail(
+    val index: Int,
+    val probSingle: Float,
+)
+
+data class AudioResult(
+    val available: Boolean,
+    val featA: FloatArray,
+    val logitA: Float,
+    val probSingle: Float,
+    val availWeight: Float,
+    val rawDurSec: Float,
+    val speechDurSec: Float,
+    val speechRatio: Float,
+    val snrDb: Float,
+    val specBandwidthHz: Float,
+    val windows: List<AudioWindowDetail>,
+    val skipReason: String? = null,
+)
+
+data class OcrResult(
+    val ran: Boolean,
+    val lines: List<String>,
+    val mergedText: String,
+    val boxCount: Int,
+    val elapsedMs: Long,
+    val note: String? = null,
+)
+
+data class AsrResult(
+    val ran: Boolean,
+    val transcript: String,
+    val audioDurSec: Float,
+    val elapsedMs: Long,
+    val note: String? = null,
+)
+
+data class TextResult(
+    val available: Boolean,
+    val featT: FloatArray,
+    val sourceSummary: String,
+    val rawCombinedText: String,
+    val ocrText: String,
+    val asrText: String,
+    val a11yText: String,
+    val charLen: Int,
+    val sceneId: Int,
+    val sceneName: String,
+    val sceneConf: Float,
+    val sceneProbs: Map<String, Float>,
+    val aiTextProb: Float?,
+    val aiTextNote: String?,
+    val riskProb: Float,
+    val riskFlagged: Boolean,
+)
+
+data class FusionVerdict(
+    val level: VerdictLevel,
+    val headline: String,
+    val elderAdvice: String,
+    val verifyTips: List<String>,
+    val hasVision: Boolean,
+    val hasAudio: Boolean,
+    val visionProbSingle: Float?,
+    val audioProbSingle: Float?,
+    val visionProbGated: Float?,
+    val audioProbGated: Float?,
+    val jointProb: Float?,
+    val visionThreshold: Float,
+    val audioThreshold: Float,
+    val visionWatchThreshold: Float,
+    val audioWatchThreshold: Float,
+    val m1SimpleAvg: Float?,
+    val m1Alert: Boolean,
+    val m2SplitAlert: Boolean,
+    val m3GatedAlert: Boolean,
+    val visionAlert: Boolean,
+    val audioAlert: Boolean,
+)
+
+data class PerfTelemetry(
+    val totalMs: Long,
+    val decodeMs: Long,
+    val visionMs: Long,
+    val audioMs: Long,
+    val ocrMs: Long,
+    val asrMs: Long,
+    val textMs: Long,
+    val fusionMs: Long,
+    val pssMemoryMb: Float,
+    val batteryTempC: Float,
+    val activeTierName: String,
+    val activeBackendLabel: String,
+    val qnnDriverDetected: Boolean,
+    val modelVersion: String,
+)
+
+data class FullDetectionReport(
+    val id: String,
+    val timestampMs: Long,
+    val sourceLabel: String,
+    val mediaType: String,
+    val verdict: FusionVerdict,
+    val vision: VisionResult?,
+    val audio: AudioResult?,
+    val ocr: OcrResult?,
+    val asr: AsrResult?,
+    val text: TextResult?,
+    val telemetry: PerfTelemetry,
+)
+
+data class CalibrationConfig(
+    val modelVersion: String = "SilverEye-Base v2",
+    val T_vs: Float = 1.25f,
+    val T_as: Float = 1.25f,
+    val T_vg: Float = 1.25f,
+    val T_ag: Float = 1.25f,
+    val T_j: Float = 1.25f,
+    val th_m1_avg: Float = 0.55f,
+    val th_m2_v: Float = 0.85f,
+    val th_m2_a: Float = 0.85f,
+    val th_m3_v: Float = 0.85f,
+    val th_m3_a: Float = 0.85f,
+    val th_m3_v_watch: Float = 0.58f,
+    val th_m3_a_watch: Float = 0.58f,
+)

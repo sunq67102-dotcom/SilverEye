@@ -1,0 +1,547 @@
+package com.silvereye.app.engine
+
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
+import android.content.Context
+import android.graphics.Bitmap
+import com.google.gson.Gson
+import com.silvereye.app.config.ExecutionBackend
+import com.silvereye.app.config.PerformanceTier
+import com.silvereye.app.model.AudioResult
+import com.silvereye.app.model.AudioWindowDetail
+import com.silvereye.app.model.CalibrationConfig
+import com.silvereye.app.model.FusionVerdict
+import com.silvereye.app.model.TextResult
+import com.silvereye.app.model.VerdictLevel
+import com.silvereye.app.model.VisionFrameDetail
+import com.silvereye.app.model.VisionResult
+import java.io.File
+import java.nio.FloatBuffer
+import java.nio.LongBuffer
+import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * 银龄慧眼（SilverEye-Base v2）端侧统一 ONNX Runtime 推理引擎。
+ * 加载并统一调度 4 个端侧子图：
+ *   - vision_branch.onnx  (ConvNeXt-Atto + Multi-Scale NPR + 质量门控 + 双视角高清局部)
+ *   - audio_branch.onnx   (LiteSpecResNet-V2 抗 AAC 有损压缩 + 质量门控)
+ *   - text_branch.onnx    (轻量中文共享 Transformer：5 类场景 / AI 文案 / 诈骗风险，物理隔离)
+ *   - fusion_gate.onnx    (V2 轻量有界残差质量门控融合 + 缺失模态真跳过)
+ */
+class SilverEyeOrtEngine(private val context: Context) {
+
+    companion object {
+        private val SCENE_LABELS = arrayOf("新闻资讯", "带货消费", "医疗健康", "金融财经", "娱乐生活")
+        private const val ASSET_DIR = "models/silvereye"
+    }
+
+    val env: OrtEnvironment = OrtEnvironment.getEnvironment()
+    var calibration: CalibrationConfig = CalibrationConfig()
+        private set
+
+    var activeBackendDesc: String = "CPU 多线程"
+        private set
+    var qnnDriverDetected: Boolean = false
+        private set
+
+    private var sessV: OrtSession? = null
+    private var sessA: OrtSession? = null
+    private var sessT: OrtSession? = null
+    private var sessF: OrtSession? = null
+
+    private var loadedThreads: Int = -1
+    private var loadedBackend: ExecutionBackend? = null
+
+    @Synchronized
+    fun ensureLoaded(threads: Int, backend: ExecutionBackend) {
+        if (sessV != null && loadedThreads == threads && loadedBackend == backend) return
+        closeSessions()
+        loadCalibration()
+        qnnDriverDetected = detectQnnDriver()
+
+        val opts = buildSessionOptions(threads, backend)
+        sessV = env.createSession(copyAssetToFile("$ASSET_DIR/vision_branch.onnx").absolutePath, opts)
+        sessA = env.createSession(copyAssetToFile("$ASSET_DIR/audio_branch.onnx").absolutePath, opts)
+        sessT = env.createSession(copyAssetToFile("$ASSET_DIR/text_branch.onnx").absolutePath, opts)
+        sessF = env.createSession(copyAssetToFile("$ASSET_DIR/fusion_gate.onnx").absolutePath, opts)
+        opts.close()
+
+        loadedThreads = threads
+        loadedBackend = backend
+    }
+
+    fun buildSessionOptions(threads: Int, backend: ExecutionBackend): OrtSession.SessionOptions {
+        val opts = OrtSession.SessionOptions()
+        opts.setIntraOpNumThreads(threads.coerceIn(1, 6))
+        opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+        activeBackendDesc = when (backend) {
+            ExecutionBackend.CPU -> "ORT-CPU (${threads}T)"
+            ExecutionBackend.NNAPI -> {
+                val ok = runCatching { opts.addNnapi() }.isSuccess
+                if (ok) "ORT-NNAPI + CPU 回退 (${threads}T)" else "ORT-CPU 回退 (${threads}T)"
+            }
+            ExecutionBackend.QNN_PROBE -> {
+                if (qnnDriverDetected) {
+                    val ok = runCatching { opts.addNnapi() }.isSuccess
+                    if (ok) "QNN 驱动就绪 · NNAPI/CPU (${threads}T)" else "QNN 驱动就绪 · CPU (${threads}T)"
+                } else {
+                    val ok = runCatching { opts.addNnapi() }.isSuccess
+                    if (ok) "无 QNN 驱动 · 回退 NNAPI (${threads}T)" else "无 QNN 驱动 · 回退 CPU (${threads}T)"
+                }
+            }
+        }
+        return opts
+    }
+
+    private fun detectQnnDriver(): Boolean {
+        val paths = listOf(
+            "/vendor/lib64/libQnnHtp.so",
+            "/vendor/lib64/libQnnCpu.so",
+            "/system/vendor/lib64/libQnnHtp.so",
+        )
+        return paths.any { File(it).exists() }
+    }
+
+    private fun loadCalibration() {
+        runCatching {
+            val txt = context.assets.open("$ASSET_DIR/calibration_v2.json").bufferedReader().use { it.readText() }
+            calibration = Gson().fromJson(txt, CalibrationConfig::class.java) ?: CalibrationConfig()
+        }
+    }
+
+    fun copyAssetToFile(assetPath: String): File {
+        val outFile = File(context.filesDir, assetPath)
+        outFile.parentFile?.mkdirs()
+        val assetLen = runCatching { context.assets.openFd(assetPath).length }.getOrDefault(-1L)
+        if (!outFile.exists() || (assetLen > 0 && outFile.length() != assetLen)) {
+            context.assets.open(assetPath).use { input ->
+                outFile.outputStream().use { output -> input.copyTo(output) }
+            }
+        }
+        return outFile
+    }
+
+    private fun sigmoid(x: Float): Float = (1.0 / (1.0 + exp(-x.coerceIn(-30f, 30f).toDouble()))).toFloat()
+
+    private fun softmax(logits: FloatArray): FloatArray {
+        val mx = logits.maxOrNull() ?: 0f
+        val exps = FloatArray(logits.size) { exp((logits[it] - mx).toDouble()).toFloat() }
+        val sum = exps.sum() + 1e-12f
+        return FloatArray(logits.size) { exps[it] / sum }
+    }
+
+    private fun percentile(vals: List<Float>, p: Float): Float {
+        if (vals.isEmpty()) return 0f
+        val sorted = vals.sorted()
+        val pos = ((sorted.size - 1) * (p / 100f)).coerceIn(0f, (sorted.size - 1).toFloat())
+        val lo = pos.toInt()
+        val hi = min(sorted.lastIndex, lo + 1)
+        return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo)
+    }
+
+    private fun runSingleVisionBitmap(bitmap: Bitmap): Triple<FloatArray, Float, Float> {
+        val s = sessV ?: error("Vision session not loaded")
+        val q = VisionQuality.computeQuality(bitmap)
+        val xData = VisionQuality.bitmapToChwTensor(bitmap, 224)
+        val imgTensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(xData), longArrayOf(1, 3, 224, 224))
+        val qTensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(q.qVec), longArrayOf(1, 5))
+        return imgTensor.use { t1 ->
+            qTensor.use { t2 ->
+                s.run(mapOf("img" to t1, "q_v" to t2)).use { res ->
+                    val feat = (res[0].value as Array<FloatArray>)[0]
+                    val logit = (res[1].value as FloatArray)[0]
+                    val avail = (res[2].value as FloatArray)[0]
+                    Triple(feat, logit, avail)
+                }
+            }
+        }
+    }
+
+    /**
+     * 对一组视频帧（或单图）执行视觉鉴伪，自动按性能档位控制 V2 双视角高清局部裁切。
+     */
+    fun inferVisionFrames(
+        frames: List<Pair<Float, Bitmap>>,
+        dualViewMode: PerformanceTier.DualViewMode,
+        keepThumbs: Boolean = true,
+    ): VisionResult {
+        if (frames.isEmpty()) {
+            return VisionResult(false, FloatArray(192), 0f, 0f, 0f, false, emptyList(), "未获取到有效画面帧，视觉分支真跳过")
+        }
+        val feats = mutableListOf<FloatArray>()
+        val logits = mutableListOf<Float>()
+        val avails = mutableListOf<Float>()
+        val details = mutableListOf<VisionFrameDetail>()
+        var anyDualView = false
+
+        frames.forEachIndexed { idx, (timeSec, bmp) ->
+            val qFull = VisionQuality.computeQuality(bmp)
+            val (fFull, lvFull, avFull) = runSingleVisionBitmap(bmp)
+            val pFull = sigmoid(lvFull / calibration.T_vs)
+
+            val shouldCrop = when (dualViewMode) {
+                PerformanceTier.DualViewMode.ALWAYS_ON -> true
+                PerformanceTier.DualViewMode.ADAPTIVE -> (min(bmp.width, bmp.height) >= 480) || (pFull >= 0.35f)
+                PerformanceTier.DualViewMode.OFF -> false
+            }
+
+            var lvFinal = lvFull
+            var featFinal = fFull
+            var avFinal = avFull
+            var pCrop: Float? = null
+
+            if (shouldCrop) {
+                val cropBmp = VisionQuality.extractNativeCenterCrop(bmp)
+                if (cropBmp != null) {
+                    val (fCrop, lvCrop, avCrop) = runSingleVisionBitmap(cropBmp)
+                    cropBmp.recycle()
+                    pCrop = sigmoid(lvCrop / calibration.T_vs)
+                    lvFinal = 0.45f * lvFull + 0.55f * max(lvFull, lvCrop)
+                    featFinal = FloatArray(192) { i -> 0.5f * (fFull[i] + fCrop[i]) }
+                    avFinal = 0.5f * (avFull + avCrop)
+                    anyDualView = true
+                }
+            }
+
+            feats.add(featFinal)
+            logits.add(lvFinal)
+            avails.add(avFinal)
+
+            val thumb = if (keepThumbs) {
+                val sc = 180f / max(bmp.width, bmp.height).toFloat().coerceAtLeast(1f)
+                Bitmap.createScaledBitmap(bmp, max(48, (bmp.width * sc).toInt()), max(48, (bmp.height * sc).toInt()), true)
+            } else null
+
+            details.add(
+                VisionFrameDetail(
+                    index = idx + 1,
+                    timeSec = timeSec,
+                    probSingle = sigmoid(lvFinal / calibration.T_vs),
+                    probFull = pFull,
+                    probCrop = pCrop,
+                    quality = qFull.metrics,
+                    thumbnail = thumb,
+                ),
+            )
+        }
+
+        val meanFeat = FloatArray(192) { d ->
+            var s = 0f
+            for (f in feats) s += f[d]
+            s / feats.size
+        }
+        val aggLogit = percentile(logits, 75f)
+        val meanAvail = avails.average().toFloat()
+        return VisionResult(
+            available = true,
+            featV = meanFeat,
+            logitV = aggLogit,
+            probSingle = sigmoid(aggLogit / calibration.T_vs),
+            availWeight = meanAvail,
+            usedDualView = anyDualView,
+            frames = details,
+        )
+    }
+
+    /**
+     * 对已过 VAD 与 DSP 预处理的声学滑窗执行推理；无有效人声时零推理真跳过。
+     */
+    fun inferAudioPrepared(prep: SignalDsp.VadPreparedAudio): AudioResult {
+        if (!prep.hasVoice || prep.specs.isEmpty()) {
+            return AudioResult(
+                available = false,
+                featA = FloatArray(192),
+                logitA = 0f,
+                probSingle = 0f,
+                availWeight = 0f,
+                rawDurSec = prep.rawDurSec,
+                speechDurSec = prep.speechDurSec,
+                speechRatio = prep.speechRatio,
+                snrDb = prep.snrDb,
+                specBandwidthHz = prep.specBandwidthHz,
+                windows = emptyList(),
+                skipReason = prep.reason ?: "无有效人声，声学分支真跳过",
+            )
+        }
+        val s = sessA ?: error("Audio session not loaded")
+        val feats = mutableListOf<FloatArray>()
+        val logits = mutableListOf<Float>()
+        val avails = mutableListOf<Float>()
+        val winDetails = mutableListOf<AudioWindowDetail>()
+
+        val qTensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(prep.qVec), longArrayOf(1, 5))
+        qTensor.use { tq ->
+            prep.specs.forEachIndexed { idx, spec ->
+                val spTensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(spec), longArrayOf(1, 3, 80, 300))
+                spTensor.use { tsp ->
+                    s.run(mapOf("spec" to tsp, "q_a" to tq)).use { res ->
+                        val f = (res[0].value as Array<FloatArray>)[0]
+                        val l = (res[1].value as FloatArray)[0]
+                        val a = (res[2].value as FloatArray)[0]
+                        feats.add(f)
+                        logits.add(l)
+                        avails.add(a)
+                        winDetails.add(AudioWindowDetail(idx + 1, sigmoid(l / calibration.T_as)))
+                    }
+                }
+            }
+        }
+
+        val meanFeat = FloatArray(192) { d ->
+            var acc = 0f
+            for (f in feats) acc += f[d]
+            acc / feats.size
+        }
+        val aggLogit = percentile(logits, 75f)
+        return AudioResult(
+            available = true,
+            featA = meanFeat,
+            logitA = aggLogit,
+            probSingle = sigmoid(aggLogit / calibration.T_as),
+            availWeight = avails.average().toFloat(),
+            rawDurSec = prep.rawDurSec,
+            speechDurSec = prep.speechDurSec,
+            speechRatio = prep.speechRatio,
+            snrDb = prep.snrDb,
+            specBandwidthHz = prep.specBandwidthHz,
+            windows = winDetails,
+        )
+    }
+
+    /**
+     * 物理隔离文本与场景推理（保留 OCR / ASR / 无障碍节点来源标记）。
+     */
+    fun inferText(ocrText: String, asrText: String, a11yText: String, manualText: String = ""): TextResult? {
+        val parts = mutableListOf<String>()
+        if (manualText.isNotBlank()) parts.add(manualText.trim())
+        if (ocrText.isNotBlank()) parts.add(ocrText.trim())
+        if (a11yText.isNotBlank()) parts.add(a11yText.trim())
+        if (asrText.isNotBlank()) parts.add(asrText.trim())
+        val combined = parts.joinToString(" ").trim()
+        if (combined.isEmpty()) return null
+
+        val hasScreen = ocrText.isNotBlank() || a11yText.isNotBlank() || manualText.isNotBlank()
+        val hasAsr = asrText.isNotBlank()
+        val sourceType = when {
+            hasScreen && hasAsr -> 2L
+            hasAsr -> 1L
+            else -> 0L
+        }
+        val srcSummary = buildList {
+            if (ocrText.isNotBlank()) add("PP-OCR")
+            if (a11yText.isNotBlank()) add("无障碍节点")
+            if (asrText.isNotBlank()) add("Paraformer-ASR")
+            if (manualText.isNotBlank()) add("手动文本")
+        }.joinToString(" + ")
+
+        val s = sessT ?: error("Text session not loaded")
+        val ids = TextTokenizer.encode(combined)
+        val tIds = OnnxTensor.createTensor(env, LongBuffer.wrap(ids), longArrayOf(1, TextTokenizer.MAX_LEN.toLong()))
+        val tSrc = OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(sourceType)), longArrayOf(1))
+        return tIds.use { ti ->
+            tSrc.use { ts ->
+                s.run(mapOf("input_ids" to ti, "source_type" to ts)).use { res ->
+                    val featT = (res[0].value as Array<FloatArray>)[0]
+                    val lAi = (res[1].value as FloatArray)[0]
+                    val lRisk = (res[2].value as FloatArray)[0]
+                    val lScene = (res[3].value as Array<FloatArray>)[0]
+
+                    val scProbs = softmax(lScene)
+                    var topSc = 0
+                    for (i in 1 until scProbs.size) if (scProbs[i] > scProbs[topSc]) topSc = i
+                    val tooShort = combined.length < 15
+                    val pAi = if (tooShort) null else sigmoid(lAi)
+                    val pRisk = sigmoid(lRisk)
+
+                    TextResult(
+                        available = true,
+                        featT = featT,
+                        sourceSummary = srcSummary,
+                        rawCombinedText = combined,
+                        ocrText = ocrText.trim(),
+                        asrText = asrText.trim(),
+                        a11yText = a11yText.trim(),
+                        charLen = combined.length,
+                        sceneId = topSc,
+                        sceneName = SCENE_LABELS.getOrElse(topSc) { "其他" },
+                        sceneConf = scProbs[topSc],
+                        sceneProbs = SCENE_LABELS.indices.associate { SCENE_LABELS[it] to scProbs[it] },
+                        aiTextProb = pAi,
+                        aiTextNote = if (tooShort) "文本不足 15 字，依据边界规范不强判 AI 文案" else null,
+                        riskProb = pRisk,
+                        riskFlagged = pRisk >= 0.55f,
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * 质量门控融合 + M1/M2/M3 对照 + 适老化分级结论与分场景核实建议（严格执行任务隔离：场景只改建议，不提高合成概率）。
+     */
+    fun fuseAndAdvise(vision: VisionResult?, audio: AudioResult?, text: TextResult?): FusionVerdict {
+        val hasV = vision?.available == true
+        val hasA = audio?.available == true
+
+        if (!hasV && !hasA) {
+            val tips = buildSceneTips(text?.sceneName, hasRisk = text?.riskFlagged == true)
+            val level = if (text?.riskFlagged == true) VerdictLevel.MEDIUM else VerdictLevel.INSUFFICIENT
+            val headline = if (text?.riskFlagged == true) "音画证据不足，但文案含高风险诱导话术" else "音画证据不足，暂时无法判断"
+            val advice = if (text?.riskFlagged == true) {
+                "检测到「${text.sceneName}」类高风险营销/诱导话术（风险分 ${(text.riskProb * 100).toInt()}%），重要信息请先与家人或官方渠道核实。"
+            } else {
+                "当前未采集到有效画面或足够人声，重要信息请通过权威官方渠道核实。"
+            }
+            return FusionVerdict(
+                level = level, headline = headline, elderAdvice = advice, verifyTips = tips,
+                hasVision = false, hasAudio = false,
+                visionProbSingle = null, audioProbSingle = null, visionProbGated = null, audioProbGated = null, jointProb = null,
+                visionThreshold = calibration.th_m3_v, audioThreshold = calibration.th_m3_a,
+                visionWatchThreshold = calibration.th_m3_v_watch, audioWatchThreshold = calibration.th_m3_a_watch,
+                m1SimpleAvg = null, m1Alert = false, m2SplitAlert = false, m3GatedAlert = false, visionAlert = false, audioAlert = false,
+            )
+        }
+
+        val s = sessF ?: error("Fusion session not loaded")
+        val fV = if (hasV) vision!!.featV else FloatArray(192)
+        val fA = if (hasA) audio!!.featA else FloatArray(192)
+        val fT = text?.featT ?: FloatArray(192)
+        val lvIn = floatArrayOf(if (hasV) vision!!.logitV else 0f)
+        val laIn = floatArrayOf(if (hasA) audio!!.logitA else 0f)
+        val avIn = floatArrayOf(if (hasV) vision!!.availWeight else 0f)
+        val aaIn = floatArrayOf(if (hasA) audio!!.availWeight else 0f)
+        val hvIn = floatArrayOf(if (hasV) 1f else 0f)
+        val haIn = floatArrayOf(if (hasA) 1f else 0f)
+
+        val tensors = mapOf(
+            "f_v" to OnnxTensor.createTensor(env, FloatBuffer.wrap(fV), longArrayOf(1, 192)),
+            "f_a" to OnnxTensor.createTensor(env, FloatBuffer.wrap(fA), longArrayOf(1, 192)),
+            "f_t" to OnnxTensor.createTensor(env, FloatBuffer.wrap(fT), longArrayOf(1, 192)),
+            "logit_v" to OnnxTensor.createTensor(env, FloatBuffer.wrap(lvIn), longArrayOf(1)),
+            "logit_a" to OnnxTensor.createTensor(env, FloatBuffer.wrap(laIn), longArrayOf(1)),
+            "avail_v" to OnnxTensor.createTensor(env, FloatBuffer.wrap(avIn), longArrayOf(1)),
+            "avail_a" to OnnxTensor.createTensor(env, FloatBuffer.wrap(aaIn), longArrayOf(1)),
+            "has_v" to OnnxTensor.createTensor(env, FloatBuffer.wrap(hvIn), longArrayOf(1)),
+            "has_a" to OnnxTensor.createTensor(env, FloatBuffer.wrap(haIn), longArrayOf(1)),
+        )
+        var refLv = lvIn[0]
+        var refLa = laIn[0]
+        var jLogit = 0f
+        try {
+            s.run(tensors).use { res ->
+                refLv = (res[0].value as FloatArray)[0]
+                refLa = (res[1].value as FloatArray)[0]
+                jLogit = (res[2].value as FloatArray)[0]
+            }
+        } finally {
+            tensors.values.forEach { it.close() }
+        }
+
+        val pvS = if (hasV) sigmoid(lvIn[0] / calibration.T_vs) else null
+        val paS = if (hasA) sigmoid(laIn[0] / calibration.T_as) else null
+        val pvG = if (hasV) sigmoid(refLv / calibration.T_vg) else null
+        val paG = if (hasA) sigmoid(refLa / calibration.T_ag) else null
+        val pJ = if (hasV && hasA) sigmoid(jLogit / calibration.T_j) else null
+
+        val thV = calibration.th_m3_v
+        val thA = calibration.th_m3_a
+        val thVW = calibration.th_m3_v_watch
+        val thAW = calibration.th_m3_a_watch
+
+        val vAlert = pvG != null && pvG >= thV
+        val aAlert = paG != null && paG >= thA
+        val vWarn = pvG != null && pvG >= thVW && pvG < thV
+        val aWarn = paG != null && paG >= thAW && paG < thA
+
+        val m1Avg = if (pvS != null && paS != null) 0.5f * (pvS + paS) else null
+        val m1Alert = m1Avg != null && m1Avg >= calibration.th_m1_avg
+        val m2Alert = (pvS != null && pvS >= calibration.th_m2_v) || (paS != null && paS >= calibration.th_m2_a)
+
+        var level: VerdictLevel
+        val headline: String
+        var advice: String
+        when {
+            vAlert && aAlert -> {
+                level = VerdictLevel.HIGH
+                headline = "高度疑似 AI 全合成视频（画面与配音均异常）"
+                advice = "画面与配音均检出明显 AI 合成特征，请切勿轻信其中推荐的保健品、高收益理财或中奖领钱信息！"
+            }
+            aAlert && !vAlert -> {
+                level = VerdictLevel.HIGH
+                headline = "警惕：画面似实拍，但配音高度疑似 AI 合成！"
+                advice = "人物画面可能来自盗用的真实素材，但声音高度疑似 AI 配音（常见于冒充专家、医生或亲友推销），转账下单前务必电话核实！"
+            }
+            vAlert && !aAlert -> {
+                level = VerdictLevel.HIGH
+                headline = "警惕：画面高度疑似 AI 生成或换脸！"
+                advice = "视频画面检出明显 AI 生成或换脸痕迹，即使声音听起来像真人，也请核实发布者官方身份。"
+            }
+            vWarn || aWarn -> {
+                level = VerdictLevel.MEDIUM
+                headline = "发现轻度 AI 合成特征，建议谨慎核实"
+                advice = "检出一定程度的合成、重度美颜或变声痕迹（未达高危红线），如涉及花钱、领福利或用药建议，请先和家人商量。"
+            }
+            else -> {
+                level = VerdictLevel.LOW
+                headline = "未见明显 AI 合成痕迹"
+                advice = "音画特征整体符合常规实拍。但请注意：真人出镜同样可能存在夸大宣传，涉及转账与保健品仍须谨慎。"
+            }
+        }
+
+        if (text != null && text.riskFlagged) {
+            if (level == VerdictLevel.LOW) level = VerdictLevel.MEDIUM
+            advice += " 【文案风险提示】识别为「${text.sceneName}」类内容且含高风险诱导话术（风险分 ${(text.riskProb * 100).toInt()}%），请提高警惕！"
+        }
+
+        return FusionVerdict(
+            level = level,
+            headline = headline,
+            elderAdvice = advice,
+            verifyTips = buildSceneTips(text?.sceneName, hasRisk = text?.riskFlagged == true),
+            hasVision = hasV,
+            hasAudio = hasA,
+            visionProbSingle = pvS,
+            audioProbSingle = paS,
+            visionProbGated = pvG,
+            audioProbGated = paG,
+            jointProb = pJ,
+            visionThreshold = thV,
+            audioThreshold = thA,
+            visionWatchThreshold = thVW,
+            audioWatchThreshold = thAW,
+            m1SimpleAvg = m1Avg,
+            m1Alert = m1Alert,
+            m2SplitAlert = m2Alert,
+            m3GatedAlert = vAlert || aAlert,
+            visionAlert = vAlert,
+            audioAlert = aAlert,
+        )
+    }
+
+    private fun buildSceneTips(sceneName: String?, hasRisk: Boolean): List<String> {
+        val tips = mutableListOf<String>()
+        when (sceneName) {
+            "新闻资讯" -> tips.add("转发前请先核对原发布权威媒体名称与发布日期。")
+            "带货消费" -> tips.add("下单前核对商家资质、退换货保障与商品真实评价，勿轻信限时秒杀。")
+            "医疗健康" -> tips.add("切勿轻信“根治”“秘方”“包治百病”，用药调理务必咨询正规医院医生。")
+            "金融财经" -> tips.add("警惕“稳赚不赔”“内部消息”“高息返利”，凡要求下载陌生软件转账一律拒绝。")
+            else -> tips.add("重要或涉及钱财、健康的内容，建议先截图发给家人一起核实。")
+        }
+        if (hasRisk) {
+            tips.add("文案中出现明显诱导或紧迫话术，切忌仓促点击陌生链接或填写验证码。")
+        }
+        return tips
+    }
+
+    @Synchronized
+    fun closeSessions() {
+        runCatching { sessV?.close() }
+        runCatching { sessA?.close() }
+        runCatching { sessT?.close() }
+        runCatching { sessF?.close() }
+        sessV = null; sessA = null; sessT = null; sessF = null
+    }
+}

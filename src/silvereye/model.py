@@ -18,52 +18,63 @@ import torch.nn.functional as F
 
 class NPRLiteBranch(nn.Module):
     """
-    轻量局部像素关系（Neighborhood Pixel Relationship）高频残差支路。
-    用标准 2D 卷积与平均池化差值提取生成模型的高频纹理痕迹，完全兼容 ONNX / 高通 QNN。
+    轻量多尺度局部像素关系（Multi-Scale NPR）高频残差支路（SilverEye-Base v2）。
+    同时提取 2x2 细高频残差与 4x4 中频纹理残差，经标准 2D 卷积与通道注意力提取扩散/视频模型微伪影，
+    100% 兼容 ONNX opset 17 / 高通 QNN，零私有算子回退。
     """
 
-    def __init__(self, out_dim: int = 64):
+    def __init__(self, out_dim: int = 96):
         super().__init__()
-        self.net = nn.Sequential(
-            nn.Conv2d(3, 24, kernel_size=3, stride=2, padding=1, bias=False),
-            nn.BatchNorm2d(24),
+        self.conv = nn.Sequential(
+            nn.Conv2d(6, 32, kernel_size=3, stride=2, padding=1, bias=False),
+            nn.BatchNorm2d(32),
             nn.ReLU(inplace=True),
-            nn.Conv2d(24, 48, kernel_size=3, stride=2, padding=1, groups=24, bias=False),
-            nn.Conv2d(48, 48, kernel_size=1, bias=False),
-            nn.BatchNorm2d(48),
+            nn.Conv2d(32, 64, kernel_size=3, stride=2, padding=1, groups=32, bias=False),
+            nn.Conv2d(64, 64, kernel_size=1, bias=False),
+            nn.BatchNorm2d(64),
             nn.ReLU(inplace=True),
-            nn.Conv2d(48, out_dim, kernel_size=3, stride=2, padding=1, bias=False),
+            nn.Conv2d(64, out_dim, kernel_size=3, stride=2, padding=1, bias=False),
             nn.BatchNorm2d(out_dim),
             nn.ReLU(inplace=True),
-            nn.AdaptiveAvgPool2d(1),
         )
+        self.se = nn.Sequential(
+            nn.AdaptiveAvgPool2d(1),
+            nn.Conv2d(out_dim, max(16, out_dim // 4), 1),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(max(16, out_dim // 4), out_dim, 1),
+            nn.Sigmoid(),
+        )
+        self.pool = nn.AdaptiveAvgPool2d(1)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # 局部邻域残差：原图减去 2x2 下采样再双线性还原的低频基底
-        low = F.interpolate(F.avg_pool2d(x, kernel_size=2, stride=2), size=x.shape[-2:], mode="bilinear", align_corners=False)
-        residual = x - low
-        return self.net(residual).flatten(1)
+        low2 = F.interpolate(F.avg_pool2d(x, kernel_size=2, stride=2), size=x.shape[-2:], mode="bilinear", align_corners=False)
+        low4 = F.interpolate(F.avg_pool2d(x, kernel_size=4, stride=4), size=x.shape[-2:], mode="bilinear", align_corners=False)
+        residual = torch.cat([x - low2, x - low4], dim=1)
+        h = self.conv(residual)
+        h = h * self.se(h)
+        return self.pool(h).flatten(1)
 
 
 class VisionEncoder(nn.Module):
-    """视觉鉴伪编码器（MobileNetV3 + 高频残差支路 + 质量门控 + 独立视觉鉴伪头）。"""
+    """视觉鉴伪编码器（升级 ConvNeXt-Atto 7x7 大核骨干 + 多尺度高频残差支路 + 质量门控 + 抗过拟合鉴伪头）。"""
 
     def __init__(
         self,
-        backbone_name: str = "mobilenetv3_small_100",
+        backbone_name: str = "convnext_atto",
         pretrained: bool = False,
         embed_dim: int = 192,
         qual_dim: int = 5,
     ):
         super().__init__()
+        self.backbone_name = backbone_name
         self.backbone = timm.create_model(backbone_name, pretrained=pretrained, num_classes=0)
-        # 兼容 MobileNetV3 等 conv_head 输出维度与 num_features 不同的 timm 骨干
+        # 兼容 ConvNeXt / MobileNetV3 等不同 timm 骨干输出维度
         with torch.no_grad():
             bb_dim = int(self.backbone(torch.zeros(1, 3, 224, 224)).shape[-1])
-        self.npr = NPRLiteBranch(out_dim=64)
+        self.npr = NPRLiteBranch(out_dim=96)
 
         self.proj = nn.Sequential(
-            nn.Linear(bb_dim + 64, embed_dim),
+            nn.Linear(bb_dim + 96, embed_dim),
             nn.LayerNorm(embed_dim),
             nn.GELU(),
         )
@@ -81,7 +92,7 @@ class VisionEncoder(nn.Module):
             nn.Sigmoid(),
         )
         self.head = nn.Sequential(
-            nn.Dropout(0.2),
+            nn.Dropout(0.30),
             nn.Linear(embed_dim, 1),
         )
 
@@ -131,19 +142,38 @@ class SEResBlock2D(nn.Module):
 
 
 class AudioEncoder(nn.Module):
-    """声学鉴伪编码器（LiteSpecResNet + 统计池化 + 人声质量门控 + 独立声学鉴伪头）。"""
+    """
+    声学鉴伪编码器（SilverEye-Base v2 扩容抗压缩版 LiteSpecResNet-V2，~4.3M 参数）：
+      - 多尺度初始空频茎（3x3 + 5x5 并行卷积）同时捕获窄带谐波与宽带共振峰；
+      - 4 阶段加深双 SE 残差块，提升有损 AAC/MP3 截频后的中低频相位/包络判别力；
+      - 均值 + 标准差统计池化 + 人声质量门控 + 强 Dropout 抗跨声码器过拟合。
+    """
 
     def __init__(self, embed_dim: int = 192, qual_dim: int = 5):
         super().__init__()
-        self.stem = nn.Sequential(
-            nn.Conv2d(3, 32, kernel_size=3, stride=(2, 2), padding=1, bias=False),
-            nn.BatchNorm2d(32),
+        self.stem_3 = nn.Sequential(
+            nn.Conv2d(3, 16, kernel_size=3, stride=(2, 2), padding=1, bias=False),
+            nn.BatchNorm2d(16),
+            nn.ReLU(inplace=True),
+        )
+        self.stem_5 = nn.Sequential(
+            nn.Conv2d(3, 16, kernel_size=5, stride=(2, 2), padding=2, bias=False),
+            nn.BatchNorm2d(16),
             nn.ReLU(inplace=True),
         )
         self.layer1 = SEResBlock2D(32, 64, stride=2)
-        self.layer2 = SEResBlock2D(64, 128, stride=2)
-        self.layer3 = SEResBlock2D(128, 192, stride=2)
-        self.layer4 = SEResBlock2D(192, 256, stride=2)
+        self.layer2 = nn.Sequential(
+            SEResBlock2D(64, 128, stride=2),
+            SEResBlock2D(128, 128, stride=1),
+        )
+        self.layer3 = nn.Sequential(
+            SEResBlock2D(128, 192, stride=2),
+            SEResBlock2D(192, 192, stride=1),
+        )
+        self.layer4 = nn.Sequential(
+            SEResBlock2D(192, 256, stride=2),
+            SEResBlock2D(256, 256, stride=1),
+        )
 
         # 同时汇聚均值与标准差（声学鉴伪对异常方差极敏感）
         self.proj = nn.Sequential(
@@ -164,12 +194,12 @@ class AudioEncoder(nn.Module):
             nn.Sigmoid(),
         )
         self.head = nn.Sequential(
-            nn.Dropout(0.25),
+            nn.Dropout(0.32),
             nn.Linear(embed_dim, 1),
         )
 
     def forward(self, x: torch.Tensor, q_a: torch.Tensor) -> Dict[str, torch.Tensor]:
-        h = self.stem(x)
+        h = torch.cat([self.stem_3(x), self.stem_5(x)], dim=1)
         h = self.layer1(h)
         h = self.layer2(h)
         h = self.layer3(h)
@@ -274,17 +304,19 @@ class LiteTextSceneEncoder(nn.Module):
 
 class QualityGatedAVFusion(nn.Module):
     """
-    音画协同与任务隔离融合模块（SilverEye-Fusion，192 维 / 3 层 / 4 头轻量主干 + 残差门控）。
-    核心约束：
-      1. 保留独立分路证据：输出修正后的画面分数 p_v 与声音分数 p_a，不强行压成单一黑盒均值；
-      2. 缺失模态安全：某一路缺失时仅依赖可用分支，绝不把缺失输入判为真人；
-      3. 任务隔离：通过固定加性注意力偏置阻止文本语义 token 流向音画鉴伪 token。
+    音画协同与任务隔离融合模块（SilverEye-Fusion v2，轻量抗过拟合版 ~0.42M 参数）。
+    核心升级（根治 V1 Phase 2 过拟合负优化）：
+      1. 轻量化 1 层 192d 任务隔离注意力 + Dropout(0.30) + 训练期特征/Logit 噪声注入，杜绝记死静态训练集；
+      2. 有界 tanh 残差修正（|delta| <= 0.65）且零初始化，初始严格退化回单路最优分数，无强证据不乱改；
+      3. 严格任务隔离（3x3 iso_bias 阻止文本流向音画）与单样本级缺失模态真屏蔽。
     """
 
-    def __init__(self, embed_dim: int = 192, n_layers: int = 3, n_heads: int = 4):
+    def __init__(self, embed_dim: int = 192, n_layers: int = 1, n_heads: int = 4, dropout: float = 0.30, max_delta: float = 0.65):
         super().__init__()
+        self.max_delta = max_delta
         self.mod_emb = nn.Embedding(3, embed_dim)  # 0=vision, 1=audio, 2=text
-        self.blocks = nn.ModuleList([StandardTransformerBlock(embed_dim, n_heads=n_heads, ffn_mult=2, dropout=0.15) for _ in range(n_layers)])
+        self.feat_drop = nn.Dropout(0.35)
+        self.blocks = nn.ModuleList([StandardTransformerBlock(embed_dim, n_heads=n_heads, ffn_mult=2, dropout=dropout) for _ in range(n_layers)])
 
         # 任务隔离注意力偏置：3x3，token 0(vision) 和 token 1(audio) 不可 attend 到 token 2(text)
         iso_bias = torch.tensor(
@@ -297,13 +329,32 @@ class QualityGatedAVFusion(nn.Module):
         ).unsqueeze(0).unsqueeze(0)  # [1, 1, 3, 3]
         self.register_buffer("iso_bias", iso_bias, persistent=False)
 
-        # 残差修正头：以分路单路 logit 为基准，仅学习受质量门控调节的细微修正量
-        self.delta_v_head = nn.Linear(embed_dim + 2, 1)
-        self.delta_a_head = nn.Linear(embed_dim + 2, 1)
+        # 有界瓶颈残差修正头（零初始化最后一层，保证融合起点严格不劣于单路）
+        self.delta_v_head = nn.Sequential(
+            nn.Dropout(dropout),
+            nn.Linear(embed_dim + 4, 32),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Linear(32, 1),
+        )
+        self.delta_a_head = nn.Sequential(
+            nn.Dropout(dropout),
+            nn.Linear(embed_dim + 4, 32),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Linear(32, 1),
+        )
+        nn.init.zeros_(self.delta_v_head[-1].weight)
+        nn.init.zeros_(self.delta_v_head[-1].bias)
+        nn.init.zeros_(self.delta_a_head[-1].weight)
+        nn.init.zeros_(self.delta_a_head[-1].bias)
+
         # 协同整片风险融合头（用于与 M1 简单平均、M2 分路阈值作对照）
         self.joint_head = nn.Sequential(
+            nn.Dropout(dropout),
             nn.Linear(embed_dim * 2 + 4, 64),
             nn.GELU(),
+            nn.Dropout(dropout),
             nn.Linear(64, 1),
         )
 
@@ -322,14 +373,23 @@ class QualityGatedAVFusion(nn.Module):
         B = f_v.shape[0]
         device = f_v.device
         idx = torch.arange(3, device=device).unsqueeze(0).expand(B, 3)
-        tokens = torch.stack([f_v * has_v.unsqueeze(-1), f_a * has_a.unsqueeze(-1), f_t], dim=1) + self.mod_emb(idx)
+
+        # 训练期对冻结编码器输出施加特征 Dropout 与轻度 Logit 高斯抖动，模拟未见域不确定性
+        fv_in = self.feat_drop(f_v) if self.training else f_v
+        fa_in = self.feat_drop(f_a) if self.training else f_a
+        if self.training:
+            lv_base = logit_v + torch.randn_like(logit_v) * 0.45
+            la_base = logit_a + torch.randn_like(logit_a) * 0.45
+        else:
+            lv_base = logit_v
+            la_base = logit_a
+
+        tokens = torch.stack([fv_in * has_v.unsqueeze(-1), fa_in * has_a.unsqueeze(-1), f_t], dim=1) + self.mod_emb(idx)
 
         # 严格执行任务掩码 + 单样本级缺失模态 key 掩码（禁止可用模态 attend 到缺失模态空 token）
-        # miss_key_bias: [B, 1, 1, 3]，仅屏蔽缺失模态的跨模态关注，保留对角线 self-attend 防全 -1e4
-        miss_v = (1.0 - has_v).view(B, 1, 1) * (-1e4)  # [B, 1, 1]
+        miss_v = (1.0 - has_v).view(B, 1, 1) * (-1e4)
         miss_a = (1.0 - has_a).view(B, 1, 1) * (-1e4)
         dyn_bias = self.iso_bias.expand(B, 1, 3, 3).clone()
-        # token 1 (audio) 不可 attend 到缺失的 token 0 (vision)；token 0 (vision) 不可 attend 到缺失的 token 1 (audio)
         dyn_bias[:, :, 1, 0] = dyn_bias[:, :, 1, 0] + miss_v.squeeze(-1)
         dyn_bias[:, :, 0, 1] = dyn_bias[:, :, 0, 1] + miss_a.squeeze(-1)
 
@@ -338,14 +398,16 @@ class QualityGatedAVFusion(nn.Module):
             fused = blk(fused, attn_bias=dyn_bias)
         hv, ha = fused[:, 0, :], fused[:, 1, :]
 
-        # 仅在双路均可用时施加极受控的协同修正，单路缺失时退化回单路原始分数（防掩盖）
-        both_avail = (has_v * has_a).unsqueeze(-1)
-        meta_va = torch.stack([avail_v, avail_a], dim=-1)
-        delta_v = self.delta_v_head(torch.cat([hv, meta_va], dim=-1)).squeeze(-1) * both_avail.squeeze(-1) * 0.5
-        delta_a = self.delta_a_head(torch.cat([ha, meta_va], dim=-1)).squeeze(-1) * both_avail.squeeze(-1) * 0.5
+        # 仅在双路均可用时施加有界 tanh 协同修正，单路缺失时退化回单路原始分数（防掩盖）
+        both_avail = has_v * has_a
+        meta_va = torch.stack([avail_v, avail_a, torch.tanh(lv_base * 0.3), torch.tanh(la_base * 0.3)], dim=-1)
+        raw_dv = self.delta_v_head(torch.cat([hv, meta_va], dim=-1)).squeeze(-1)
+        raw_da = self.delta_a_head(torch.cat([ha, meta_va], dim=-1)).squeeze(-1)
+        delta_v = self.max_delta * torch.tanh(raw_dv) * both_avail
+        delta_a = self.max_delta * torch.tanh(raw_da) * both_avail
 
-        refined_logit_v = logit_v + delta_v
-        refined_logit_a = logit_a + delta_a
+        refined_logit_v = lv_base + delta_v
+        refined_logit_a = la_base + delta_a
 
         # 分路协同整片分数（既保留质量特征，也保留单路极值证据）
         joint_in = torch.cat(
@@ -362,26 +424,30 @@ class QualityGatedAVFusion(nn.Module):
             "refined_logit_v": refined_logit_v,
             "refined_logit_a": refined_logit_a,
             "joint_logit": joint_logit,
+            "delta_v": delta_v,
+            "delta_a": delta_a,
         }
 
 
 class SilverEyeBase(nn.Module):
-    """银龄慧眼统一基础模型总装（支持按需跳过缺失模态，支持分模块独立前向与全联合前向）。"""
+    """银龄慧眼统一基础模型总装（SilverEye-Base v2，总参数 ~11M / INT8 <= 15MB 端侧预算）。"""
 
     def __init__(
         self,
-        vision_backbone: str = "mobilenetv3_small_100",
+        vision_backbone: str = "convnext_atto",
         vision_pretrained: bool = False,
         embed_dim: int = 192,
         vocab_size: int = 8192,
         num_scenes: int = 5,
+        fusion_layers: int = 1,
     ):
         super().__init__()
         self.embed_dim = embed_dim
+        self.vision_backbone = vision_backbone
         self.vision = VisionEncoder(backbone_name=vision_backbone, pretrained=vision_pretrained, embed_dim=embed_dim)
         self.audio = AudioEncoder(embed_dim=embed_dim)
         self.text = LiteTextSceneEncoder(vocab_size=vocab_size, embed_dim=embed_dim, num_scenes=num_scenes)
-        self.fusion = QualityGatedAVFusion(embed_dim=embed_dim, n_layers=3, n_heads=4)
+        self.fusion = QualityGatedAVFusion(embed_dim=embed_dim, n_layers=fusion_layers, n_heads=4)
 
     def parameter_summary(self) -> Dict[str, float]:
         def count_m(m: nn.Module) -> float:
@@ -464,6 +530,8 @@ class SilverEyeBase(nn.Module):
             "logit_v": fus["refined_logit_v"],
             "logit_a": fus["refined_logit_a"],
             "logit_joint": fus["joint_logit"],
+            "delta_v": fus["delta_v"],
+            "delta_a": fus["delta_a"],
             "feat_v": f_v,
             "feat_a": f_a,
             "feat_t": f_t,
