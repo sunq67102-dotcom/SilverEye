@@ -327,6 +327,7 @@ class FullPipelineCoordinator(
         pcm16k: FloatArray?,
         a11yText: String,
         sourceLabel: String,
+        mediaBoundsNorm: FloatArray? = null,
     ): FullDetectionReport = withContext(Dispatchers.Default) {
         inferMutex.withLock {
             val tStart = System.currentTimeMillis()
@@ -334,14 +335,19 @@ class FullPipelineCoordinator(
             val tier = settingsRepo.state.value.effectiveTier
             val epochAtStart = liveEpoch.get()
 
-            // 1. 快通道：视觉推理（实时流采用按需双视角：普通低风险单视角 ~17ms，疑似帧自动补跑中心高清双视角）
+            // 1. 快通道：自动定位并剥离 App 纯白 UI/留白/文字边（ROI Auto-Crop），仅喂纯净图片/视频主体给视觉鉴伪！
             val tVis0 = System.currentTimeMillis()
             val liveDualMode = if (tier.dualViewMode == PerformanceTier.DualViewMode.OFF) {
                 PerformanceTier.DualViewMode.OFF
             } else {
                 PerformanceTier.DualViewMode.ADAPTIVE
             }
-            val visRes = ortEngine.inferVisionFrames(listOf(Pair(0f, frame)), liveDualMode, keepThumbs = false)
+            val roiFrame = VisionQuality.extractMediaRoiBitmap(frame, mediaBoundsNorm)
+            val visRes = try {
+                ortEngine.inferVisionFrames(listOf(Pair(0f, roiFrame)), liveDualMode, keepThumbs = false)
+            } finally {
+                if (roiFrame !== frame) roiFrame.recycle()
+            }
             val visionMs = System.currentTimeMillis() - tVis0
 
             // 2. 异步触发慢通道 PP-OCRv4（完全非阻塞：不卡主鉴伪延迟；若无障碍已抓到长文案则适当拉长冷却）

@@ -1,6 +1,7 @@
 package com.silvereye.app.service
 
 import android.accessibilityservice.AccessibilityService
+import android.graphics.Rect
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +22,7 @@ class SilverEyeAccessibilityService : AccessibilityService() {
         val videoSwitchToken: Long = 0L,
         val lastSwitchReason: String = "",
         val extractedScreenText: String = "",
+        val primaryMediaBoundsNorm: FloatArray? = null,
         val updatedAtMs: Long = 0L,
     )
 
@@ -61,6 +63,11 @@ class SilverEyeAccessibilityService : AccessibilityService() {
             }
             return zhCount >= 4
         }
+
+        private val MEDIA_CLASS_HINTS = listOf(
+            "ImageView", "DraweeView", "PhotoView", "SurfaceView", "TextureView",
+            "VideoView", "PlayerView", "StyledPlayerView", "SimpleExoPlayerView",
+        )
 
         private val _snapshot = MutableStateFlow(A11yContextSnapshot())
         val snapshot: StateFlow<A11yContextSnapshot> = _snapshot.asStateFlow()
@@ -122,13 +129,32 @@ class SilverEyeAccessibilityService : AccessibilityService() {
             }
         }
 
-        // 2. 轻量抓取当前窗口的实质标题/商品/描述文字（已过滤 App 导航/按钮噪音）
+        // 2. 轻量抓取当前窗口的实质标题/商品/描述文字 + 同步定位最大图片/视频媒体控件边界（零额外遍历开销）
         val texts = LinkedHashSet<String>()
+        val bestMediaRect = Rect()
+        var bestMediaArea = 0L
+        val dm = resources.displayMetrics
+        val sw = dm.widthPixels.coerceAtLeast(720)
+        val sh = dm.heightPixels.coerceAtLeast(1280)
+        val screenArea = sw.toLong() * sh.toLong()
         val root = rootInActiveWindow
         if (root != null) {
-            collectVisibleText(root, texts, 0)
+            collectVisibleTextAndMedia(root, texts, 0, sw, sh, screenArea) { rect, area ->
+                if (area > bestMediaArea) {
+                    bestMediaArea = area
+                    bestMediaRect.set(rect)
+                }
+            }
             runCatching { root.recycle() }
         }
+        val normMediaBounds = if (bestMediaArea > 0L) {
+            floatArrayOf(
+                (bestMediaRect.left.toFloat() / sw).coerceIn(0f, 1f),
+                (bestMediaRect.top.toFloat() / sh).coerceIn(0f, 1f),
+                (bestMediaRect.right.toFloat() / sw).coerceIn(0f, 1f),
+                (bestMediaRect.bottom.toFloat() / sh).coerceIn(0f, 1f),
+            )
+        } else null
         val merged = texts.joinToString(" ").take(260)
 
         // 3. 隐式信息变更信号：屏幕有效正文文字发生实质变化（汉字集合 Jaccard < 0.45）-> 同步清空防抖！
@@ -163,6 +189,7 @@ class SilverEyeAccessibilityService : AccessibilityService() {
                 videoSwitchToken = switchToken,
                 lastSwitchReason = switchReason,
                 extractedScreenText = merged,
+                primaryMediaBoundsNorm = normMediaBounds,
                 updatedAtMs = now,
             )
         }
@@ -176,26 +203,55 @@ class SilverEyeAccessibilityService : AccessibilityService() {
         return out
     }
 
-    private fun collectVisibleText(node: AccessibilityNodeInfo?, out: MutableSet<String>, depth: Int) {
-        if (node == null || depth > 10 || out.size >= 10) return
+    private fun collectVisibleTextAndMedia(
+        node: AccessibilityNodeInfo?,
+        out: MutableSet<String>,
+        depth: Int,
+        sw: Int,
+        sh: Int,
+        screenArea: Long,
+        onMediaCandidate: (Rect, Long) -> Unit,
+    ) {
+        if (node == null || depth > 12) return
         val cls = node.className?.toString() ?: ""
-        // 跳过明确的系统按钮与 Tab 导航控件，避免把 App 按钮文字喂给风控模型
-        val isButton = cls.endsWith("Button") || cls.endsWith("ImageButton") || cls.endsWith("Tab")
-        if (!isButton) {
-            val t = node.text?.toString()?.trim()
-            if (!t.isNullOrEmpty() && isUsefulContentText(t)) {
-                out.add(t)
+
+        // 同步定位有效图片/视频主体控件（如小红书图文卡片、朋友圈大图、内嵌播放器）
+        if (MEDIA_CLASS_HINTS.any { cls.contains(it, ignoreCase = true) }) {
+            val r = Rect()
+            node.getBoundsInScreen(r)
+            val cl = r.left.coerceIn(0, sw)
+            val ct = r.top.coerceIn(0, sh)
+            val cr = r.right.coerceIn(0, sw)
+            val cb = r.bottom.coerceIn(0, sh)
+            val rw = cr - cl
+            val rh = cb - ct
+            if (rw >= 220 && rh >= 220) {
+                val area = rw.toLong() * rh.toLong()
+                val ratio = area.toFloat() / screenArea.toFloat()
+                if (ratio in 0.14f..0.92f) {
+                    onMediaCandidate(Rect(cl, ct, cr, cb), area)
+                }
             }
-            val desc = node.contentDescription?.toString()?.trim()
-            if (!desc.isNullOrEmpty() && desc.length >= 10 && isUsefulContentText(desc) && out.size < 10) {
-                out.add(desc)
+        }
+
+        // 跳过明确的系统按钮与 Tab 导航控件，避免把 App 按钮文字喂给风控模型
+        if (out.size < 10) {
+            val isButton = cls.endsWith("Button") || cls.endsWith("ImageButton") || cls.endsWith("Tab")
+            if (!isButton) {
+                val t = node.text?.toString()?.trim()
+                if (!t.isNullOrEmpty() && isUsefulContentText(t)) {
+                    out.add(t)
+                }
+                val desc = node.contentDescription?.toString()?.trim()
+                if (!desc.isNullOrEmpty() && desc.length >= 10 && isUsefulContentText(desc) && out.size < 10) {
+                    out.add(desc)
+                }
             }
         }
         for (i in 0 until node.childCount) {
-            if (out.size >= 10) break
             val child = node.getChild(i)
             if (child != null) {
-                collectVisibleText(child, out, depth + 1)
+                collectVisibleTextAndMedia(child, out, depth + 1, sw, sh, screenArea, onMediaCandidate)
                 runCatching { child.recycle() }
             }
         }

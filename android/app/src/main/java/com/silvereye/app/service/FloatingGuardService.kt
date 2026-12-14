@@ -454,6 +454,7 @@ class FloatingGuardService : Service() {
                             pcm16k = audioPcm,
                             a11yText = a11y.extractedScreenText,
                             sourceLabel = "跨应用守护 · ${a11y.foregroundAppLabel}",
+                            mediaBoundsNorm = a11y.primaryMediaBoundsNorm,
                         )
                     }.getOrNull()
                     bmp.recycle()

@@ -434,7 +434,7 @@ class SilverEyeOrtEngine(private val context: Context) {
         val hasA = audio?.available == true
 
         if (!hasV && !hasA) {
-            val tips = buildSceneTips(text?.sceneName, hasRisk = text?.riskFlagged == true)
+            val tips = buildSceneTips(text)
             val level = if (text?.riskFlagged == true) VerdictLevel.MEDIUM else VerdictLevel.INSUFFICIENT
             val headline = if (text?.riskFlagged == true) "音画证据不足，但文案含高风险诱导话术" else "音画证据不足，暂时无法判断"
             val advice = if (text?.riskFlagged == true) {
@@ -547,7 +547,7 @@ class SilverEyeOrtEngine(private val context: Context) {
             level = level,
             headline = headline,
             elderAdvice = advice,
-            verifyTips = buildSceneTips(text?.sceneName, hasRisk = text?.riskFlagged == true),
+            verifyTips = buildSceneTips(text),
             hasVision = hasV,
             hasAudio = hasA,
             visionProbSingle = pvS,
@@ -568,16 +568,22 @@ class SilverEyeOrtEngine(private val context: Context) {
         )
     }
 
-    private fun buildSceneTips(sceneName: String?, hasRisk: Boolean): List<String> {
+    private fun buildSceneTips(text: TextResult?): List<String> {
         val tips = mutableListOf<String>()
-        when (sceneName) {
+        // 场景置信度门控：仅当有效正文 >= 15 字且场景分类置信度 >= 0.65 时，才输出细分行业核实建议
+        val reliableScene = if (text != null && text.charLen >= 15 && text.sceneConf >= 0.65f) {
+            text.sceneName
+        } else {
+            null
+        }
+        when (reliableScene) {
             "新闻资讯" -> tips.add("转发前请先核对原发布权威媒体名称与发布日期。")
             "带货消费" -> tips.add("下单前核对商家资质、退换货保障与商品真实评价，勿轻信限时秒杀。")
             "医疗健康" -> tips.add("切勿轻信“根治”“秘方”“包治百病”，用药调理务必咨询正规医院医生。")
             "金融财经" -> tips.add("警惕“稳赚不赔”“内部消息”“高息返利”，凡要求下载陌生软件转账一律拒绝。")
-            else -> tips.add("重要或涉及钱财、健康的内容，建议先截图发给家人一起核实。")
+            else -> tips.add("重要或涉及钱财、健康的内容，建议先截图发给家人或通过官方渠道核实。")
         }
-        if (hasRisk) {
+        if (text?.riskFlagged == true) {
             tips.add("文案中出现明显诱导或紧迫话术，切忌仓促点击陌生链接或填写验证码。")
         }
         return tips
