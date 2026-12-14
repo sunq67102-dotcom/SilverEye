@@ -51,6 +51,9 @@ android {
     }
 
     packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
@@ -58,7 +61,7 @@ android {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
+    val composeBom = platform("androidx.compose:compose-bom:2025.05.00")
     implementation(composeBom)
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
@@ -70,9 +73,11 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.foundation:foundation")
+    // 升级至支持 Android 15/16 16KB 页面对齐版本，彻底消除系统兼容性弹窗
+    implementation("androidx.graphics:graphics-path:1.0.1")
 
-    // 统一底层推理引擎（SilverEye-Base v2 四子图 + PP-OCRv4 + Paraformer-zh-small 零冲突共用一份 libonnxruntime.so）
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
+    // 统一底层推理引擎（1.22.0 原生支持 16KB 页面对齐）
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
 
     // Media3 ExoPlayer：用于类抖音上下滑本机短视频连续播放与实时检测
     implementation("androidx.media3:media3-exoplayer:1.5.1")
