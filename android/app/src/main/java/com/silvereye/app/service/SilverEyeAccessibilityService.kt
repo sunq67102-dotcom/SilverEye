@@ -35,6 +35,32 @@ class SilverEyeAccessibilityService : AccessibilityService() {
             "com.silvereye.app" to "银龄慧眼",
         )
 
+        private val UI_NOISE_EXACT = setOf(
+            "首页", "朋友", "消息", "商城", "推荐", "关注", "同城", "直播", "发现", "动态",
+            "点赞", "评论", "收藏", "转发", "分享", "搜索", "返回", "关闭", "展开", "收起",
+            "拍同款", "听原声", "点击关注", "立即关注", "点击搜索", "更多", "我的", "精选",
+        )
+        private val UI_NOISE_SUBSTRINGS = listOf(
+            "，按钮", ", 按钮", "按钮", "点击进入", "作者主页", "拍同款", "点赞数", "评论数",
+            "收藏数", "转发数", "分享给", "未选中", "已选中", "播放进度", "拖动进度", "悬浮窗",
+            "银龄慧眼", "正在直播", "进入直播间", "双指缩放", "长按倍速",
+        )
+        private val COUNT_ONLY_REGEX = Regex("^[0-9.,:+\\-万亿千百wWkKmM\\s赞评转藏分享关注]+$")
+
+        private fun isUsefulContentText(raw: String): Boolean {
+            val s = raw.trim()
+            if (s.length < 6) return false
+            if (s in UI_NOISE_EXACT) return false
+            if (COUNT_ONLY_REGEX.matches(s)) return false
+            if (UI_NOISE_SUBSTRINGS.any { s.contains(it) }) return false
+            // 至少包含 4 个汉字，过滤纯图标/英文控件 ID
+            var zhCount = 0
+            for (ch in s) {
+                if (ch in '\u4E00'..'\u9FFF') zhCount++
+            }
+            return zhCount >= 4
+        }
+
         private val _snapshot = MutableStateFlow(A11yContextSnapshot())
         val snapshot: StateFlow<A11yContextSnapshot> = _snapshot.asStateFlow()
 
@@ -95,17 +121,22 @@ class SilverEyeAccessibilityService : AccessibilityService() {
     }
 
     private fun collectVisibleText(node: AccessibilityNodeInfo?, out: MutableSet<String>, depth: Int) {
-        if (node == null || depth > 10 || out.size >= 18) return
-        val t = node.text?.toString()?.trim()
-        if (!t.isNullOrEmpty() && t.length >= 4 && !t.all { it.isDigit() || it == ':' || it == '.' }) {
-            out.add(t)
-        }
-        val desc = node.contentDescription?.toString()?.trim()
-        if (!desc.isNullOrEmpty() && desc.length >= 6 && out.size < 18) {
-            out.add(desc)
+        if (node == null || depth > 10 || out.size >= 10) return
+        val cls = node.className?.toString() ?: ""
+        // 跳过明确的系统按钮与 Tab 导航控件，避免把 App 按钮文字喂给风控模型
+        val isButton = cls.endsWith("Button") || cls.endsWith("ImageButton") || cls.endsWith("Tab")
+        if (!isButton) {
+            val t = node.text?.toString()?.trim()
+            if (!t.isNullOrEmpty() && isUsefulContentText(t)) {
+                out.add(t)
+            }
+            val desc = node.contentDescription?.toString()?.trim()
+            if (!desc.isNullOrEmpty() && desc.length >= 10 && isUsefulContentText(desc) && out.size < 10) {
+                out.add(desc)
+            }
         }
         for (i in 0 until node.childCount) {
-            if (out.size >= 18) break
+            if (out.size >= 10) break
             val child = node.getChild(i)
             if (child != null) {
                 collectVisibleText(child, out, depth + 1)

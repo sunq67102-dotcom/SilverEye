@@ -36,6 +36,14 @@ class SilverEyeOrtEngine(private val context: Context) {
     companion object {
         private val SCENE_LABELS = arrayOf("新闻资讯", "带货消费", "医疗健康", "金融财经", "娱乐生活")
         private const val ASSET_DIR = "models/silvereye"
+        // 高置信文案风险红线（宁可严格把关高危诱导话术，绝不误报正常新闻/科普/带货）
+        private const val TEXT_RISK_THRESHOLD = 0.85f
+        private val HIGH_RISK_CLUE_WORDS = listOf(
+            "根治", "断根", "包治百病", "祖传秘方", "特效药", "一疗程", "停药", "偏方",
+            "稳赚不赔", "内幕消息", "内部消息", "涨停板", "高息返利", "翻倍收益", "带单", "VIP群", "免费领股",
+            "中奖", "手续费", "保证金", "解冻费", "验证码", "安全账户", "公检法", "通缉", "涉嫌洗钱",
+            "加微信", "加V", "私信领", "免费领钱", "补贴申领", "点击下方链接", "下载指定", "扫码领",
+        )
     }
 
     val env: OrtEnvironment = OrtEnvironment.getEnvironment()
@@ -391,6 +399,9 @@ class SilverEyeOrtEngine(private val context: Context) {
                     val tooShort = combined.length < 15
                     val pAi = if (tooShort) null else sigmoid(lAi)
                     val pRisk = sigmoid(lRisk)
+                    // 双重高置信门槛：字数 >= 16 且 模型高置信（>= 0.85 或 >= 0.72 且命中明确涉诈/夸大诱导词）
+                    val hasRiskClue = HIGH_RISK_CLUE_WORDS.any { combined.contains(it) }
+                    val isRiskFlagged = !tooShort && (pRisk >= TEXT_RISK_THRESHOLD || (pRisk >= 0.72f && hasRiskClue))
 
                     TextResult(
                         available = true,
@@ -408,7 +419,7 @@ class SilverEyeOrtEngine(private val context: Context) {
                         aiTextProb = pAi,
                         aiTextNote = if (tooShort) "文本不足 15 字，依据边界规范不强判 AI 文案" else null,
                         riskProb = pRisk,
-                        riskFlagged = pRisk >= 0.55f,
+                        riskFlagged = isRiskFlagged,
                     )
                 }
             }
@@ -527,9 +538,9 @@ class SilverEyeOrtEngine(private val context: Context) {
             }
         }
 
+        // 严格执行任务物理隔离原则：文案话术仅作补充防骗提醒，绝不越界抬高音画 AI 合成风险等级（杜绝正常实拍视频被误弹窗！）
         if (text != null && text.riskFlagged) {
-            if (level == VerdictLevel.LOW) level = VerdictLevel.MEDIUM
-            advice += " 【文案风险提示】识别为「${text.sceneName}」类内容且含高风险诱导话术（风险分 ${(text.riskProb * 100).toInt()}%），请提高警惕！"
+            advice += " 【独立话术提醒】检测到「${text.sceneName}」类高风险诱导线索（风险分 ${(text.riskProb * 100).toInt()}%），涉及转账、用药或点击链接请务必先与家人核实。"
         }
 
         return FusionVerdict(

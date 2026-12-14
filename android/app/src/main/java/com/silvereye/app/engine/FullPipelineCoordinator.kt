@@ -62,9 +62,12 @@ class FullPipelineCoordinator(
     @Volatile private var cachedOcrResult: OcrResult = OcrResult(false, emptyList(), "", 0, 0L, "后台异步 OCR 就绪")
     @Volatile private var cachedAsrResult: AsrResult = AsrResult(false, "", 0f, 0L, "后台异步 ASR 就绪")
 
-    /** 切换视频时清空慢通道缓存字幕与口播，防止旧视频文案串台。 */
+    private val liveSmoother = LiveTemporalSmoother()
+
+    /** 切换视频时清空慢通道缓存字幕、口播与时序防抖状态，防止旧视频残留串台。 */
     fun resetLiveContext() {
         liveEpoch.incrementAndGet()
+        liveSmoother.reset()
         lastOcrFrameSig = null
         lastOcrTimeMs.set(0L)
         lastAsrTimeMs.set(0L)
@@ -414,9 +417,10 @@ class FullPipelineCoordinator(
             val txtRes = ortEngine.inferText(ocrSnapshot.mergedText, asrSnapshot.transcript, a11yText, "")
             val textMs = System.currentTimeMillis() - tTxt0
 
-            // 6. 快通道：质量门控融合与适老分级建议（0.1ms）
+            // 6. 快通道：质量门控融合 + 视频级时序平滑与双阈值迟滞状态机（彻底根治结果反复横跳！）
             val tFus0 = System.currentTimeMillis()
-            val verdict = ortEngine.fuseAndAdvise(visRes, audRes, txtRes)
+            val rawVerdict = ortEngine.fuseAndAdvise(visRes, audRes, txtRes)
+            val verdict = liveSmoother.smoothVerdict(rawVerdict)
             val fusionMs = System.currentTimeMillis() - tFus0
 
             val report = FullDetectionReport(
