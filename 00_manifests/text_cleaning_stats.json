@@ -1,0 +1,30 @@
+{
+  "total_kept": 31105,
+  "scene_valid": 17000,
+  "ai_text_valid": 8000,
+  "risk_valid": 23105,
+  "split_counts": {
+    "train": 22412,
+    "blind_test": 3090,
+    "val": 3084,
+    "calib": 2519
+  },
+  "source_counts": {
+    "THUCNews": 12000,
+    "HC3-Chinese": 8000,
+    "Chinese-Spam-Dataset": 6000,
+    "Chinese-Medical-Dialogue": 3000,
+    "ChnSentiCorp": 2000,
+    "Elder-Fraud-QA": 105
+  },
+  "filter_stats": {
+    "text_kept_hc3": 8000,
+    "text_drop_short_or_nonzh": 1723,
+    "text_dup": 283,
+    "text_kept_thucnews": 12000,
+    "text_kept_medical": 3000,
+    "text_kept_chnsenticorp": 2000,
+    "text_kept_spam": 6000,
+    "text_kept_elder_fraud": 105
+  }
+}

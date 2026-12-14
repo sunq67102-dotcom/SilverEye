@@ -1,0 +1,51 @@
+{
+  "total_kept": 19088,
+  "label_counts": {
+    "1": 10275,
+    "0": 8813
+  },
+  "split_counts": {
+    "train": 12113,
+    "calib": 2272,
+    "val": 2191,
+    "blind_test": 2038,
+    "unseen_vocoder_test": 474
+  },
+  "source_counts": {
+    "CFAD": 9475,
+    "CFAD-aishell3": 1800,
+    "CFAD-magicconversa": 1800,
+    "CFAD-selfrecording": 1800,
+    "InTheWild": 1600,
+    "CFAD-thchs30": 1499,
+    "CFAD-magicread": 848,
+    "AISHELL-1": 266
+  },
+  "filter_stats": {
+    "audio_drop_speech_under_1s": 3871,
+    "audio_kept_cfad": 18090,
+    "audio_drop_too_short_raw": 978,
+    "audio_dup_fp": 2,
+    "audio_drop_no_voice_activity": 2,
+    "audio_kept_aishell1": 266,
+    "audio_download_err": 1,
+    "audio_kept_inthewild": 1600,
+    "bgm_kept_synth": 60
+  },
+  "vocoder_counts": {
+    "real_human": 8813,
+    "gl": 950,
+    "hifigan": 950,
+    "lpcnet": 950,
+    "mbmelgan": 950,
+    "pwg": 950,
+    "stylegan": 950,
+    "wavenet": 950,
+    "fasthifigan": 950,
+    "partiallyfake": 950,
+    "in_the_wild_tts": 800,
+    "straight": 451,
+    "world": 450,
+    "tacohifigan": 24
+  }
+}

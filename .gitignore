@@ -1,0 +1,31 @@
+# Python & 虚拟环境 / 缓存隔离目录
+.venv/
+.cache/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# 大体积原始/清洗/切分开源数据集（保护开源再分发边界，统一由 scripts/01~04 一键复现）
+01_raw/
+02_cleaned/
+03_splits/
+04_packed/*.tar
+04_packed/*.tar.gz
+04_packed/*.zip
+
+# 临时断点、冒烟测试产物与运行日志
+checkpoints/resume_state.pt
+checkpoints/*smoke*
+checkpoints/onnx_smoke/
+checkpoints/*.tmp
+reports/*smoke*
+reports/*.tmp
+reports/cloud_train.log
+reports/resume_test_*.log
+
+# 系统与编辑器杂项
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp

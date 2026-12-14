@@ -1,0 +1,869 @@
+﻿检索批次,顺位,题名或仓库,复核入口
+v21cr0,1,Joint Audio-Visual Deepfake Detection,https://doi.org/10.1109/iccv48922.2021.01453
+v21cr0,2,Deepfake Video Detection Using Audio-Visual Consistency,https://doi.org/10.1007/978-3-030-69449-4_13
+v21cr0,3,Audio-Visual Person-of-Interest DeepFake Detection,https://doi.org/10.1109/cvprw59228.2023.00101
+v21cr0,4,Language-Conditioned Audio Adaptation for Multilingual Audio-Visual Deepfake Detection,https://doi.org/10.55041/ijcope.v2i10.116
+v21cr0,5,Constructing Audio-Visual Heterogeneous Graphs for Deepfake Detection,https://doi.org/10.1007/978-3-031-94973-9_4
+v21cr0,6,A Lightweight Audio-Visual Framework for Deepfake Detection,https://doi.org/10.1109/icsccc69031.2026.11600238
+v21cr0,7,Progressive multimodal learning for audio visual deepfake detection,https://doi.org/10.1007/s10791-026-10943-y
+v21cr0,8,SAVe: Self-Supervised Audio-visual Deepfake Detection Exploiting Visual Artifacts and Audio-visual Misalignment,https://doi.org/10.36227/techrxiv.177222575.58197270/v1
+v21cr0,9,Temporal Feature Prediction in Audio–Visual Deepfake Detection,https://doi.org/10.3390/electronics13173433
+v21cr0,10,Deepfake Audio Detection,https://doi.org/10.1109/inista68122.2025.11249645
+v21cr0,11,Audio-Visual Deepfake Detection With Local Temporal Inconsistencies,https://doi.org/10.1109/icassp49660.2025.10889087
+v21cr0,12,Integrating Audio-Visual Features For Multimodal Deepfake Detection,https://doi.org/10.1109/urtc60662.2023.10534969
+v21cr0,13,Audio–visual deepfake detection using articulatory representation learning,https://doi.org/10.1016/j.cviu.2024.104133
+v21cr0,14,Audio-Visual Multimodal Deepfake Detection Leveraging Emotional Recognition,https://doi.org/10.14569/ijacsa.2025.0160622
+v21cr0,15,Deepfake Audio Detection: Differentiating Modulated and Deepfake Audio,https://doi.org/10.1109/metrocon66796.2025.11405771
+v21cr0,16,Audio-Visual Deepfake Generation and Detection: An Exploratory Survey,https://doi.org/10.1109/icassp55912.2026.11463954
+v21cr0,17,Audio-Visual Deepfake Detection System Using Multimodal Deep Learning,https://doi.org/10.1109/conit59222.2023.10205804
+v21cr0,18,AVFF: Audio-Visual Feature Fusion for Video Deepfake Detection,https://doi.org/10.1109/cvpr52733.2024.02559
+v21cr0,19,Deepfake Audio Detection System,https://doi.org/10.22214/ijraset.2024.61718
+v21cr0,20,Spanish Audio DeepFake Detection,https://doi.org/10.1007/978-3-032-37438-7_35
+v21cr0,21,KLASSify to Verify: Audio-Visual Deepfake Detection Using SSL-based Audio and Handcrafted Visual Features,https://doi.org/10.1145/3746027.3761982
+v21cr0,22,"Future-Proofing Deepfake Detection by Integrating Audio, Video, and Text",https://doi.org/10.1145/3797958
+v21cr0,23,"A Comprehensive Comparative Analysis of Deepfake Detection Techniques in Visual, Audio, and Audio-Visual Domains",https://doi.org/10.1109/imsa61967.2024.10652683
+v21cr0,24,"A Comprehensive Comparative Analysis of Deepfake Detection Techniques in Visual, Audio, and Audio-Visual Domains",https://doi.org/10.2139/ssrn.6384978
+v21cr0,25,"Explainable Deepfake Video Detection Using Visual, Temporal, Physiological, and Audio-Visual Cues",https://doi.org/10.1109/raeeucci67649.2026.11504825
+v21cr0,26,AVIR: Audio-Visual Information Refinement for Robust Multimodal Deepfake Detection,https://doi.org/10.1109/tcsvt.2026.3691216
+v21cr0,27,VAD-Lip: Visual and Audio Deepfake Detection via Lip Features,https://doi.org/10.1145/3746265.3759665
+v21cr0,28,CertAV: Manifold-Aware Certified Robustness for Audio-Visual Deepfake Detection,https://doi.org/10.1145/3843205.3845623
+v21cr0,29,"Deepfake detection: A review of audio, visual and multimodal techniques",https://doi.org/10.1016/j.asoc.2026.115845
+v21cr0,30,Audio–visual synchronization-based detection of lip-sync deepfake videos,https://doi.org/10.1049/icp.2026.3927
+v21cr0,31,VCapAV: A Video-Caption Based Audio-Visual Deepfake Detection Dataset,https://doi.org/10.21437/interspeech.2025-1713
+v21cr0,32,FauForensics: Boosting Audio-Visual Deepfake Detection With Facial Action Units,https://doi.org/10.1109/tifs.2026.3674401
+v21cr0,33,AVSecure: An Audio-Visual Watermarking Framework for Proactive Deepfake Detection,https://doi.org/10.1109/iceiec61773.2024.10561738
+v21cr0,34,AI Based Multimodel Deepfake Detection System for Audio and News Text,https://doi.org/10.55041/ijsrem58783
+v21cr0,35,"Multimodal Deepfake Detection: A Comparative Analysis across Audio, Video, and Text",https://doi.org/10.5220/0014589200004852
+v21cr0,36,Statistics-Aware Audio-Visual Deepfake Detector,https://doi.org/10.1109/icip51287.2024.10648224
+v21cr0,37,Multifusion Multifeature Deepfake Audio detection,https://doi.org/10.55041/ijsrem.aitcon052
+v21cr0,38,Detection of Deepfake Environmental Audio,https://doi.org/10.23919/eusipco63174.2024.10715076
+v21cr0,39,Does Audio Deepfake Detection Generalize?,https://doi.org/10.21437/interspeech.2022-108
+v21cr0,40,Audio Deepfake Detection and Classification,https://doi.org/10.1109/apcit62007.2024.10673438
+v21cr0,41,Generalization of Audio Deepfake Detection,https://doi.org/10.21437/odyssey.2020-19
+v21cr0,42,Retrieval-Augmented Audio Deepfake Detection,https://doi.org/10.1145/3652583.3658086
+v21cr0,43,FakeSound: Deepfake General Audio Detection,https://doi.org/10.21437/interspeech.2024-1703
+v21cr0,44,Generalizing Video DeepFake Detection by Self-generated Audio-visual Pseudo-fakes,https://doi.org/10.1145/3767308.3835941
+v21cr0,45,"A Multimodal, Stacked Ensemble Framework for Robust Audio-Visual Deepfake Detection",https://doi.org/10.1109/comp-sif69752.2026.11481920
+v21cr0,46,Multimodal Deepfake Detection: A Scalable AI Pipeline Combining Audio-Visual Analysis,https://doi.org/10.1109/indicon68490.2025.11392906
+v21cr0,47,Multi-modal Deepfake Detection via Multi-task Audio-Visual Prompt Learning,https://doi.org/10.1609/aaai.v39i1.32042
+v21cr0,48,Lightweight Audio-Visual Networks for Real-Time Lip-Sync DeepFake Detection,https://doi.org/10.1109/icmt67823.2025.11298774
+v21cr0,49,Cross-Attentive Gated Multimodal Learning for Robust Audio-Visual Deepfake Detection,https://doi.org/10.1109/aibthings71029.2026.11771316
+v21cr0,50,MC-AVD: Generalizable Audio-Visual Deepfake Detection via Multi-modal Collaboration,https://doi.org/10.1007/978-981-95-9507-5_4
+v21cr0,51,"A Multimodal, Stacked Ensemble Framework for Robust Audio-Visual Deepfake Detection",https://doi.org/10.2139/ssrn.5766144
+v21cr0,52,Contextual Cross-Modal Attention for Audio-Visual Deepfake Detection and Localization,https://doi.org/10.1109/ijcb62174.2024.10744480
+v21cr0,53,Audio-Visual Fusion for Deepfake Video Detection: A Deep Learning Framework,https://doi.org/10.1007/978-981-95-0148-9_10
+v21cr0,54,ERF-BA-TFD+: a multimodal model for audio-visual deepfake detection,https://doi.org/10.1007/s44336-025-00021-0
+v21cr0,55,Cross-Modality and Within-Modality Regularization for Audio-Visual Deepfake Detection,https://doi.org/10.1109/icassp48485.2024.10447248
+v21cr0,56,Frequency-Enhanced Multi-Modal Consistency Learning for Audio-Visual Deepfake Detection,https://doi.org/10.1145/3743093.3771003
+v21cr0,57,Does Current Deepfake Audio Detection Model Effectively Detect ALM-Based Deepfake Audio?,https://doi.org/10.1109/iscslp63861.2024.10800375
+v21cr0,58,DEEPSHIELD: A Multimodal Deep Learning Model for Audio-Visual Deepfake Detection,https://doi.org/10.1109/icecte69292.2026.11429232
+v21cr0,59,Multimodal DeepFake Detection via Audio-Visual Feature Fusion and Temporal Attention,https://doi.org/10.1109/icbaie66852.2025.11326621
+v21cr0,60,Circumventing shortcuts in audio-visual deepfake detection datasets with unsupervised learning,https://doi.org/10.1109/cvpr52734.2025.01753
+v21cr0,61,Attention-based Multimodal learning framework for Generalized Audio- Visual Deepfake Detection,https://doi.org/10.21203/rs.3.rs-3415144/v1
+v21cr0,62,AMID: Audio–visual deepfake detection via adaptive multi-dimensional interaction modeling,https://doi.org/10.1016/j.knosys.2026.116214
+v21cr0,63,"Bat-Clip: Trimodal Alignment Of Brain, Audio and Text",https://doi.org/10.1109/mlsp68619.2026.11772569
+v21cr0,64,Multimodal Spatial-Temporal and Spectral Fusion for Audio-Visual Deepfake Detection,https://doi.org/10.21203/rs.3.rs-9514886/v1
+v21cr0,65,Intelligent Deepfake Detector Using Audio-Visual Clues,https://doi.org/10.62762/tmi.2025.601369
+v21cr0,66,Detecting deepfake videos by visual-audio synchronism,https://doi.org/10.1145/3477244.3477615
+v21cr0,67,Language-Guided Audio-Visual Source Separation via Trimodal Consistency,https://doi.org/10.1109/cvpr52729.2023.01019
+v21cr0,68,VATS: Visual–Audio Multitask Transformer With Specialty Audio Encoder for Multimodal Deepfake Detection in CPSS,https://doi.org/10.1109/tcss.2026.3659182
+v21cr0,69,Audio &amp;amp; Video Deepfake Detection,https://doi.org/10.2139/ssrn.5391101
+v21cr0,70,Audio Deepfake Detection Using Deep Learning,https://doi.org/10.1109/smart59791.2023.10428163
+v21cr0,71,Replay Attacks Against Audio Deepfake Detection,https://doi.org/10.21437/interspeech.2025-20
+v21cr0,72,Are audio DeepFake detection models polyglots?,https://doi.org/10.21437/spsc.2025-8
+v21cr0,73,DeepFake Audio Detection using Machine Learning,https://doi.org/10.55041/ijsrem47515
+v21cr0,74,A Survey on Audio Deepfake Detection,https://doi.org/10.23919/costcps00105.2026.00027
+v21cr0,75,Deepfake Audio Detection using MFCC Features,https://doi.org/10.36948/ijfmr.2025.v07i01.36558
+v21cr0,76,Deepfake Detection in Manipulated Images/ Audio,https://doi.org/10.38124/ijisrt/25dec111
+v21cr0,77,Whisper+AASIST for DeepFake Audio Detection,https://doi.org/10.1007/978-3-031-61382-1_8
+v21cr0,78,"Cybersecurity and Forensic Audio Analysis: Deepfake Detection Based on MFCC, Audio-Text Disconsistency, and Prosodic Features",https://doi.org/10.4236/jcc.2026.143003
+v21cr0,79,MIS-AVoiDD: Modality Invariant and Specific Representation for Audio-Visual Deepfake Detection,https://doi.org/10.1109/icmla58977.2023.00207
+v21cr0,80,SRG-OSyNet: A Neuro-Oscillation Inspired Audio-Visual Network for Deepfake Detection,https://doi.org/10.1109/tcsvt.2026.3705934
+v21cr0,81,PVASS-MDD: Predictive Visual-Audio Alignment Self-Supervision for Multimodal Deepfake Detection,https://doi.org/10.1109/tcsvt.2023.3309899
+v21cr0,82,Audio–Visual Synchronization and Lip Movement Analysis for Real-Time Deepfake Detection,https://doi.org/10.1007/s44196-025-00911-7
+v21cr0,83,Emergent Capability in Audio Deepfake Detection,https://doi.org/10.1109/iwbf63717.2025.11113428
+v21cr0,84,"DeepFake Image, Video and Audio Detection",https://doi.org/10.1007/978-3-031-82383-1_3
+v21cr0,85,Quefrency Approach to Audio Deepfake Detection,https://doi.org/10.1109/apsipaasc63619.2025.10848775
+v21cr0,86,Audio-Visual Cross-Attention for Improved Deepfake Video Detection and Forgery Localization,https://doi.org/10.1109/smc58881.2025.11342953
+v21cr0,87,Audio Deepfake Detection Using Deep Learning,https://doi.org/10.1002/eng2.70087
+v21cr0,88,CMRRL-Net: Cross-Modal Reconstruction Residual Learning for Audio–Visual Deepfake Detection,https://doi.org/10.2139/ssrn.6597781
+v21cr0,89,Beyond the Face: Multimodal Deepfake Detection Using GANs and Audio-Visual Cues,https://doi.org/10.30574/ijsra.2026.19.3.1312
+v21cr0,90,GAN Discriminator based Audio Deepfake Detection,https://doi.org/10.1145/3595353.3595883
+v21cr0,91,Audio Deepfake Detection Using Xception Model,https://doi.org/10.1109/icoict66265.2025.11193020
+v21cr0,92,Deepfake Audio Detection Using Ensemble Learning,https://doi.org/10.1007/978-981-95-2872-1_38
+v21cr0,93,Forensic Analysis of Deepfake Audio Detection,https://doi.org/10.35940/ijrte.b8262.14020725
+v21cr0,94,Exploiting Cross-Modal Coherence Shortcuts: Adversarial Attacks on Audio-Visual Deepfake Detection,https://doi.org/10.1145/3767308.3836519
+v21cr0,95,Emotion-Audio-Visual Alignment for Deepfake Detection: A Multimodal Semantic Inconsistency Approach,https://doi.org/10.21203/rs.3.rs-9202918/v1
+v21cr0,96,Joint Audio-Visual Attention with Contrastive Learning for More General Deepfake Detection,https://doi.org/10.1145/3625100
+v21cr0,97,Attention-Based Early and Late Fusion of Audio Visual for Deepfake Detection,https://doi.org/10.1007/978-981-96-7175-5_20
+v21cr0,98,Enhanced Real-Time Audio Deepfake Detection,https://doi.org/10.2139/ssrn.6967787
+v21cr0,99,Deepfake audio detection by speaker verification,https://doi.org/10.1109/wifs55849.2022.9975428
+v21cr0,100,Real-time audio-visual deepfake detection using multimodel pipeline in video conference,https://doi.org/10.1117/12.3070130
+v21cr0,101,Building Robust Video-Level Deepfake Detection via Audio-Visual Local-Global Interactions,https://doi.org/10.1145/3664647.3688985
+v21cr0,102,Deepfake Audio Detection with Neural Networks Using Audio Features,https://doi.org/10.1109/iciccsp53532.2022.9862519
+v21cr0,103,"Multimodal Deepfake Detection Using Audio, Video, Image and Text Analysis with Deep Learning",https://doi.org/10.1109/icdca69396.2026.11619936
+v21cr0,104,Deepfake Voice Detection: Countering Deepfake Audio with Deep Learning Architectures,https://doi.org/10.1109/icait68809.2025.11236771
+v21cr0,105,Imbalance-Aware Cross-Modal Focal Modulation for Cross-Dataset Audio-Visual Deepfake Detection,https://doi.org/10.3390/fi18070379
+v21cr0,106,Audio-Visual Asynchrony Mitigation: Cross-Modal Alignment and Feature Reconstruction for Deepfake Detection,https://doi.org/10.1145/3746027.3755455
+v21cr0,107,Hearing and Seeing Abnormality: Self-Supervised Audio-Visual Mutual Learning for Deepfake Detection,https://doi.org/10.1109/icassp49357.2023.10095247
+v21cr0,108,SepVAMark: Deep Separable Visual-Audio Fusion Watermarking for Source Tracing and Deepfake Detection,https://doi.org/10.1145/3746027.3755783
+v21cr0,109,AVATAR: Audio-Visual Adaptive Fusion via Trained Agent Reinforcement for Multimodal Deepfake Detection,https://doi.org/10.1109/icassp55912.2026.11464081
+v21cr0,110,Leave No Stone Unturned: Uncovering Holistic Audio-Visual Intrinsic Coherence for Deepfake Detection,https://doi.org/10.1109/cvprf71909.2026.00639
+v21cr0,111,DEEPFAKE AUDIO DETECTION USING MACHINE LEARNING ALGORITHMS,https://doi.org/10.36713/epra20941
+v21cr0,112,Exploring Green AI for Audio Deepfake Detection,https://doi.org/10.23919/eusipco63174.2024.10715424
+v21cr0,113,"Audio, visual or audio-visual text processing in online education",https://doi.org/10.36505/exling-2022/13/0038/000580
+v21cr0,114,Targeted Augmented Data for Audio Deepfake Detection,https://doi.org/10.23919/eusipco63174.2024.10715288
+v21cr0,115,SafeEar: Content Privacy-Preserving Audio Deepfake Detection,https://doi.org/10.1145/3658644.3670285
+v21cr0,116,Boosting Video Deepfake Detection via Quality-Aware and Multi-scale Audio-Visual Alignment,https://doi.org/10.1007/978-981-95-4109-6_18
+v21cr0,117,Not made for each other- Audio-Visual Dissonance-based Deepfake Detection and Localization,https://doi.org/10.1145/3394171.3413700
+v21cr0,118,Audio-Visual Deepfake Detection via Multi-Teacher Distillation of Content and Semantic Consistency,https://doi.org/10.1109/vcip67698.2025.11396833
+v21cr0,119,Development of a Multimodal Framework for Deepfake Detection: Combining Visual and Audio Analysis,https://doi.org/10.11159/mvml24.115
+v21cr0,120,LAVA: Layered Audio-Visual Anti-tampering Watermarking for Robust Deepfake Detection and Localization,https://doi.org/10.1145/3767308.3836262
+v21cr0,121,Hybrid Audio-Visual Deepfake Detection for Secure Biometric Authentication in Digital Banking Ecosystems.,https://doi.org/10.56726/irjmets98886
+v21cr0,122,Multimodal Learning for Deepfake Detection Using Facial Motion Analysis and Audio Visual Synchronization,https://doi.org/10.1109/icom71159.2026.11726301
+v21cr0,123,CFO-AV: Cross-Modal Adaptive Conflict-Aware Framework for Audio-Visual Deepfake Detection,https://doi.org/10.1109/icccs69761.2026.11613409
+v21cr0,124,DeepFake Detector: A Multimodal Detection Framework Using Vision Transformers and Audio-Visual Consistency,https://doi.org/10.56726/irjmets92649
+v21cr0,125,Deepfake Audio Detection Using Convolutional Neural Network,https://doi.org/10.1109/icdiss68238.2025.11320608
+v21cr0,126,WavLM model ensemble for audio deepfake detection,https://doi.org/10.21437/asvspoof.2024-25
+v21cr0,127,Speaker recognition-assisted robust audio deepfake detection,https://doi.org/10.21437/interspeech.2022-72
+v21cr0,128,Audio-deepfake detection: Adversarial attacks and countermeasures,https://doi.org/10.1016/j.eswa.2024.123941
+v21cr0,129,Deepfake Audio Detection Using Quantum Learning Models,https://doi.org/10.1109/mecom61498.2024.10881096
+v21cr0,130,Towards Highly Generalized Lip-Sync Deepfake Detection via Detailed Audio-Visual Inconsistency Analysis,https://doi.org/10.1007/978-981-95-5740-0_36
+v21cr0,131,A Comprehensive Survey of DeepFake Generation and Detection Techniques in Audio-Visual Media,https://doi.org/10.62762/jiap.2025.431672
+v21cr0,132,Automated Feature Mapping for Audio Deepfake Detection,https://doi.org/10.2139/ssrn.5384105
+v21cr0,133,Orthogonal Disentanglement for Generalizable Audio Deepfake Detection,https://doi.org/10.1109/icoin68469.2026.11480561
+v21cr0,134,Transferring Audio Deepfake Detection Capability across Languages,https://doi.org/10.1145/3543507.3583222
+v21cr0,135,Transferable Adversarial Attacks on Audio Deepfake Detection,https://doi.org/10.1109/wacvw65960.2025.00178
+v21cr0,136,Detection of Deepfake Audio Using Deep Learning,https://doi.org/10.1109/icces63552.2024.10859752
+v21cr0,137,AS-CAP: Augmentation-Synergistic Context-aware Attention Pooling for Audio-Visual DeepFake Detection,https://doi.org/10.1109/cisat71030.2026.11682311
+v21cr0,138,DATS-AV: A Dissonance-Aware Two-Stage Framework for Audio–Visual Deepfake Detection,https://doi.org/10.1007/978-3-032-31936-4_3
+v21cr0,139,Audio Deepfake Detection using Deep Scattering Network,https://doi.org/10.1109/icces63552.2024.10859322
+v21cr0,140,Audio Deepfake Detection Under Post-Processing Attack,https://doi.org/10.23919/eusipco63237.2025.11226066
+v21cr0,141,An Efficient Approach for Audio Deepfake Detection,https://doi.org/10.55056/ceur-ws.org/vol-4164/short4.pdf
+v21cr0,142,A Novel Approach for Deepfake Audio Detection,https://doi.org/10.56726/irjmets74467
+v21cr0,143,Audio Deepfake Detection Under Real-World Manipulations,https://doi.org/10.23919/ccictcps00010.2026.00103
+v21cr0,144,Does Audio Deepfake Detection Rely on Artifacts?,https://doi.org/10.1109/icassp48485.2024.10446558
+v21cr0,145,AWaveFormer: Audio Wavelet Transformer Network for Generalized Audio Deepfake Detection,https://doi.org/10.1109/taslpro.2025.3611229
+v21cr0,146,Audio Deepfake: Literature Review and Detection Limitations,https://doi.org/10.1007/978-3-032-18927-1_15
+v21cr0,147,Machine Learning Strategies for Audio Deepfake Detection,https://doi.org/10.22214/ijraset.2025.74070
+v21cr0,148,GGMDDC: An Audio Deepfake Detection Multilingual Dataset,https://doi.org/10.1109/apsipaasc63619.2025.10848580
+v21cr0,149,A Wavelet Tour of Audio Deepfake Detection,https://doi.org/10.1109/apsipaasc65261.2025.11249202
+v21cr0,150,Diffusion Reconstruction towards Generalizable Audio Deepfake Detection,https://doi.org/10.21437/interspeech.2026-158
+v21cr0,151,AI Powered Deepfake Audio and Video Detection,https://doi.org/10.56975/jetir.v13i4.578143
+v21cr0,152,"A Unified Framework for Multimodal Deepfake Detection: Understanding Video, Audio, Image, and Text Manipulations",https://doi.org/10.48175/ijarsct-29837
+v21cr0,153,DeepFakeGuard-Audio: An Audio Spectrogram Transformer for Robust Deepfake Detection,https://doi.org/10.1109/cisit70267.2026.11779474
+v21cr0,154,Learning Trimodal Relation for Audio-Visual Question Answering with Missing Modality,https://doi.org/10.1007/978-3-031-72633-0_3
+v21cr0,155,Deepfake Text Detection: Limitations and Opportunities,https://doi.org/10.1109/sp46215.2023.10179387
+v21cr0,156,An Optimized Audio–Visual Deepfake Detection Framework Using Mamba Vision Transformers with Linear Complexity,https://doi.org/10.3390/s26206406
+v21cr0,157,Beyond Masking: Landmark-based Representation Learning and Knowledge-Distillation for Audio-Visual Deepfake Detection,https://doi.org/10.1145/3746252.3760853
+v21cr0,158,Pindrop it! Audio and Visual Deepfake Countermeasures for Robust Detection and Fine-Grained Localization,https://doi.org/10.1145/3746027.3761981
+v21cr0,159,AVT$^{2}$-DWF: Improving Deepfake Detection With Audio-Visual Fusion and Dynamic Weighting Strategies,https://doi.org/10.1109/lsp.2024.3433596
+v21cr0,160,"Multi-Modal Deepfake Detection via Spatial, Temporal, and Audio-Visual Fusion with Vision Transformers",https://doi.org/10.36548/jscp.2026.3.003
+v21cr0,161,Toward Generalizable Deepfake Detection via Forgery-Aware Audio–Visual Adaptation: A Variational Bayesian Approach,https://doi.org/10.1109/tifs.2026.3673104
+v21cr0,162,Deepfake Detection Using Audio-Visual Synchronization and Spatial Artifact Analysis: A Hybrid Heuristic Approach,https://doi.org/10.1109/conit69683.2026.11620630
+v21cr0,163,AV-CACNet: A Cross-Attention Consistency Network for Audio-Visual Deepfake Detection in Cybersecurity,https://doi.org/10.14569/ijacsa.2026.0171095
+v21cr0,164,Shared-Private Cross-Modal Discrepancy Learning for Imbalanced Multi-Source Audio-Visual Deepfake Detection,https://doi.org/10.1109/ijcb69177.2026.11801609
+v21cr0,165,AVoiD-DF: Audio-Visual Joint Learning for Detecting Deepfake,https://doi.org/10.1109/tifs.2023.3262148
+v21cr0,166,Intra-Modal and Cross-Modal Synchronization for Audio-Visual Deepfake Detection and Temporal Localization,https://doi.org/10.1109/iccv51701.2025.01283
+v21cr0,167,A Multi-Stream Fusion Approach with One-Class Learning for Audio-Visual Deepfake Detection,https://doi.org/10.1109/mmsp61759.2024.10743671
+v21cr0,168,Defence Against the Deepfake Arts : Improving Audio Deepfake Detection With Context Awareness,https://doi.org/10.21437/spsc.2025-11
+v21cr0,169,Deep Learning for Audio-Visual Deepfake Detection: A Study on Face and Voice Synthesis,https://doi.org/10.1109/iceca66444.2025.11383505
+v21cr0,170,HOLA: Enhancing Audio-visual Deepfake Detection via Hierarchical Contextual Aggregations and Efficient Pre-training,https://doi.org/10.1145/3746027.3761980
+v21cr0,171,Dynamic knowledge condensation with audio-selective transformer for audio deepfake detection,https://doi.org/10.1007/s10791-025-09746-4
+v21cr0,172,Optimizing Audio Deepfake Detection via Simplifying Graph Convolution,https://doi.org/10.1145/3784833.3784892
+v21cr0,173,CrossModal Deepfake Detection Using Image and Audio Cues,https://doi.org/10.1109/scope65541.2025.11794043
+v21cr0,174,Detecting fake voices: Survey on audio deepfake detection,https://doi.org/10.1201/9781003662839-19
+v21cr0,175,Audio Deepfake Detection Using MFCC Features and CNNs,https://doi.org/10.1109/synasc69064.2025.00070
+v21cr0,176,Speech Audio Deepfake Detection via Convolutional Neural Networks,https://doi.org/10.1109/eais58494.2024.10569111
+v21cr0,177,Feature-Optimized Deepfake Audio Detection Using Machine Learning,https://doi.org/10.1007/978-3-032-14531-4_49
+v21cr0,178,Continual Audio Deepfake Detection via Universal Adversarial Perturbation,https://doi.org/10.1109/apsipaasc65261.2025.11249335
+v21cr0,179,Audio Features Investigation for Singing Voice Deepfake Detection,https://doi.org/10.1109/icassp49660.2025.10888452
+v21cr0,180,Real-Time Deepfake Audio Detection Using Lightweight CNNs,https://doi.org/10.1007/978-3-032-13419-6_5
+v21cr0,181,Robust Deepfake Audio Detection via Bi-Level Optimization,https://doi.org/10.1109/mmsp59012.2023.10337724
+v21cr0,182,DeepRawNet: empowering deepfake audio detection through dynamic enhancements,https://doi.org/10.7717/peerj-cs.3670
+v21cr0,183,Defense Against Adversarial Attacks on Audio DeepFake Detection,https://doi.org/10.21437/interspeech.2023-409
+v21cr0,184,Deepfake Detection System for Audio and Video Calls,https://doi.org/10.22214/ijraset.2026.77194
+v21cr0,185,Deepfake Audio Detection Using Self-Supervised Fusion Representations,https://doi.org/10.1109/icmew69720.2026.11720812
+v21cr0,186,Forensic deepfake audio detection using segmental speech features,https://doi.org/10.1016/j.forsciint.2025.112768
+v21cr0,187,Audio deepfake detection based on simplifying graph convolution,https://doi.org/10.1016/j.knosys.2026.116903
+v21cr0,188,Cross-Domain Audio Deepfake Detection: Dataset and Analysis,https://doi.org/10.18653/v1/2024.emnlp-main.286
+v21cr0,189,Audio Visual Segmentation through Text Embeddings,https://doi.org/10.1109/icip55913.2025.11084490
+v21cr0,190,"Trimodal audio power, Part I",https://doi.org/10.1016/b978-075068166-7/50026-7
+v21cr0,191,Teager Energy Cepstral Coefficients for Audio Deepfake Detection,https://doi.org/10.1109/apsipaasc63619.2025.10848893
+v21cr0,192,Continual Unsupervised Domain Adaptation for Audio Deepfake Detection,https://doi.org/10.1109/icassp49660.2025.10890538
+v21cr0,193,Federated Semi-Supervised Learning for Audio Deepfake Detection,https://doi.org/10.1109/ijcb69177.2026.11800619
+v21cr0,194,AudioGuard: Deep Learning Based Telugu DeepFake Audio Detection,https://doi.org/10.1109/icccnt61001.2024.10725692
+v21cr0,195,"Audio Deepfake Detection at the First Greeting: ""Hi!""",https://doi.org/10.1109/icassp55912.2026.11463587
+v21cr0,196,Robust Audio Deepfake Detection using Ensemble Confidence Calibration,https://doi.org/10.1109/icassp49660.2025.10889972
+v21cr0,197,Deepfake Audio Detection Using Shallow Convolutional Neural Network,https://doi.org/10.1007/978-981-96-1741-8_44
+v21cr0,198,Adaptive Reverse Perturbation Network for Audio Deepfake Detection,https://doi.org/10.2139/ssrn.5339079
+v21cr0,199,Deepfake Audio Detection via MFCC using Machine Learning,https://doi.org/10.1109/icoecit68303.2026.11496835
+v21cr0,200,Deepfake audio detection with vision transformer based method,https://doi.org/10.1109/tsp59544.2023.10197715
+v21cr1,1,Text-Guided Fine-grained Counterfactual Inference for Short Video Fake News Detection,https://doi.org/10.1609/aaai.v39i1.32112
+v21cr1,2,Zero-Shot Fake Video Detection by Audio-Visual Consistency,https://doi.org/10.21437/interspeech.2024-2497
+v21cr1,3,Temporal Visual–Semantic Graph Reasoning for Fake News Video Detection,https://doi.org/10.1109/aidml70736.2026.11749246
+v21cr1,4,Fake News Detection Using Text Analytics,https://doi.org/10.1007/978-981-16-0878-0_12
+v21cr1,5,Global and Local Feature Enhancement for Short Video Fake News Detection,https://doi.org/10.1007/978-981-95-0009-3_37
+v21cr1,6,Self-Reflective Multi-modal Reasoning for Short-Video Fake News Detection,https://doi.org/10.1145/3767308.3834982
+v21cr1,7,"Video event detection and summarization using audio, visual and text saliency",https://doi.org/10.1109/icassp.2009.4960393
+v21cr1,8,Integrating audio-visual features and text information for story segmentation of news video,https://doi.org/10.1007/bf02903674
+v21cr1,9,Exploring Text Summarization for Fake News Detection,https://doi.org/10.5626/jok.2022.49.11.926
+v21cr1,10,Integrating visual-semantic relational reasoning for fake news detection on video platforms,https://doi.org/10.1007/s00138-025-01697-6
+v21cr1,11,Fed-MultiFND: Federated Multimodal Learning for Imbalanced Short Video Fake News Detection,https://doi.org/10.1109/ijcnn69854.2026.11729282
+v21cr1,12,Video-context semantic alignment for fake news video detection,https://doi.org/10.1007/s00530-026-02657-4
+v21cr1,13,Cross-Modal Transformer with Hierarchical Fusion for Multimodal Fake News Detection Using Text-Audio Representations,https://doi.org/10.1109/click68749.2026.11742026
+v21cr1,14,Audio-Visual Speaker Recognition for Video Broadcast News,https://doi.org/10.1023/a:1011175531609
+v21cr1,15,Comparative Analysis of Deep fake Video and Audio Detection,https://doi.org/10.70454/jrist.2025.10102
+v21cr1,16,Fake News Detection Model Incorporating News Text and User Propagation,https://doi.org/10.1007/978-981-97-4396-4_21
+v21cr1,17,Unveiling Opinion Evolution via Prompting and Diffusion for Short Video Fake News Detection,https://doi.org/10.18653/v1/2024.findings-acl.642
+v21cr1,18,Multi-modal Similarity Guided Adaptive Fusion Network for Short Video Fake News Detection,https://doi.org/10.1145/3731715.3733400
+v21cr1,19,NewsCourt: A Collaboration-of-MLLMs Framework for Explainable Short Video Fake News Detection,https://doi.org/10.1007/978-981-92-8110-7_19
+v21cr1,20,A Cross-Modal Fusion Method for Short Video Fake News Detection via MambaFormer,https://doi.org/10.1007/978-981-95-5719-6_7
+v21cr1,21,Fake News Detection Incorporating Emotion Transition in Text,https://doi.org/10.1145/3677779.3677833
+v21cr1,22,CSI: An Investigative Multi-Agent Framework for Explainable Short Video Fake News Detection,https://doi.org/10.18653/v1/2026.findings-acl.1274
+v21cr1,23,MMSFD: Multi-grained and Multi-modal Fusion for Short Video Fake News Detection,https://doi.org/10.1109/dsit61374.2024.10881540
+v21cr1,24,DAFSVFND: Dual Attention Fusion Network for Fake News Detection on Short Video Platforms,https://doi.org/10.1007/978-3-032-04624-6_37
+v21cr1,25,Fake News Detection Using Multiple-View Text Representation,https://doi.org/10.1007/978-3-030-89363-7_8
+v21cr1,26,Applying Automatic Text Summarization for Fake News Detection,https://doi.org/10.63317/4b7pfpzgmz7y
+v21cr1,27,Text-Based Fake News Detection via Machine Learning,https://doi.org/10.1007/978-3-030-79357-9_12
+v21cr1,28,"Fake News Detection: A Comprehensive Taxonomy of Text, Image, Video, and Multi-Modal Techniques",https://doi.org/10.61710/kjcs.v3i2.103
+v21cr1,29,Fake Video News Detection Using Deep Learning Algorithm,https://doi.org/10.1007/978-981-19-3148-2_72
+v21cr1,30,A DenseNet201 with Inceptionv3-Based Joint Learning Model for Audio-Visual Deep Fake Video Detection,https://doi.org/10.1201/9781003662815-68
+v21cr1,31,An LLM-based Fact-Checking Approach for Multilingual Fake News Detection in Short-Form Video News,https://doi.org/10.1007/s10796-026-10755-x
+v21cr1,32,Deepfake Video Detection Using Audio-Visual Consistency,https://doi.org/10.1007/978-3-030-69449-4_13
+v21cr1,33,Audio-visual large-scale video copy detection,https://doi.org/10.1080/00207160.2011.583351
+v21cr1,34,Video concept detection by audio-visual grouplets,https://doi.org/10.1007/s13735-012-0020-6
+v21cr1,35,Roberta-Based Framework for Fake News Detection using Multi-Source Text and Visual Analytic,https://doi.org/10.1109/acroset66531.2025.11280598
+v21cr1,36,Identifying Fake news in the Disastrous situations: Video versus Text,https://doi.org/10.36494/jcas.2021.06.38.2.83
+v21cr1,37,Audio-Visual News,https://doi.org/10.2307/4438522
+v21cr1,38,Audio-Visual News,https://doi.org/10.2307/4438735
+v21cr1,39,Audio-Visual News,https://doi.org/10.2307/4438778
+v21cr1,40,Audio-Visual News,https://doi.org/10.1080/09523986908547964
+v21cr1,41,Event-Aware Label Propagation Framework over Heterogeneous Graphs for Fake News Short-Video Detection,https://doi.org/10.1145/3799682.3840826
+v21cr1,42,Denoising-Enhanced Multimodal Detection Network for Fake News Video Detection,https://doi.org/10.1109/tcsvt.2026.3672169
+v21cr1,43,Audio-Visual News,https://doi.org/10.2307/4438601
+v21cr1,44,Emotion Detection from Video and Audio and Text,https://doi.org/10.55041/ijsrem40494
+v21cr1,45,Audio-Visual News,https://doi.org/10.2307/4438592
+v21cr1,46,News Video Captioning with Asynchronous Visual and Audio Information,https://doi.org/10.1007/978-981-95-8318-8_22
+v21cr1,47,Fake News Detection Based on Lightweight Text Structural Cues,https://doi.org/10.9728/dcs.2026.27.2.357
+v21cr1,48,Active Learning for Text Classification and Fake News Detection,https://doi.org/10.1109/iscsic54682.2021.00027
+v21cr1,49,Fake news text detection based on convolutional neural network,https://doi.org/10.54254/2755-2721/41/20230744
+v21cr1,50,Text-mining-based Fake News Detection Using Ensemble Methods,https://doi.org/10.1007/s11633-019-1216-5
+v21cr1,51,Scalable and Interpretable Text Intelligence for Fake News Detection,https://doi.org/10.1007/978-3-032-39763-8_18
+v21cr1,52,Fake News Detection Using Text-Based Graph Convolutional Networks,https://doi.org/10.3390/computers15060352
+v21cr1,53,Research Methods for Fake News Detection in Bangla Text,https://doi.org/10.1007/978-3-031-44865-2_6
+v21cr1,54,Enhanced Detection of Misinformation Text-Based Fake News Analysis,https://doi.org/10.1109/icscss60660.2024.10625391
+v21cr1,55,Fake News Detection with Semantic Features and Text Mining,https://doi.org/10.5121/ijnlc.2019.8302
+v21cr1,56,Multimodal graph contrastive learning for fake news video detection,https://doi.org/10.1007/s44443-025-00400-z
+v21cr1,57,Fake News Detection,https://doi.org/10.64388/irev8i1-1712453
+v21cr1,58,FAKE NEWS DETECTION,https://doi.org/10.56726/irjmets47295
+v21cr1,59,Fake News Detection,https://doi.org/10.1007/978-981-16-6460-1_14
+v21cr1,60,Unified semantic-aware reasoning for fake news video detection,https://doi.org/10.1016/j.ipm.2026.104690
+v21cr1,61,FAKE NEWS DETECTION,https://doi.org/10.55041/ijsrem31643
+v21cr1,62,Fake news detection,https://doi.org/10.1515/9783112213179-003
+v21cr1,63,Text Localization and Detection for News Video,https://doi.org/10.1109/icic.2009.133
+v21cr1,64,Fake News Detection,https://doi.org/10.55041/ijsrem44757
+v21cr1,65,Joint Audio-Visual Processing for Video Copy Detection,https://doi.org/10.1016/b978-0-12-420149-1.00013-2
+v21cr1,66,Fake News Detection,https://doi.org/10.1002/9781394242566.ch4
+v21cr1,67,Fake News Detection,https://doi.org/10.21203/rs.3.rs-1533870/v1
+v21cr1,68,Fake News Detection,https://doi.org/10.2139/ssrn.4846026
+v21cr1,69,Fake News Detection,https://doi.org/10.1007/978-3-030-57805-3_22
+v21cr1,70,Fake News Detection,https://doi.org/10.48175/ijarsct-29508
+v21cr1,71,Fake video detection,https://doi.org/10.1201/9781003606635-94
+v21cr1,72,Fake News Detection,https://doi.org/10.1007/978-981-99-3485-0_65
+v21cr1,73,Fake News Detection,https://doi.org/10.1007/978-981-96-3102-5_31
+v21cr1,74,Fake News Detection,https://doi.org/10.14299/ijser.2020.12.09
+v21cr1,75,Fake News Detection,https://doi.org/10.24818/ida-ql/2021.128
+v21cr1,76,Fake News Detection,https://doi.org/10.1002/9781119858010.ch18
+v21cr1,77,Fake News Detection,https://doi.org/10.1007/978-981-33-4069-5_25
+v21cr1,78,Fake News Detection,https://doi.org/10.22214/ijraset.2024.59773
+v21cr1,79,Fake News Detection,https://doi.org/10.22214/ijraset.2024.63348
+v21cr1,80,Fake News Detection,https://doi.org/10.36948/ijfmr.2025.v07i03.45182
+v21cr1,81,Fake News Detection,https://doi.org/10.55041/ijsrem13039
+v21cr1,82,Fake News Detection,https://doi.org/10.55041/ijsrem44754
+v21cr1,83,Fake News Detection,https://doi.org/10.1109/sceecs.2018.8546944
+v21cr1,84,FAKE NEWS DETECTION,https://doi.org/10.36713/epra18130
+v21cr1,85,Fake News Detection,https://doi.org/10.48175/ijarsct-1347
+v21cr1,86,Fake News Detection,https://doi.org/10.54105/ijdm.a1638.04010524
+v21cr1,87,CoVA: Text-Guided Composed Video Retrieval for Audio-Visual Content,https://doi.org/10.1109/icassp55912.2026.11461962
+v21cr1,88,Fake news detection,https://doi.org/10.1063/5.0164646
+v21cr1,89,Audio-visual training for improved grounding in video-text LLMs,https://doi.org/10.18653/v1/2024.inlg-main.36
+v21cr1,90,Playing With Fake News: State Of Fake News Video Games,https://doi.org/10.24140/ijgsi.v1.n1.05
+v21cr1,91,"Mapping Semantic, Unmasking Falsehoods: Topic-Driven Hierarchical Graph Network for Short Video Fake News Detection",https://doi.org/10.1007/978-981-95-5679-3_17
+v21cr1,92,From Form to Logic: Masked Reconstruction and Reasoning Distillation for Short Video Fake News Detection,https://doi.org/10.18653/v1/2026.acl-long.579
+v21cr1,93,Exploiting Multi-domain Visual Information for Fake News Detection,https://doi.org/10.1109/icdm.2019.00062
+v21cr1,94,Consistency-Aware Fake Videos Detection on Short Video Platforms,https://doi.org/10.1007/978-981-96-9812-7_17
+v21cr1,95,Cross-modal Consistency Reasoning with Large Language Models for Short Video-based Fake news Detection,https://doi.org/10.1145/3746275.3762212
+v21cr1,96,AMFNVD: Addressing Two Kinds of Discrepancy Problems for Fake News Detection on Short Video Platforms,https://doi.org/10.1007/978-981-95-4100-3_27
+v21cr1,97,Fake News Detection Using Long Short-Term Memory Networks,https://doi.org/10.1109/cisct69589.2026.11726964
+v21cr1,98,Audio-Visual Video Classification System Design: For Arabic News Domain,https://doi.org/10.1109/csci.2016.0145
+v21cr1,99,Multimodal Fake Video Detection System Using Generative Vision and Audio Analysis,https://doi.org/10.4108/eai.19-12-2025.2363242
+v21cr1,100,Text-Convolutional Neural Networks for Fake News Detection in Tweets,https://doi.org/10.1007/978-981-15-5788-0_8
+v21cr1,101,Deep contextualized text representation and learning for fake news detection,https://doi.org/10.1016/j.ipm.2021.102723
+v21cr1,102,The Effects of Text Preprocessing Methods on Fake News Detection,https://doi.org/10.2139/ssrn.6798853
+v21cr1,103,Bimodal Fake News Detection Using Integrated Image and Text Analysis,https://doi.org/10.1109/icarai70085.2026.11635523
+v21cr1,104,TieFake: Title-Text Similarity and Emotion-Aware Fake News Detection,https://doi.org/10.1109/ijcnn54540.2023.10191858
+v21cr1,105,Text–image multimodal fusion model for enhanced fake news detection,https://doi.org/10.1177/00368504241292685
+v21cr1,106,Fake News Detection Using Speech-to-Text and Chinese BERT,https://doi.org/10.1109/ccdc69976.2026.11559638
+v21cr1,107,Multimodal Fake News Detection: Integrating Text and Social Network Information,https://doi.org/10.1007/978-981-92-1926-1_8
+v21cr1,108,A Hybrid Approach to Fake News Detection: Text and Images,https://doi.org/10.61356/j.iswa.2025.5505
+v21cr1,109,Machine Learning for Fake News Detection on Social Media Text,https://doi.org/10.1109/icaiccit60255.2023.10465880
+v21cr1,110,FAKE NEWS AND FAKE PROFILE DETECTION,https://doi.org/10.56726/irjmets30735
+v21cr1,111,Multi-Domain Short Video Anomaly News Detection,https://doi.org/10.1109/icassp55912.2026.11463594
+v21cr1,112,Short-term audio-visual atoms for generic video concept classification,https://doi.org/10.1145/1631272.1631277
+v21cr1,113,MFAE: Multimodal Feature Adaptive Enhancement for Fake News Video Detection,https://doi.org/10.1145/3746252.3761344
+v21cr1,114,Fake News Detection: Fake News Detection Using NLP and Machine Learning,https://doi.org/10.55041/ijsrem58433
+v21cr1,115,Arabic text detection in news video using RetinaNet,https://doi.org/10.1016/j.procs.2021.08.082
+v21cr1,116,Sounding Highlights: Dual-Pathway Audio Encoders for Audio-Visual Video Highlight Detection,https://doi.org/10.1109/icassp55912.2026.11463975
+v21cr1,117,Transformer -based audio-visual features for video copy detection,https://doi.org/10.1007/s44443-026-00578-w
+v21cr1,118,Caption detection and text recognition in news video,https://doi.org/10.1109/cisp.2012.6469754
+v21cr1,119,AVFF: Audio-Visual Feature Fusion for Video Deepfake Detection,https://doi.org/10.1109/cvpr52733.2024.02559
+v21cr1,120,FakeSV: A Multimodal Benchmark with Rich Social Context for Fake News Detection on Short Video Platforms,https://doi.org/10.1609/aaai.v37i12.26689
+v21cr1,121,Self-Supervised Video Forensics by Audio-Visual Anomaly Detection,https://doi.org/10.1109/cvpr52729.2023.01011
+v21cr1,122,Efficient Video to Audio Mapper with Visual Scene Detection,https://doi.org/10.1109/apsipaasc65261.2025.11249337
+v21cr1,123,Joint Visual and Audio Learning for Video Highlight Detection,https://doi.org/10.1109/iccv48922.2021.00802
+v21cr1,124,AVadCLIP: Audio-Visual Collaboration for Robust Video Anomaly Detection,https://doi.org/10.1109/tmm.2026.3714328
+v21cr1,125,Discovering joint audio–visual codewords for video event detection,https://doi.org/10.1007/s00138-013-0567-0
+v21cr1,126,"Fake News Detection Model with Hybrid Features—News Text, Image, and Social Context",https://doi.org/10.1007/s10796-025-10589-z
+v21cr1,127,DETECTING FAKE NEWS USING TEXT MINING,https://doi.org/10.55041/ijsrem63656
+v21cr1,128,Manipulation-cue-aware multimodal fusion for visual fake news detection,https://doi.org/10.1007/s00371-026-04826-y
+v21cr1,129,Exploring the Role of Visual Content in Fake News Detection,https://doi.org/10.1007/978-3-030-42699-6_8
+v21cr1,130,"Multimodal Fake News Detection with Textual, Visual and Semantic Information",https://doi.org/10.1007/978-3-030-58323-1_3
+v21cr1,131,Fake News Detection Task,https://doi.org/10.1037/t82885-000
+v21cr1,132,Fake News Detection in Conditions of Limited Data: “Visual Augmentation”,https://doi.org/10.1142/9789811281860_0003
+v21cr1,133,Fake News Detection System,https://doi.org/10.22214/ijraset.2024.65521
+v21cr1,134,Fake News Detection Model,https://doi.org/10.48175/ijarsct-17605
+v21cr1,135,Albanian Fake News Detection,https://doi.org/10.1145/3487288
+v21cr1,136,Audio-visual speaker recognition for video broadcast news: some fusion techniques,https://doi.org/10.1109/mmsp.1999.793814
+v21cr1,137,Fake News Detection System,https://doi.org/10.63680/ijsate0526014.22
+v21cr1,138,MVIR: Multi-View Visual-Semantic Representation For Fake News Detection,https://doi.org/10.1109/icassp55912.2026.11464122
+v21cr1,139,Advance Fake News Detection,https://doi.org/10.1109/cises66934.2025.11264997
+v21cr1,140,DualStreamNet : Robust Audio-Video Deep Fake Media Detection Using Complimentary Information Fusion,https://doi.org/10.23919/fusion65864.2025.11124073
+v21cr1,141,Online Fake News Detection,https://doi.org/10.21275/sr25422163025
+v21cr1,142,Deep Fake Video Detection,https://doi.org/10.47392/irjaeh.2024.0117
+v21cr1,143,Deep Fake Video Detection,https://doi.org/10.48175/ijarsct-30432
+v21cr1,144,Bengali Fake News Detection,https://doi.org/10.1109/is48319.2020.9199931
+v21cr1,145,Multimodal Fake News Detection,https://doi.org/10.3390/info13060284
+v21cr1,146,Deep Fake Detection Using Deep Learning : For Image And Video And Audio,https://doi.org/10.65521/ijacte.v14i1.823
+v21cr1,147,Unsupervised Fake News Detection,https://doi.org/10.1145/3372923.3404783
+v21cr1,148,News video story segmentation method using fusion of audio-visual features,https://doi.org/10.1117/12.749272
+v21cr1,149,Deep Fake Video Detection,https://doi.org/10.36948/ijfmr.2025.v07i01.35345
+v21cr1,150,Time is Important in Fake News Detection: a short review,https://doi.org/10.1109/csci54926.2021.00286
+v21cr1,151,Deep Fake Video Detection,https://doi.org/10.48175/ijarsct-18036
+v21cr1,152,Detection of Fake News Using Bidirectional Long Short-Term Memory,https://doi.org/10.1007/978-3-032-26683-5_20
+v21cr1,153,FAKE NEWS DETECTION SYSTEM,https://doi.org/10.55041/ijsrem65106
+v21cr1,154,Fake News Early Detection,https://doi.org/10.1145/3377478
+v21cr1,155,Audio and Video News Services,https://doi.org/10.4135/9781412972048.n36
+v21cr1,156,"Future-Proofing Deepfake Detection by Integrating Audio, Video, and Text",https://doi.org/10.1145/3797958
+v21cr1,157,Audio and Video News Services,https://doi.org/10.4135/9781544391199.n40
+v21cr1,158,"Audio, visual or audio-visual text processing in online education",https://doi.org/10.36505/exling-2022/13/0038/000580
+v21cr1,159,MDCNN: A multimodal dual-CNN recursive model for fake news detection via audio- and text-based speech emotion recognition,https://doi.org/10.1016/j.specom.2025.103313
+v21cr1,160,Towards Machine Learning Explainability in Text Classification for Fake News Detection,https://doi.org/10.1109/icmla51294.2020.00127
+v21cr1,161,An image and text-based fake news detection with transfer learning,https://doi.org/10.1371/journal.pone.0324394
+v21cr1,162,Detection of Fake Data in Medical News Using Text Classification Methods,https://doi.org/10.1109/rusautocon58002.2023.10272852
+v21cr1,163,Fake News Detection of Live Media using Speech to Text Conversion,https://doi.org/10.1109/i-pact52855.2021.9696762
+v21cr1,164,A Hybrid Approach for Detection of Fake News in Sinhala Text,https://doi.org/10.1109/icter58063.2022.10024086
+v21cr1,165,Fake News Detection via Text Feature Integration and Convolutional Neural Networks,https://doi.org/10.1109/qpain69676.2026.11545752
+v21cr1,166,SwinBERT-Fake: Boosting Multimodal Fake News Detection via Hierarchical Visual Modeling and Explainable AI,https://doi.org/10.1109/ijcnn69854.2026.11729574
+v21cr1,167,"Explainable Deepfake Video Detection Using Visual, Temporal, Physiological, and Audio-Visual Cues",https://doi.org/10.1109/raeeucci67649.2026.11504825
+v21cr1,168,A Systematic Review of Text Mining Techniques for Fake News Detection,https://doi.org/10.30574/wjaets.2025.17.1.1455
+v21cr1,169,Effect of Text Augmentation and Adversarial Training on Fake News Detection,https://doi.org/10.1109/tcss.2023.3344597
+v21cr1,170,News Video Clip Retrieval Based on Topic Caption Text and Audio Information,https://doi.org/10.1109/gcis.2009.362
+v21cr1,171,MFSVFND: Multimodal Fusion Network for Detecting Fake News on Short Video Platforms,https://doi.org/10.1145/3731715.3733486
+v21cr1,172,Toward MLLM-Driven Explainable Fake News Video Detection via Counterfactual Reasoning,https://doi.org/10.1109/tnnls.2026.3743365
+v21cr1,173,News Video Story Segmentation Based on Topic Caption Text and Audio Information,https://doi.org/10.1109/gcis.2009.359
+v21cr1,174,Audio-Visual Classification Video Browser,https://doi.org/10.1007/978-3-319-04117-9_45
+v21cr1,175,An Attention-based Audio-visual Fusion Method for Short Video Classification,https://doi.org/10.1145/3617695.3617728
+v21cr1,176,Continual Learning for Fake Audio Detection,https://doi.org/10.21437/interspeech.2021-794
+v21cr1,177,REAL: Retrieval-Augmented Prototype Alignment for Improved Fake News Video Detection,https://doi.org/10.1109/icme59968.2025.11209008
+v21cr1,178,LSW-Net: A Linguistic-Signal Wavelet Network for Fake-News Detection in News Text,https://doi.org/10.54364/aaiml.2026.65342
+v21cr1,179,Enhancing Fake News Video Detection via LLM-Driven Creative Process Simulation,https://doi.org/10.1145/3746252.3760933
+v21cr1,180,"Visual journalism, video and audio",https://doi.org/10.4324/9781315267210-7
+v21cr1,181,Interactive audio-visual video browsing,https://doi.org/10.1145/1180639.1180781
+v21cr1,182,Fusing audio-words with visual features for adult video detection,https://doi.org/10.11834/jig.20120707
+v21cr1,183,Audio-Visual Collaborative Learning for Weakly Supervised Video Anomaly Detection,https://doi.org/10.1109/tmm.2025.3535377
+v21cr1,184,Fusing audio vocabulary with visual features for pornographic video detection,https://doi.org/10.1016/j.future.2012.08.012
+v21cr1,185,A Signal Detection Analysis of Audio/Video Redundancy Effects in Television News Video,https://doi.org/10.1177/0093650204267931
+v21cr1,186,Automatic music video summarization based on audio-visual-text analysis and alignment,https://doi.org/10.1145/1076034.1076097
+v21cr1,187,Joint audio-visual bi-modal codewords for video event detection,https://doi.org/10.1145/2324796.2324843
+v21cr1,188,Retrieval of Sports Video Clips Using Audio-Visual Features and Text Information,https://doi.org/10.4208/jics.v1.n2.p101
+v21cr1,189,Text-Infused Audio-Visual Video Parsing with Semantic-Aware Multimodal Contrastive Learning,https://doi.org/10.1109/icassp49660.2025.10890183
+v21cr1,190,Capturing Text Semantics for Concept Detection in News Video,https://doi.org/10.1007/978-0-387-76569-3_5
+v21cr1,191,VCapAV: A Video-Caption Based Audio-Visual Deepfake Detection Dataset,https://doi.org/10.21437/interspeech.2025-1713
+v21cr1,192,Fusing Audio-Words with Visual Features for Pornographic Video Detection,https://doi.org/10.1109/trustcom.2011.205
+v21cr1,193,Audio-visual synchrony for detection of monologues in video archives,https://doi.org/10.1109/icme.2003.1220921
+v21cr1,194,Efficient Deep Fake Detection Technique on Video and Audio Dataset Using Deep Learning,https://doi.org/10.1007/978-981-97-8457-8_11
+v21cr1,195,Audio to Video: Generating a Talking Fake Agent,https://doi.org/10.1007/978-3-030-66501-2_17
+v21cr1,196,Entity Graph Alignment and Visual Reasoning for Multimodal Fake News Detection,https://doi.org/10.1145/3746027.3754591
+v21cr1,197,"Media: text, audio, video and computing",https://doi.org/10.4324/9780203045992-16
+v21cr1,198,"MULTI MODAL VIDEO SUMMARIZATION AS TEXT, AUDIO AND SHORT VIDEO USING NLP AND COMPUTER VISION",https://doi.org/10.58532/nbennurftis2b1p1c1
+v21cr1,199,Multimodal Fake News Detection using Semantic-Visual Alignment and Attention Fusion,https://doi.org/10.1007/s42979-026-04891-z
+v21cr1,200,Fake News Detection using Machine Learning - A Working Model of Fake News Detection,https://doi.org/10.22214/ijraset.2023.51637
+v21cr2,1,"Real Time Browser Based Deepfake Detection-using, Face-Recognition and Heatmap Visualization",https://doi.org/10.1109/icsadl67539.2026.11451951
+v21cr2,2,DeepWatch- A Real-Time Deepfake Video Detecting Browser Extension,https://doi.org/10.1109/ic2pct68894.2026.11584455
+v21cr2,3,DeepShield: An EfficientNet-B7 based Browser Extension for Real-Time Deepfake Detection in Multimedia Forensics,https://doi.org/10.1109/icicnis66685.2025.11315573
+v21cr2,4,VeriForge: Real-Time Multimodal Deepfake Detection,https://doi.org/10.55041/ijsrem70094
+v21cr2,5,Enhanced Real-Time Audio Deepfake Detection,https://doi.org/10.2139/ssrn.6967787
+v21cr2,6,Deepfake Detection in Real-Time Adversarial Environments,https://doi.org/10.1201/9781003784876-7
+v21cr2,7,AuthentiQ: Real-Time On-Device Deepfake Detection for the Internet of Multimedia Things,https://doi.org/10.1109/mipr70517.2026.00090
+v21cr2,8,Real Time Deepfake Detection System Using MobileNetV1,https://doi.org/10.1109/iceteg66194.2025.11473002
+v21cr2,9,RTCFake: Speech Deepfake Detection in Real-Time Communication,https://doi.org/10.18653/v1/2026.findings-acl.285
+v21cr2,10,Systematic Review: Real-time Deepfake Detection Integrating Blockchain,https://doi.org/10.1109/ficloud66139.2025.00073
+v21cr2,11,Real-Time Deepfake Audio Detection Using Lightweight CNNs,https://doi.org/10.1007/978-3-032-13419-6_5
+v21cr2,12,Real Time Deepfake Detection in Live Video Streams,https://doi.org/10.1109/icecit67774.2025.11451168
+v21cr2,13,Real Time Deepfake Voice Detection Using Machine Learning,https://doi.org/10.47392/irjaeh.2026.0254
+v21cr2,14,ITO: Real-time Browser Tab Orchestration Through Intent Detection,https://doi.org/10.1145/3830398.3830515
+v21cr2,15,Enhancing Deepfake Detection Generalization: A Scalable and Real-Time Detection,https://doi.org/10.1007/978-3-032-08253-4_9
+v21cr2,16,Real-Time Psychological Risk Detection with DistilBERT Browser Intervention,https://doi.org/10.1109/cisct69589.2026.11726907
+v21cr2,17,Real-Time Deepfake Recognition,https://doi.org/10.55041/ijsmt.v2i5.055
+v21cr2,18,iFakeDetector: Real Time Integrated Web-based Deepfake Detection System,https://doi.org/10.24963/ijcai.2024/1016
+v21cr2,19,Real-Time Deepfake Detection for AI-Generated Arabic Speech,https://doi.org/10.1109/niles63360.2024.10753151
+v21cr2,20,Gotcha: Real-Time Video Deepfake Detection via Challenge-Response,https://doi.org/10.1109/eurosp60621.2024.00009
+v21cr2,21,Evaluating Ensemble Learning for Robust Real Time Deepfake Detection,https://doi.org/10.1007/978-3-032-28469-3_8
+v21cr2,22,Dynamic Neural Adaptation for Real-Time Deepfake Detection Systems,https://doi.org/10.1109/cisct69589.2026.11726985
+v21cr2,23,Real-Time Viola-Jones Face Detection in a Web Browser,https://doi.org/10.1109/crv.2009.48
+v21cr2,24,Real-Time Phishing Website Detection with ML-Powered Browser Extension,https://doi.org/10.1109/icecet63943.2025.11472071
+v21cr2,25,"Aeye: Real-time age, gender and emotion detection in browser",https://doi.org/10.31803/tg-20250516203854
+v21cr2,26,Browser Extension for Real-Time Phishing URL &amp; Content Detection,https://doi.org/10.36948/ijfmr.2026.v08i03.82310
+v21cr2,27,Real Time Audio Deepfake Identification,https://doi.org/10.5120/ijca7f198880abc2
+v21cr2,28,Innovative Quantum PlasmoVision-Based Imaging for Real-Time Deepfake Detection,https://doi.org/10.1007/s11468-025-02846-3
+v21cr2,29,TrustVision: Mobile-Based Deepfake Detection for Real-Time Media Verification,https://doi.org/10.2139/ssrn.7015298
+v21cr2,30,CustomNet-X: Factorized CNN Design for Real-Time Deepfake Detection,https://doi.org/10.1007/978-3-032-20603-9_37
+v21cr2,31,VoiceShield: Explainable Real-Time Deepfake Speech Detection for Indian Languages,https://doi.org/10.22214/ijraset.2026.85692
+v21cr2,32,DEFT: Deformation-Guided Efficient Fusion for Real-Time Deepfake Detection,https://doi.org/10.1109/icme66108.2026.11791725
+v21cr2,33,Towards Real-Time Audio Deepfake Detection in Resource-Limited Environments,https://doi.org/10.1007/978-981-96-7005-5_28
+v21cr2,34,Real-Time Deepfake Audio Detection Using Machine Learning and SVM,https://doi.org/10.47392/irjaem.2025.0128
+v21cr2,35,Deep Shield: Hybrid Ai Model for Real-Time Deepfake Detection,https://doi.org/10.1109/icetems66917.2026.11469701
+v21cr2,36,Deepfake detection in defense communication systems: Evaluation of real-time detection approaches,https://doi.org/10.5937/oteh26091r
+v21cr2,37,Real-Time Deepfake Detection on Consumer Devices Using CNN Architectures,https://doi.org/10.1007/978-3-032-23314-1_8
+v21cr2,38,RealACaller: Real-Time Arabic Audio Deepfake Detection App for Smartphones,https://doi.org/10.1109/icmi65310.2025.11141071
+v21cr2,39,Multimodal Semantic-Similarity Gate for Real-Time Optimized Deepfake Detection,https://doi.org/10.1109/tce.2026.3666953
+v21cr2,40,Real-Time Phishing Website Detection Using Machine Learning and Browser Extensions,https://doi.org/10.23919/ccictcps00010.2026.00129
+v21cr2,41,Real-time groupware in the browser,https://doi.org/10.1145/1958824.1958850
+v21cr2,42,Real-Time Waste Detection on Edge Device,https://doi.org/10.1109/iwis66215.2025.11142439
+v21cr2,43,Edge computing device for real-time detection,https://doi.org/10.1117/12.3033741
+v21cr2,44,Real-time face detection on reconfigurable device,https://doi.org/10.1109/ictc.2013.6675463
+v21cr2,45,MICROFLUIDIC DEVICE FOR REAL TIME PCR DETECTION,https://doi.org/10.1142/9789812701770_0058
+v21cr2,46,"Edge-ViT: Real-Time, Edge-Optimized ViT System for Deepfake Detection",https://doi.org/10.1109/otcon69332.2026.11629760
+v21cr2,47,Real-Time Detection of AI-Generated Deepfake Audio: A Novel Approach,https://doi.org/10.1109/ictbig64922.2024.10911062
+v21cr2,48,Digital Trust Management and Real-Time Deepfake Detection for Corporate Governance,https://doi.org/10.1007/978-981-95-7238-0_10
+v21cr2,49,LiteForensicsNet: Lightweight Real-Time Network for Deepfake Detection via Feature Fusion,https://doi.org/10.1007/978-981-92-8107-7_10
+v21cr2,50,Near Real-Time Deepfake Audio Detection based on Speaker Diarization Techniques,https://doi.org/10.1109/cscs66924.2025.00067
+v21cr2,51,Lightweight Audio-Visual Networks for Real-Time Lip-Sync DeepFake Detection,https://doi.org/10.1109/icmt67823.2025.11298774
+v21cr2,52,TrueVisage: A Hybrid Deep Learning Framework for Real-Time Deepfake Detection,https://doi.org/10.23919/indiacom70271.2026.11526650
+v21cr2,53,Lightweight Vision Transformer for Real Time Deepfake Detection on Edge Devices,https://doi.org/10.1109/icscan66520.2026.11588412
+v21cr2,54,Faster Than Lies: Real-time Deepfake Detection using Binary Neural Networks,https://doi.org/10.1109/cvprw63382.2024.00381
+v21cr2,55,TemporalFormer: Enhanced EfficientFormer for Real-Time Deepfake Detection on Edge Devices,https://doi.org/10.1109/conecct65861.2025.11306439
+v21cr2,56,MACSteg: Real-Time Voice Authentication and Deepfake Protection Using Device MAC Address Steganography,https://doi.org/10.54216/jcim.170202
+v21cr2,57,Real-Time Human Detection Using Spherical Camera for Web Browser-Based Telecommunications,https://doi.org/10.1145/3444757.3485100
+v21cr2,58,Real-Time Deepfake Image Detection Using Deep Learning and VIT Architecture,https://doi.org/10.55041/ijsrem48674
+v21cr2,59,A Multimodal Framework for Real-Time Email Spam Detection via Browser Extension,https://doi.org/10.1109/iccece69715.2026.11492859
+v21cr2,60,AuthentiScan: An AI-Powered Browser Extension for Real-Time  Content Authenticity Detection,https://doi.org/10.55041/ijsrem69084
+v21cr2,61,Real-Time-Phishing- URL Detection with a Deep Learning-Based Browser Extension,https://doi.org/10.1109/iconstem65670.2025.11374688
+v21cr2,62,WebSentinel: A Passive In-Browser Framework for Real-Time Web Vulnerability Detection,https://doi.org/10.55041/ijsrem59916
+v21cr2,63,Portable EEG Device with Real-Time Seizure Detection,https://doi.org/10.1109/icriset64803.2025.11254963
+v21cr2,64,Audio–Visual Synchronization and Lip Movement Analysis for Real-Time Deepfake Detection,https://doi.org/10.1007/s44196-025-00911-7
+v21cr2,65,Design of Real Time Cardiac Arrhythmia Detection Device,https://doi.org/10.1109/tiptekno.2019.8894964
+v21cr2,66,Hybrid ResNet-CNN Framework for Real-Time Deepfake Image and Video Detection,https://doi.org/10.22214/ijraset.2026.82491
+v21cr2,67,Spatio-Temporal Reconstruction of Video Frames for Efficient Real-Time Deepfake Detection,https://doi.org/10.2139/ssrn.7067177
+v21cr2,68,Real-Time Deepfake Detection via Gaze and Blink Patterns: A Transformer Framework,https://doi.org/10.32604/cmc.2025.062954
+v21cr2,69,IntegriScan: An Operations-First Architecture for Real-Time Deepfake Voice Fraud Detection,https://doi.org/10.1109/itt69610.2025.11352931
+v21cr2,70,Face-Aware Deepfake Detection Using ResNeXt-101 and Real-Time Feedback Integration,https://doi.org/10.36948/ijfmr.2025.v07i03.49328
+v21cr2,71,Real-time audio-visual deepfake detection using multimodel pipeline in video conference,https://doi.org/10.1117/12.3070130
+v21cr2,72,AI Vs AI: A Real-Time Multimodal Deepfake and Risk Detection Framework,https://doi.org/10.1109/icietsd68684.2026.11584826
+v21cr2,73,Lightweight Hybrid Deep Learning Models for Real-Time Deepfake Video Detection: A Comprehensive Survey,https://doi.org/10.59628/jast.v4i7.3069
+v21cr2,74,Real-Time Browser-Based Phishing URL Detection with Low-Latency Transformer-Based Inference,https://doi.org/10.1109/eecsi71504.2026.11801658
+v21cr2,75,Audio Deepfake Detection Under Real-World Manipulations,https://doi.org/10.23919/ccictcps00010.2026.00103
+v21cr2,76,Enhancing Browser Security: A Real-Time NLP and Image-Based Threat Detection Approach,https://doi.org/10.1109/iccrtee64519.2025.11052962
+v21cr2,77,Hybrid Deep Learning-Powered Secure Browser Extension for Real-Time Malicious Website Detection,https://doi.org/10.1109/ic2nc67409.2025.11376549
+v21cr2,78,A Real-time Privacy Nutrition Label Browser Extension,https://doi.org/10.1145/3794786.3830768
+v21cr2,79,Intelligent Browser Extension for Real-Time Phishing Detection Using Hybrid Machine Learning Models,https://doi.org/10.70917/ijcisim-2026-2010
+v21cr2,80,Real-Time Deepfake System for Live Streaming,https://doi.org/10.1145/3512527.3531350
+v21cr2,81,Intelligent Browser-Extension For Real-Time Phishing Detection Using Hybrid Machine Learning Models,https://doi.org/10.47392/irjaem.2026.0348
+v21cr2,82,LW-DeepFakeNet: a lightweight time distributed CNN-LSTM network for real-time DeepFake video detection,https://doi.org/10.1007/s11760-023-02633-9
+v21cr2,83,Phish Detect-Real Time Phish Detecting Browser Extension,https://doi.org/10.1166/jctn.2020.8423
+v21cr2,84,A Lightweight Deep Learning Framework for Real-time Detection of Deepfake Medical Images,https://doi.org/10.1109/amathe65477.2025.11081304
+v21cr2,85,An Efficient Dilated CNN-Based Deepfake Detection Framework with Real-Time Web Deployment,https://doi.org/10.1109/ismartcomp69669.2026.11800837
+v21cr2,86,Enhancing Digital Media Authenticity with a Real-Time ResNeXt–LSTM Deepfake Detection Framework,https://doi.org/10.1109/iciet70550.2026.11712913
+v21cr2,87,Overview: Real-Time Protocols for Browser-Based Applications,https://doi.org/10.17487/rfc8825
+v21cr2,88,Real-Time Voice Liveliness Detection for Securing Voice Assistants from Deepfake Audio Attacks,https://doi.org/10.1109/icsc67292.2026.00009
+v21cr2,89,Real-Time Deepfake Detection via Frame-Level EfficientNet Ensemble and  Client–Server Deployment,https://doi.org/10.56726/irjmets87374
+v21cr2,90,Lightweight Deepfake Video Detection Using MobileNet and Bi-LSTM for Real-Time Applications,https://doi.org/10.5392/jkca.2026.26.01.001
+v21cr2,91,EAMNet-S: A Lightweight Attention-Based Framework for Real-Time Deepfake Liveness Detection,https://doi.org/10.1109/ciacon70148.2026.11689498
+v21cr2,92,Real-Time Deepfake Video Detection Using Mouth Spatial Artifact Analysis and Lightweight CNNs,https://doi.org/10.1109/amlds69611.2026.11724176
+v21cr2,93,Real-Time In-Browser Time Warping for Live Score Following,https://doi.org/10.17743/jaes.2022.0244
+v21cr2,94,Real-Time Spatio-Temporal Deepfake Detection for Live Biometric Authentication via EfficientNet-GRU,https://doi.org/10.59543/jidmis.v3.1250
+v21cr2,95,Transformer-Based Multi-Modal Architecture for Real-Time Deepfake Detection in Streaming Video,https://doi.org/10.55248/gengpi.07.1026.35029
+v21cr2,96,Real-Time Deepfake Detection via Frame-Level EfficientNet Ensemble and Client-Server Deployment,https://doi.org/10.21203/rs.3.rs-7949701/v1
+v21cr2,97,Real-Time Deepfake Video Detection using Machine Learning: A CNN-based Authentication Framework,https://doi.org/10.1109/icaiss61471.2025.11041947
+v21cr2,98,Hybrid CNN-LSTM Framework for Real-Time Deepfake Detection with Spatio-Temporal Analysis,https://doi.org/10.1109/spert67079.2025.11469733
+v21cr2,99,A Cross-Modal Neural Architecture for Real-Time Deepfake Detection to Mitigate Misinformation,https://doi.org/10.5750/ijme.v168ia6(s).2019
+v21cr2,100,Real-time detection of neurite outgrowth using microfluidic device,https://doi.org/10.1117/12.2018667
+v21cr2,101,Real-Time IoT Device Activity Detection in Edge Networks,https://doi.org/10.1007/978-3-030-02744-5_17
+v21cr2,102,Audiolyt: A Lightweight Real-Time Framework for Deepfake and Auto-Tuned Audio Detection,https://doi.org/10.1109/netact65906.2025.11187839
+v21cr2,103,AI-Enhanced Edge Device for Real-Time Snoring Detection,https://doi.org/10.60087/jaigs.v6i1.224
+v21cr2,104,A Spatial-Frequency Aware Multi-scale Fusion Network for Real-Time Deepfake Detection,https://doi.org/10.1007/978-981-95-5676-2_36
+v21cr2,105,Intelligent Edge Device for Real Time Cardiac Arrhythmia Detection,https://doi.org/10.55041/ijsrem57447
+v21cr2,106,Browser-Based Collaborative Modeling in Near Real-Time,https://doi.org/10.4108/icst.collaboratecom.2013.254111
+v21cr2,107,Cross-Browser Real-Time Phishing Website Detection Framework Using Behavioral Analysis and Machine Learning,https://doi.org/10.59256/indjcst.20260502010
+v21cr2,108,PhishShield: A Client-Side AI/ML Powered Browser Extension For Real-Time Phishing Detection,https://doi.org/10.2139/ssrn.6981428
+v21cr2,109,SafeURL_AI_Extension: An Intelligent Browser Extension for Real-Time Detection of Malicious and Phishing Content,https://doi.org/10.48175/ijarsct-29686
+v21cr2,110,Towards Lightweight On-Device Audio Deepfake Detection Using Squeezeformers,https://doi.org/10.1007/978-3-032-20732-6_24
+v21cr2,111,Real Appearance Modeling for More General Deepfake Detection,https://doi.org/10.1007/978-3-031-72943-0_23
+v21cr2,112,Learning Real Facial Concepts for Independent Deepfake Detection,https://doi.org/10.24963/ijcai.2025/177
+v21cr2,113,DriveSafe-AI: A Real-Time Browser-Based System for Driver Drowsiness and Distraction Detection,https://doi.org/10.22214/ijraset.2026.77977
+v21cr2,114,PhishNet: a browser-based extension for real-time detection leveraging aggregated URL blacklist APIs,https://doi.org/10.1049/icp.2026.2047
+v21cr2,115,DeepFake Video Detection: A Time-Distributed Approach,https://doi.org/10.1007/s42979-020-00225-9
+v21cr2,116,Real And Deepfake Image Similarity Detection Using Transformers,https://doi.org/10.2991/978-94-6463-858-5_28
+v21cr2,117,"Digital Footprint Detection: A Client-Side Browser Security Framework for Real-Time Tracker Auditing, Device Fingerprint Mitigation, and Dynamic Privacy Risk Assessment",https://doi.org/10.22214/ijraset.2026.85167
+v21cr2,118,Deepfake Shield: A Hybrid System for Real-Time Detection of Synthetic Media Using AI,https://doi.org/10.1109/icitiit68860.2026.11499490
+v21cr2,119,Towards browser-based real-time CGH computation using WebGPU,https://doi.org/10.1364/dh.2026.tu4a.15
+v21cr2,120,Benchmarking Vision Transformers Against Traditional Architectures: a Systematic Analysis for Real-Time Deepfake Detection,https://doi.org/10.1109/icmi65310.2025.11141063
+v21cr2,121,Robust Deepfake Detection Through the Ai-Guard Mobile App for Real-Time Image Identification,https://doi.org/10.2139/ssrn.5343340
+v21cr2,122,A Lightweight CPU-Optimized Web Application for Real-Time Deepfake Detection using Deep Learning,https://doi.org/10.1109/airc69745.2026.11631402
+v21cr2,123,Hybrid deep learning architecture for real-time deepfake detection in WebRTC-based video platforms,https://doi.org/10.1007/s11760-026-05275-9
+v21cr2,124,DeepFakeGuard: Real-Time Deepfake Video Detection Leveraging Celeb-DF Dataset and CNN-LSTM Framework,https://doi.org/10.1109/icoeca66273.2025.00133
+v21cr2,125,Deep Learning Methods for Real -Time Detection of Deepfake Faces in Images and Videos,https://doi.org/10.1109/mrie66930.2025.11156555
+v21cr2,126,Robust deepfake detection through the AI-Guard mobile app for Real-Time image identification,https://doi.org/10.1007/s42454-026-00089-z
+v21cr2,127,Fake-Mamba: Real-Time Speech Deepfake Detection Using Bidirectional Mamba as Self-Attention’s Alternative,https://doi.org/10.1109/asru65441.2025.11434679
+v21cr2,128,Real-Time Deepfake Detection Using a Hybrid MobileNet-LSTM Model for Enhanced Media Integrity,https://doi.org/10.2991/978-94-6463-866-0_79
+v21cr2,129,Real-Time Deepfake Detection on IoT Edge Devices via Lightweight CNN and WebRTC Integration,https://doi.org/10.1109/isncc70543.2026.11693890
+v21cr2,130,Real-time multimodal deepfake detection via CQT-based audio encoding and cross-attention fusion,https://doi.org/10.1007/s10772-026-10313-5
+v21cr2,131,"nodeGame: Real-time, synchronous, online experiments in the browser",https://doi.org/10.3758/s13428-016-0824-z
+v21cr2,132,Real-Time Deepfake Detection in Live Streams via Interpretable TCN and Quality-Aware Gating,https://doi.org/10.1109/bmsb69102.2026.11761009
+v21cr2,133,Real-time fire detection algorithm on low-power endpoint device,https://doi.org/10.21203/rs.3.rs-5088088/v1
+v21cr2,134,Lightweighted Real-Time Object Detection on a Custom Edge Device,https://doi.org/10.7840/kics.2024.49.10.1447
+v21cr2,135,Portable auricular device for real-time swallow and chew detection,https://doi.org/10.1515/cdbme-2016-0031
+v21cr2,136,Real-Time Inference Platform for Object Detection on Edge Device,https://doi.org/10.1109/itc-cscc58803.2023.10212984
+v21cr2,137,Niffler: Real-time Device-level Anomalies Detection in Smart Home,https://doi.org/10.1145/3586073
+v21cr2,138,Real Time Eye Blink Detection Method for Android Device Controlling,https://doi.org/10.1007/978-3-319-67994-5_8
+v21cr2,139,Performance analysis of real-time object detection on Jetson device,https://doi.org/10.1109/icis54925.2022.9882480
+v21cr2,140,Low-Power LoRa End-Device for Real-Time Direction Detection,https://doi.org/10.1109/icspis68676.2025.11551731
+v21cr2,141,Real-Time Traffic Risk Detection Model Using Smart Mobile Device,https://doi.org/10.3390/s18113686
+v21cr2,142,Real-Time Motorcyclist Helmet Detection using YOLOv8 on Edge Device,https://doi.org/10.1109/iciee63403.2024.10920426
+v21cr2,143,"SDRV: Real-Time On-Device Subtitles Detection, Recognition and Voicing",https://doi.org/10.1109/icasspw59220.2023.10192952
+v21cr2,144,Real-time browser-integrated phishing uniform resource locator detection via deep learning and fuzzy matching,https://doi.org/10.11591/eei.v14i6.10099
+v21cr2,145,Real-time fire detection algorithm on low-power endpoint device,https://doi.org/10.1007/s11554-024-01605-7
+v21cr2,146,Web-PAD: Real-Time JavaScript-Based MobileNetV3-rPPG Fusion for Browser-Native Facial Liveness Detection,https://doi.org/10.1109/i-smac65734.2025.11597776
+v21cr2,147,Real-Time Phishing URL Detection Using a Hybrid Stacking Ensemble: Gradio and Browser Extension Deployment,https://doi.org/10.22214/ijraset.2026.84746
+v21cr2,148,An Ensemble Machine Learning Scheme for Real-time Phishing URL Detection and Browser-Level Deployment,https://doi.org/10.56919/usci.2651.016
+v21cr2,149,Deepfake Detection,https://doi.org/10.21275/sr24606012528
+v21cr2,150,Deepfake detection,https://doi.org/10.36676/jmk.v5.i2.76
+v21cr2,151,Real-Time Parking Occupancy Detection using Motion Detection and Object Detection on Edge Device,https://doi.org/10.1109/siml61815.2024.10578218
+v21cr2,152,Deepfake Detection,https://doi.org/10.1145/3579987.3586562
+v21cr2,153,Deepfake Detection,https://doi.org/10.1145/3494109.3527197
+v21cr2,154,DeepFake Detection,https://doi.org/10.1007/978-981-16-7621-5_12
+v21cr2,155,Deepfake Detection,https://doi.org/10.2139/ssrn.5030191
+v21cr2,156,"Looks real, feels fake: conflict detection in deepfake videos",https://doi.org/10.1080/13546783.2024.2391794
+v21cr2,157,Real Face Foundation Representation Learning for Generalized Deepfake Detection,https://doi.org/10.2139/ssrn.4620605
+v21cr2,158,Assessment framework for deepfake detection in real-world situations,https://doi.org/10.1186/s13640-024-00621-8
+v21cr2,159,Deepfake Detection,https://doi.org/10.22214/ijraset.2026.81396
+v21cr2,160,Deepfake Detection,https://doi.org/10.1007/978-3-032-27163-1_3
+v21cr2,161,Real-Time Deepfake Image Generation Based on Stylegan2-ADA,https://doi.org/10.18280/ria.370216
+v21cr2,162,Real face foundation representation learning for generalized deepfake detection,https://doi.org/10.1016/j.patcog.2024.111299
+v21cr2,163,Real is not True: Backdoor Attacks Against Deepfake Detection,https://doi.org/10.1109/bigdia60676.2023.10429108
+v21cr2,164,Real-Time Multi-Modal Deepfake Detection Using Spatiotemporal Attention Networks and Cross-Domain Adversarial Training,https://doi.org/10.1109/icaft66710.2025.11452968
+v21cr2,165,Real-Time Face Transition using Deepfake Technology (Gan Model),https://doi.org/10.1109/raeeucci57140.2023.10134474
+v21cr2,166,Digital Realities in Cybersecurity: Advancing Image Processing Techniques for Deepfake Detection and Real-Time Defense,https://doi.org/10.1007/978-3-032-06662-6_3
+v21cr2,167,DeepSecure: An AI-Powered System for Real-Time Detection and Prevention of DeepFake Image Uploads,https://doi.org/10.5220/0013611600004664
+v21cr2,168,Advanced Plasmonic Resonance-enhanced Biosensor for Comprehensive Real-time Detection and Analysis of Deepfake Content,https://doi.org/10.1007/s11468-024-02407-0
+v21cr2,169,Enhancing Deepfake Detection Through Hybrid MobileNet-LSTM Model with Real-Time Image and Video Analysis,https://doi.org/10.22214/ijraset.2025.70664
+v21cr2,170,MDFF-Net++: A Compression-Aware Multimodal Deepfake Detection Framework for Real-Time Social-Media Streams,https://doi.org/10.1007/978-3-032-28924-7_10
+v21cr2,171,"A Multimodal Deep Learning Framework for Real-Time Deepfake Detection in Images, Videos, and Audio",https://doi.org/10.1109/icaft66710.2025.11452914
+v21cr2,172,Real-Time Deepfake Detection using a Hybrid MobileNet-LSTM Model For Image and Video Analysis,https://doi.org/10.1109/iccmc65190.2025.11140856
+v21cr2,173,Real-Time Deepfake Video Detection Using Eye Movement Analysis with a Hybrid Deep Learning Approach,https://doi.org/10.3390/electronics13152947
+v21cr2,174,Real-Time Deepfake Threat Detection: Benchmarking Lightweight Audio Forensics Against SOTA Video and Hybrid Architectures,https://doi.org/10.1109/airc69745.2026.11631362
+v21cr2,175,Research on Real-Time Deepfake Image Detection System Based on a Self-Supervised Learning Framework,https://doi.org/10.1109/iaecst64597.2024.11118130
+v21cr2,176,Enhancing Deepfake Detection through Hybrid MobileNet-LSTM Model with Real-Time Image and Video Analysis,https://doi.org/10.5220/0013930400004919
+v21cr2,177,Explainable Deepfake Detection: Integrating Grad-CAM with CNN-RNN Architecture for Real-Time Forensic Analysis,https://doi.org/10.36227/techrxiv.176471850.05490312/v1
+v21cr2,178,Enhancing Deepfake Detection Through Hybrid Mobilenet: LSTM Model with Real Time Image and Video Analysis,https://doi.org/10.1201/9781003598312-91
+v21cr2,179,PhishBlock: Real-Time Phishing Detection Browser Extension with Monitoring System Using Hybrid Datasets Machine Learning Models,https://doi.org/10.1109/cicn70047.2026.11594162
+v21cr2,180,Enhancing Deepfake Detection Through Hybrid MobileNet-LSTM Model with Real-Time Image and Video Analysis,https://doi.org/10.1109/icuis64676.2024.10867159
+v21cr2,181,MMDF-Net: A Multimodal Framework for Real-Time Deepfake Detection Using Visual and Audio Features,https://doi.org/10.1109/ecis65594.2025.11086877
+v21cr2,182,Web Browser History Detection as a Real-World Privacy Threat,https://doi.org/10.1007/978-3-642-15497-3_14
+v21cr2,183,Real Time Device Tracking System,https://doi.org/10.22214/ijraset.2026.80275
+v21cr2,184,Handheld real-time PCR device,https://doi.org/10.1039/c5lc01415h
+v21cr2,185,Evaluating two approaches for browser-based real-time multimedia communication,https://doi.org/10.1145/2428955.2428982
+v21cr2,186,Cross Device Real-Time Keyboard,https://doi.org/10.55041/ijsrem56953
+v21cr2,187,Real time chromametry measurement for food quality detection using mobile device,https://doi.org/10.1088/1757-899x/237/1/012024
+v21cr2,188,A Smart Multisensor Drowning Detection Device With Real-Time Alarm Function,https://doi.org/10.1109/jsen.2024.3518436
+v21cr2,189,Scalable Real-Time Phishing URL Detection Using Deep Learning: A Comparative Framework with Browser-Level Security,https://doi.org/10.17762/jidmis.v3.4660
+v21cr2,190,Smart Vision Device for Real-Time Detection of Stress and Threats,https://doi.org/10.1109/discover70666.2026.11766575
+v21cr2,191,Development of a Smart Wearable Device for Real-Time Activity Detection,https://doi.org/10.1109/iccc56324.2022.10065646
+v21cr2,192,Real Time Device Location Tracking,https://doi.org/10.55041/ijsrem61063
+v21cr2,193,Single channel wireless EEG device for real-time fatigue level detection,https://doi.org/10.1109/ijcnn.2015.7280817
+v21cr2,194,PhishGuard: A Hybrid NLP-Computer Vision Approach for Real-Time Phishing Detection in a Browser Extension,https://doi.org/10.1109/i3ctcon68242.2026.11507193
+v21cr2,195,"Adversarially Robust Real-Time Fake News Detection 
+Using RoBERTa with Continuous Learning and 
+Browser-Native Deployment",https://doi.org/10.20944/preprints202605.0899.v1
+v21cr2,196,PhishGuard: An AI-Powered Real-Time Phishing URL Detection System Using Ensemble Learning and Browser Integration,https://doi.org/10.1109/chandicon70877.2026.11767704
+v21cr2,197,A Lightweight Browser-Based Phishing Detection System Using an Optimized Homoglyph Map for Real-Time Protection,https://doi.org/10.1109/icera72709.2026.11666620
+v21cr2,198,An Edge Device for Real-Time Fake and Tampered Audio Detection,https://doi.org/10.55041/ijsrem67662
+v21cr2,199,COPS: A Compact On-Device Pipeline for Real-Time Smishing Detection,https://doi.org/10.1109/ccnc51664.2024.10454635
+v21cr2,200,A real-time pulse wave detection device basing on signal envelope,https://doi.org/10.1109/bmei.2012.6513187
+v21cr3,1,Weather warnings predict fall-related injuries among older adults,https://doi.org/10.1093/ageing/afu199
+v21cr3,2,Deepfake detection with and without content warnings,https://doi.org/10.1098/rsos.231214
+v21cr3,3,Narrative Intervention for Older Adults,https://doi.org/10.14251/jscm.2019.2.25
+v21cr3,4,Symposium Summary Warnings and Aging: What Warnings Designers do not know May Hurt Older Adults,https://doi.org/10.1177/154193120104502005
+v21cr3,5,Deepfake Detection With and Without Content Warnings,https://doi.org/10.31219/osf.io/cb7rw
+v21cr3,6,WARNINGS AND AGING: DESCRIBING THE RECEIVER CHARACTERISTICS OF OLDER ADULTS,https://doi.org/10.1201/9781482289688-43
+v21cr3,7,Physical Activity Intervention In Older Adults,https://doi.org/10.1249/01.mss.0000517820.25334.99
+v21cr3,8,Minimal intervention dentistry for older adults,https://doi.org/10.1038/s41415-019-0028-x
+v21cr3,9,Intervention Research With Minority Older Adults,https://doi.org/10.1177/0733464811416812
+v21cr3,10,Occupational Therapy Intervention Among Older Adults,https://doi.org/10.18502/jimc.v4i3.7221
+v21cr3,11,A PHOTOGRAPHY INTERVENTION FOR OLDER ADULTS,https://doi.org/10.1093/geroni/igx004.786
+v21cr3,12,Pain Intervention for Older Adults: Maximizing Effectiveness,https://doi.org/10.2217/pmt.15.15
+v21cr3,13,Nutraceutical Intervention Improves Older Adults' Cognitive Functioning,https://doi.org/10.1089/rej.2013.1477
+v21cr3,14,Pharmacologic Intervention for Osteoarthritis in Older Adults,https://doi.org/10.1016/j.cger.2010.03.008
+v21cr3,15,Spiritual Assessment and Intervention with Older Adults,https://doi.org/10.4324/9780203051160
+v21cr3,16,Nursing intervention in older adults with insomnia,https://doi.org/10.56294/saludcyt2024.1343
+v21cr3,17,Cognitive Training amongst Older Adults - An Intervention,https://doi.org/10.47814/ijssrr.v8i8.2900
+v21cr3,18,ALL-INCLUSIVE INTERVENTION MODEL FOR OLDER ADULTS,https://doi.org/10.1093/geront/gnv359.02
+v21cr3,19,Intervention Strategies for Older Adults with Diabetes,https://doi.org/10.4093/jkd.2012.13.1.52
+v21cr3,20,Lifestyle Intervention Improves Frail Older Adults’ Mobility,https://doi.org/10.1001/jama.2022.10376
+v21cr3,21,Using warnings to reduce categorical false memories in younger and older adults,https://doi.org/10.1080/09658211.2015.1059454
+v21cr3,22,Motor-Cognitive Intervention in Mexican Older Adults,https://doi.org/10.4236/health.2016.813137
+v21cr3,23,The role of warnings in younger and older adults’ retrieval-induced forgetting,https://doi.org/10.1080/13825585.2014.888390
+v21cr3,24,The effect of warnings on false memories in young and older adults,https://doi.org/10.3758/bf03194324
+v21cr3,25,Fluoroquinolone prescribing to older adults following FDA boxed warnings: a comparative analysis,https://doi.org/10.1017/ash.2026.10399
+v21cr3,26,DeepAware: Using Experiential Deepfake Simulations to Enhance Cybersecurity Awareness in Older Adults,https://doi.org/10.1145/3772318.3791492
+v21cr3,27,Credibility attacks do not enhance the impact of deepfake warnings,https://doi.org/10.1038/s41598-026-64243-y
+v21cr3,28,"Heat warnings, mortality, and hospital admissions among older adults in the United States",https://doi.org/10.1016/j.envint.2021.106834
+v21cr3,29,Towards Improvement of Heatwave Warnings for Older Adults: The Case of Queensland Australia,https://doi.org/10.1177/21501319241286584
+v21cr3,30,Prior knowledge involved in inferencing information from warnings for younger and older adults,https://doi.org/10.1179/1753807611y.0000000008
+v21cr3,31,Nursing intervention for physical mobility in older adults,https://doi.org/10.56294/saludcyt2024586
+v21cr3,32,EDUCATIONAL INTERVENTION AND FAMILY ASSESSMENT IN OLDER ADULTS,https://doi.org/10.34896/rsi.2023.76.11.001
+v21cr3,33,Effects of Eccentric Training Intervention in Older Adults,https://doi.org/10.31525/ct1-nct04099316
+v21cr3,34,An Integrated Dementia Intervention for Korean Older Adults,https://doi.org/10.3928/02793695-20100930-01
+v21cr3,35,Minimal intervention dentistry for partially dentate older adults,https://doi.org/10.1111/ger.12389
+v21cr3,36,Collaborative Care Intervention Following Injury in Older Adults,https://doi.org/10.1001/jamasurg.2024.1053
+v21cr3,37,Strength Training in Older Adults: An Empowering Intervention,https://doi.org/10.1249/01.mss.0000183373.95206.2f
+v21cr3,38,Effects of a forgiveness intervention for older adults.,https://doi.org/10.1037/a0031839
+v21cr3,39,Complex Percutaneous Coronary Intervention Outcomes in Older Adults,https://doi.org/10.1161/jaha.122.029057
+v21cr3,40,FUTURE CARE PLANNING INTERVENTION WITH RURAL OLDER ADULTS,https://doi.org/10.1093/geroni/igz038.1587
+v21cr3,41,Strength Training in Older Adults: An Empowering Intervention,https://doi.org/10.1016/s0162-0908(08)70453-7
+v21cr3,42,Prevention and Early Intervention Programs for Older Adults,https://doi.org/10.1093/oxfordhb/9780195399066.013.0026
+v21cr3,43,Prevention and Early Intervention Programs for Older Adults,https://doi.org/10.1093/oxfordhb/9780190088224.013.28
+v21cr3,44,Association between heat warnings and mortality among older adults in the United States,https://doi.org/10.1289/isee.2020.virtual.p-0387
+v21cr3,45,Nursing intervention for physical mobility in older adults,https://doi.org/10.56294/saludcyt2023517
+v21cr3,46,Interprofessional training on brief intervention for older adults,https://doi.org/10.1108/jmhtep-05-2014-0012
+v21cr3,47,Qigong as a Therapeutic Intervention With Older Adults,https://doi.org/10.1177/0898010104269313
+v21cr3,48,Structured Group Reminiscence: An Intervention for Older Adults,https://doi.org/10.3928/00220124-20091023-10
+v21cr3,49,IMPACT depression intervention “high value” in older adults,https://doi.org/10.2165/00151234-200604970-00009
+v21cr3,50,Evaluating a CBT-I Intervention in Older Adults,https://doi.org/10.1891/jdnp-2025-0076
+v21cr3,51,Most Successful Intervention Strategies for Abused Older Adults,https://doi.org/10.1300/j084v12n03_03
+v21cr3,52,Educational intervention in diabetic older adults of Jujuy,https://doi.org/10.56294/cid20212
+v21cr3,53,Effect of Cognitive-Linguistic Intervention in Older Adults,https://doi.org/10.21848/asr.2018.14.2.119
+v21cr3,54,The continued influence of AI-generated deepfake videos despite transparency warnings,https://doi.org/10.1038/s44271-025-00381-9
+v21cr3,55,Effects of dance intervention on frailty among older adults,https://doi.org/10.1016/j.archger.2019.104001
+v21cr3,56,Electronic Health Record Intervention and Deprescribing for Older Adults,https://doi.org/10.1001/jama.2025.26996
+v21cr3,57,Wii Fit Balance Intervention in Community-Dwelling Older Adults,https://doi.org/10.1089/g4h.2012.0043
+v21cr3,58,Rehabilitation agency of older adults in group-based intervention,https://doi.org/10.1080/11038128.2018.1424237
+v21cr3,59,Early intervention program tackles MH issues in older adults,https://doi.org/10.1002/mhw.33623
+v21cr3,60,Intervention Markers of Physical Activity Maintenance in Older Adults,https://doi.org/10.5993/ajhb.39.4.5
+v21cr3,61,Cognitive Intervention in Older Adults With Mild Cognitive Impairment,https://doi.org/10.1093/acrefore/9780190236557.013.446
+v21cr3,62,Kundalini Yoga Intervention Increases Hippocampal Volume in Older Adults,https://doi.org/10.4103/ijoy.ijoy_25_22
+v21cr3,63,Art Therapy Intervention for Older Adults Residing in Institutions,https://doi.org/10.1080/01924788.2026.2753905
+v21cr3,64,Effectiveness of a smoking cessation intervention in older adults,https://doi.org/10.1111/j.1360-0443.2006.01647.x
+v21cr3,65,SENIOR CISE : A PRINT EXERCISE INTERVENTION FOR OLDER ADULTS,https://doi.org/10.1080/036012701317117938
+v21cr3,66,A perceived control intervention for at-risk older adults.,https://doi.org/10.1037//0882-7974.4.4.415
+v21cr3,67,A theatrical evidence-based cognitive intervention for older adults,https://doi.org/10.1386/dtr_00058_1
+v21cr3,68,Biobehavioral Intervention for Older Adults Coping with Essential Tremor,https://doi.org/10.1023/b:apbi.0000017864.06525.eb
+v21cr3,69,Effects of Exergames Intervention on Older Adults: A Review,https://doi.org/10.1007/978-3-031-06050-2_32
+v21cr3,70,A perceived control intervention for at-risk older adults.,https://doi.org/10.1037/0882-7974.4.4.415
+v21cr3,71,INCREASING OLDER ADULTS’ VITALITY THROUGH A PRIMARY CARE INTERVENTION,https://doi.org/10.1016/j.bjpt.2024.100758
+v21cr3,72,Gaming Activity Intervention for Fall Prevention in Older Adults,https://doi.org/10.1007/978-981-96-5495-6_37
+v21cr3,73,Hearing Intervention for Older Adults With Mild Cognitive Impairment,https://doi.org/10.1001/jamaneurol.2026.3395
+v21cr3,74,Electronic Health Record Intervention and Deprescribing for Older Adults,https://doi.org/10.1001/jama.2025.26967
+v21cr3,75,Effects of an eHealth Literacy Intervention for Older Adults,https://doi.org/10.2196/jmir.1880
+v21cr3,76,Mental Health Assessment and Therapeutic Intervention with Older Adults,https://doi.org/10.1093/geronj/40.3.394a
+v21cr3,77,Oral Care Intervention Older Adults With Dementia and Caregivers,https://doi.org/10.31525/ct1-nct04238520
+v21cr3,78,Educational intervention strategy on nutritional habits in older adults,https://doi.org/10.56294/piii2023124
+v21cr3,79,Intervention with older adults and the evaluation of outcome.,https://doi.org/10.1037/10050-003
+v21cr3,80,An Intervention to Help Older Adults Maintain Independence Safely,https://doi.org/10.1177/1074840712471900
+v21cr3,81,Project Roadmap: Reeducating Older Adults in Maintaining AIDS Prevention: A Secondary Intervention for Older HIV-Positive Adults,https://doi.org/10.1521/aeap.2010.22.2.138
+v21cr3,82,Effectiveness of a lifestyle intervention and a structured exercise intervention in older adults,https://doi.org/10.1016/j.ypmed.2008.02.017
+v21cr3,83,Do Content Warnings Help People Spot a Deepfake? Evidence from Two Experiments,https://doi.org/10.31219/osf.io/v4bf6
+v21cr3,84,"Stereotypes, Warnings, and Identity-Related Variables Influence Older Adults’ Susceptibility to Associative False Memory Errors",https://doi.org/10.1093/geront/gnx057
+v21cr3,85,Sleep and Suicide in Older Adults: An Opportunity for Intervention,https://doi.org/10.1016/j.clinthera.2016.09.015
+v21cr3,86,HOLISTIC WELLNESS COACHING INTERVENTION FOR OLDER ADULTS IN RESIDENTIAL COMMUNITIES,https://doi.org/10.1093/geroni/igac059.1165
+v21cr3,87,Physical Activity Intervention for Osteoporosis Prevention in Black Older Adults,https://doi.org/10.1096/fasebj.24.1_supplement.213.6
+v21cr3,88,CURRENT DEVELOPMENTS IN SUICIDE INTERVENTION AND PREVENTION AMONG OLDER ADULTS,https://doi.org/10.1093/geront/gnv521.01
+v21cr3,89,Effects of a Healthy Aging Intervention Program on Older Adults,https://doi.org/10.1016/j.gerinurse.2007.11.018
+v21cr3,90,Physical Functionality in Older Adults Through Interactive Digital TV Intervention,https://doi.org/10.1007/978-3-031-70439-0_4
+v21cr3,91,Behavioral Activation With Older Adults: A Quality of Life Intervention,https://doi.org/10.1037/e689072007-001
+v21cr3,92,Online Dizziness Intervention for Older Adults: A Randomised Controlled Trial,https://doi.org/10.1186/isrctn86912968
+v21cr3,93,Photovoice: A Research Method and Intervention to Engage Older Adults,https://doi.org/10.3928/00989134-20180614-07
+v21cr3,94,When touch matters: An affective tactile intervention for older adults,https://doi.org/10.1111/j.1447-0594.2012.00836.x
+v21cr3,95,Education intervention for older adults with osteoporosis: a systematic review,https://doi.org/10.1007/s00198-019-05166-5
+v21cr3,96,Framework to Classify Physical Activity Intervention Studies for Older Adults,https://doi.org/10.1249/tjx.0000000000000230
+v21cr3,97,Evaluation of a Virtual Group Gratitude Intervention for Older Adults,https://doi.org/10.1007/s10902-026-01046-y
+v21cr3,98,THERANAP: AN EDUCATIONAL SLEEP HEALTH INTERVENTION FOR FRAIL OLDER ADULTS,https://doi.org/10.1093/geroni/igad104.3670
+v21cr3,99,EFFECT OF COGNITIVE BEHAVIORAL INTERVENTION ON EXERCISE IN OLDER ADULTS.,https://doi.org/10.1519/00139143-200124010-00013
+v21cr3,100,A FALL RISK REDUCTION INTERVENTION FOR COMMUNITY-DWELLING OLDER ADULTS.,https://doi.org/10.1519/00139143-200124030-00029
+v21cr3,101,Behavioral Intervention for Lower Urinary Tract Symptoms in Older Adults,https://doi.org/10.1007/978-1-4939-4928-1_11
+v21cr3,102,Mall Walking: An Effective Mental Health Intervention for Older Adults,https://doi.org/10.3928/0279-3695-19960801-16
+v21cr3,103,A Systemic Review of depressive intervention for the older adults,https://doi.org/10.1002/alz.069194
+v21cr3,104,Community-dwelling older adults’ experience with an educative nutritional intervention,https://doi.org/10.4017/gt.2020.19.s.69965
+v21cr3,105,Dual-Process Bereavement Group Intervention (DPBGI) for Widowed Older Adults,https://doi.org/10.1093/geront/gny095
+v21cr3,106,Development of an Assistive Technology Intervention for Community Older Adults,https://doi.org/10.1080/02703181.2017.1283656
+v21cr3,107,PERIPROCEDURAL COMPLICATIONS IN OLDER ADULTS RECEIVING COMPLEX PERCUTANEOUS CORONARY INTERVENTION,https://doi.org/10.1016/s0735-1097(23)01525-5
+v21cr3,108,Weight Loss through Lifestyle Intervention Improves Mobility in Older Adults,https://doi.org/10.1093/geront/gnab048
+v21cr3,109,An Intervention-Focused Model for Understanding Fulfillment Among Older Adults,https://doi.org/10.1093/geroni/igaf122.3703
+v21cr3,110,Perceptions of a Community-Based Yoga Intervention for Older Adults,https://doi.org/10.1080/01924788.2011.574256
+v21cr3,111,LONELINESS AND OLDER ADULTS: RESULTS FROM A COMMUNITY-BASED INTERVENTION,https://doi.org/10.1093/geroni/igad104.1380
+v21cr3,112,Reminiscence Intervention Using Music for Older Adults: A Scoping Review,https://doi.org/10.31888/jkgs.2024.44.6.803
+v21cr3,113,A behavioral intervention can decrease asthma exacerbations in older adults,https://doi.org/10.1016/j.anai.2019.12.015
+v21cr3,114,ASSESSING BALANCE INTERVENTION OUTCOMES IN OLDER ADULTS WITH HEARING LOSS,https://doi.org/10.1093/geroni/igad104.2274
+v21cr3,115,Untargeted Metabolomic Assay of Prefrail Older Adults after Nutritional Intervention,https://doi.org/10.3390/metabo12050378
+v21cr3,116,"Reducing falls through a multifactorial intervention in frail older
+                        adults.",https://doi.org/10.5334/ijic.icic21148
+v21cr3,117,A Soft Robotic Intervention for Gait Enhancement in Older Adults,https://doi.org/10.1109/tnsre.2021.3109729
+v21cr3,118,Self-Efficacy Intervention Effect on Physical Activity in Older Adults,https://doi.org/10.1177/0193945903259350
+v21cr3,119,Early Intervention in Older Adults – A Focus on Alzheimer's Dementia,https://doi.org/10.1002/9781118557174.ch10
+v21cr3,120,Music Intervention for older adults: Evidence Map of Systematic Reviews,https://doi.org/10.1097/md.0000000000036016
+v21cr3,121,A Multimodal Exercise Intervention Improves Cognitive Function In Older Adults,https://doi.org/10.1249/01.mss.0001058008.33067.38
+v21cr3,122,Multiuser Exercise-Based Telerehabilitation Intervention for Older Adults with Frailty,https://doi.org/10.20944/preprints202511.1943.v1
+v21cr3,123,Exercise intervention for the risk of falls in older adults,https://doi.org/10.1097/md.0000000000024548
+v21cr3,124,A-03Differential Encoding Strategies Following Cognitive Intervention in Older Adults,https://doi.org/10.1093/arclin/acx076.3
+v21cr3,125,Older Adults’ Experiences in a Web-Based Intervention for Loneliness,https://doi.org/10.1177/23337214231163004
+v21cr3,126,Multicultural Counseling With Older Adults : Considerations for Intervention and Assessment,https://doi.org/10.4135/9781506304458.n38
+v21cr3,127,Cork Older Adult Intervention Project: Outcomes of a gestalt therapy group with older adults,https://doi.org/10.1080/0951507031000152641
+v21cr3,128,Cork Older Adult Intervention Project: outcomes of a gestalt therapy group with older adults,https://doi.org/10.1080/09515070302758
+v21cr3,129,When fakes feel real: behavioral and neural mechanisms of deepfake hyperrealism in younger and older adults,https://doi.org/10.1093/scan/nsag086
+v21cr3,130,Optimizing Dual Antiplatelet Therapy After Percutaneous Coronary Intervention in Older Adults,https://doi.org/10.1001/jamanetworkopen.2024.6951
+v21cr3,131,"Nutrition Intervention for Undernourished Older Adults amid the
+COVID-19 Pandemic",https://doi.org/10.2174/1573401318666220525160239
+v21cr3,132,Development and evaluation of the positive psychology intervention for older adults,https://doi.org/10.1080/17439760.2014.888577
+v21cr3,133,Readiness of Older Adults to Stop Smoking in a Televised Intervention,https://doi.org/10.1177/089826439500700106
+v21cr3,134,MOBILITY AND PHYSICAL ACTIVITY IN OLDER ADULTS: OBSERVATIONAL AND INTERVENTION RESEARCH,https://doi.org/10.1093/geroni/igz038.1605
+v21cr3,135,Keeping Your Glass Half Full: Cognitive Strategy Intervention for Older Adults,https://doi.org/10.1177/23337214221089178
+v21cr3,136,Implementing a Digital Physical Activity Intervention for Older Adults: Qualitative Study,https://doi.org/10.2196/64953
+v21cr3,137,"Uses of Guardianship as a Protective Intervention for Frail, Older Adults",https://doi.org/10.1300/j084v02n03_04
+v21cr3,138,Changes in Decision-Making Capacity in Older Adults: Assessment and Intervention,https://doi.org/10.1001/jama.2009.145
+v21cr3,139,202 The effect of a physical activity intervention for older adults,https://doi.org/10.1016/s1440-2440(07)70209-8
+v21cr3,140,Health Promotion Intervention for Older Adults Living Alone: A Systematic Review,https://doi.org/10.14519/kjot.2023.31.4.09
+v21cr3,141,mHealth Assessment and Intervention of Depression and Anxiety in Older Adults,https://doi.org/10.1097/hrp.0000000000000255
+v21cr3,142,Randomized trial of a pharmacy intervention for older adults with cancer.,https://doi.org/10.1200/jco.2018.36.15_suppl.10012
+v21cr3,143,Prioritizing Patient Perspectives When Designing Intervention Studies for Homeless Older Adults,https://doi.org/10.1177/1049731521995558
+v21cr3,144,A bone health intervention for older adults living in residential settings,https://doi.org/10.1002/nur.20162
+v21cr3,145,Effects of a Group-based Physical Activity Intervention in Older Adults,https://doi.org/10.14485/hbpr.5.3.2
+v21cr3,146,The Role of Physical Activity in Older Adults and Practical Intervention,https://doi.org/10.36518/2689-0216.1352
+v21cr3,147,Effects of a Personalized Music Intervention Among Older Adults with Dementia,https://doi.org/10.1016/j.jamda.2015.12.079
+v21cr3,148,Group music training as a multimodal cognitive intervention for older adults.,https://doi.org/10.1037/pmu0000239
+v21cr3,149,SELF-ADMINISTRATED ELDER ABUSE INTERVENTION FOR OLDER ADULTS WITH COGNITIVE IMPAIRMENT,https://doi.org/10.1093/geroni/igac059.1673
+v21cr3,150,CHARACTERISTICS OF HOSPITALIZED OLDER ADULTS WITH RECURRENT CLOSTRIDIUM DIFFICILE: INTERVENTION OPPORTUNITIES,https://doi.org/10.1093/geroni/igz038.1677
+v21cr3,151,Practical non-pharmacological intervention approaches for sleep problems among older adults,https://doi.org/10.1016/j.gerinurse.2018.02.002
+v21cr3,152,FRAILTY IN OLDER ADULTS: INNOVATIVE PERSPECTIVES ON EARLY DETECTION AND INTERVENTION,https://doi.org/10.1093/geroni/igx004.398
+v21cr3,153,Supplemental Material for Effects of a Forgiveness Intervention for Older Adults,https://doi.org/10.1037/a0031839.supp
+v21cr3,154,Physical activity and cognitive function among older adults: Evidence and Intervention,https://doi.org/10.1093/geroni/igaf122.2226
+v21cr3,155,Consideration of Memory Functioning in Health Care Intervention With Older Adults,https://doi.org/10.1201/b12459-9
+v21cr3,156,Preventing Harms for Exercise Intervention Among Older Adults in the Community,https://doi.org/10.31436/ijcs.v4i2.208
+v21cr3,157,Milk intervention to improve muscle function and exercise in older adults,https://doi.org/10.1186/isrctn13398279
+v21cr3,158,Effect of Nursing Intervention on Weight Loss of Obese Older Adults,https://doi.org/10.21608/asalexu.2019.206574
+v21cr3,159,Post-Disaster Crisis Intervention with Older Adults in Public Housing Communities,https://doi.org/10.1080/713638932
+v21cr3,160,Acceptability of a sitting reduction intervention for older adults with obesity,https://doi.org/10.1186/s12889-018-5616-1
+v21cr3,161,Intervention-induced Enhancement in Intrinsic Brain Activity in Healthy Older Adults,https://doi.org/10.1016/j.brs.2015.01.320
+v21cr3,162,Effects of 1 Year of Lifestyle Intervention on Institutionalized Older Adults,https://doi.org/10.3390/ijerph18147612
+v21cr3,163,Lay Health Worker–Led Symptom Intervention for Older Adults With Cancer,https://doi.org/10.1001/jama.2026.2851
+v21cr3,164,PROMOTING PHYSICAL ACTIVITY IN A SMOKING CESSATION INTERVENTION FOR OLDER ADULTS,https://doi.org/10.1097/00005768-200305001-01219
+v21cr3,165,Effect of Life Review Intervention on Psychosocial Outcomes Among Older Adults,https://doi.org/10.21608/ejhc.2021.222441
+v21cr3,166,Individual Responsiveness to Physical Exercise Intervention in Acutely Hospitalized Older Adults,https://doi.org/10.3390/jcm9030797
+v21cr3,167,Using a Gratitude Intervention to Enhance Well-Being in Older Adults,https://doi.org/10.1007/s10902-014-9542-3
+v21cr3,168,"Dyadic, Self-Administered Cognitive Intervention for Healthy Older Adults: Participants’ Perspectives",https://doi.org/10.1080/01924788.2019.1673115
+v21cr3,169,Frail older adults’ perceptions of an in-hospital structured exercise intervention,https://doi.org/10.1016/j.physio.2017.04.002
+v21cr3,170,Critically Ill Older Adults’ Representation in Intervention Trials: A Systematic Review,https://doi.org/10.1097/cce.0000000000001107
+v21cr3,171,Allostatic Load Following Short-Term Intervention: Cognition in Older Hypertensive Adults,https://doi.org/10.1093/geroni/igab046.3664
+v21cr3,172,Survey and intervention study on the health status of older adults,https://doi.org/10.1186/isrctn17889491
+v21cr3,173,FACILITATING ACTIVE AGEING: A SOCIAL WORK INTERVENTION WITH INSTITUTIONALISED OLDER ADULTS,https://doi.org/10.15270/60-2-1295
+v21cr3,174,Digital Storytelling as an Intervention for Older Adults: A Scoping Review,https://doi.org/10.3390/ijerph20021344
+v21cr3,175,E-HEALTH INTERVENTION FOR INTERGENERATIONAL CAREGIVERS OF CHRONICALLY ILL OLDER ADULTS,https://doi.org/10.1093/geroni/igx004.562
+v21cr3,176,Mild Exercise Intervention Enhances Hippocampal Neuroplasticity And Memory In Older Adults,https://doi.org/10.1249/01.mss.0001161364.48225.e9
+v21cr3,177,Internet Mindfulness Meditation Intervention (IMMI) Improves Depression Symptoms in Older Adults,https://doi.org/10.3390/medicines5040119
+v21cr3,178,Ethics in Evaluating a Sociotechnical Intervention With Socially Isolated Older Adults,https://doi.org/10.1177/1049732315570136
+v21cr3,179,Videogame and Computer Intervention Effects on Older Adults' Mental Rotation Performance,https://doi.org/10.1089/g4h.2020.0128
+v21cr3,180,Shorter Dual Antiplatelet Therapy for Older Adults After Percutaneous Coronary Intervention,https://doi.org/10.1001/jamanetworkopen.2024.4000
+v21cr3,181,PROMOTING VOLUNTEERING AMONG OLDER ADULTS IN HONG KONG: AN INTERVENTION STUDY,https://doi.org/10.1093/geroni/igy031.3618
+v21cr3,182,An Asthma Self-Management Intervention Can Improve Outcomes for Older Adults,https://doi.org/10.1016/j.jaci.2011.12.478
+v21cr3,183,Using a Healing Touch Intervention in Older Adults With Persistent Pain,https://doi.org/10.1177/0898010112440884
+v21cr3,184,Physical Activity Intervention for Leisure-Time Activity Levels Among Older Adults,https://doi.org/10.1001/jamanetworkopen.2023.33195
+v21cr3,185,Intervention strategies for ego-integrity among older adults: A scoping review,https://doi.org/10.1016/j.gerinurse.2025.103702
+v21cr3,186,Transforming children’s perception of older adults: Impact of an intervention program,https://doi.org/10.1080/03601277.2025.2465289
+v21cr3,187,An Arts Intervention for Older Adults Living in Subsidized Retirement Homes,https://doi.org/10.1080/13825580802233400
+v21cr3,188,TABLET-BASED TECHNOLOGY INTERVENTION TO IMPROVE OUTCOMES IN HOSPITALIZED OLDER ADULTS,https://doi.org/10.1093/geroni/igx004.5040
+v21cr3,189,High-Speed Cycling Intervention Improves Rate-Dependent Mobility in Older Adults,https://doi.org/10.1249/mss.0000000000001069
+v21cr3,190,RANDOMIZED CONTROLLED TRIAL OF LAY-DELIVERED INTERVENTION FOR DEPRESSED OLDER ADULTS,https://doi.org/10.1093/geroni/igad104.1342
+v21cr3,191,Trial to Test Effectiveness of Depression Intervention for Mistreated Older Adults,https://doi.org/10.31525/ct1-nct04258579
+v21cr3,192,Resourcefulness Training Intervention: Assessing Critical Parameters from Relocated Older Adults’ Perspectives,https://doi.org/10.3109/01612840.2012.664802
+v21cr3,193,Community intervention to increase neighborhood social network among Japanese older adults,https://doi.org/10.1111/ggi.13208
+v21cr3,194,Video Intervention and Goals-of-Care Documentation in Hospitalized Older Adults,https://doi.org/10.1001/jamanetworkopen.2023.32556
+v21cr3,195,Applying the Systolic Blood Pressure Intervention Trial Results to Older Adults,https://doi.org/10.1111/jgs.14681
+v21cr3,196,Promoting EXERCISE BEHAVIOR in Older Adults: USING A COGNITIVE BEHAVIORAL INTERVENTION,https://doi.org/10.3928/0098-9134-20040401-10
+v21cr3,197,Physical-exercise intervention effective in frail older adults with heart failure,https://doi.org/10.1038/s43587-023-00375-4
+v21cr3,198,Effects of a Virtual Reality Assisted Mindfulness Intervention in Older Adults,https://doi.org/10.1016/j.jagp.2022.12.184
+v21cr3,199,QUALITATIVE PERCEPTIONS OF UNDERVACCINATED OLDER ADULTS AND POTENTIAL AVENUES FOR INTERVENTION,https://doi.org/10.1093/geroni/igae098.2475
+v21cr3,200,A Cost Analysis of a Physical Activity Intervention for Older Adults,https://doi.org/10.1123/jpah.6.6.767
+v21vip0,1,基于多模态自适应融合的短视频虚假新闻检测,https://www.cqvip.com/doc/journal/7113243690
+v21vip0,2,一种缺失模态下的多模态短视频虚假新闻检测方法,https://www.cqvip.com/doc/patent/00029HCIMND86JLV69CG8JKP9Y
+v21vip0,3,基于多智能体协作调查的短视频虚假新闻检测方法,https://www.cqvip.com/doc/patent/00029HCIMND87J9X6NBO9J0P9Y
+v21vip0,4,一种基于社会背景的虚假短视频新闻检测方法及系统,https://www.cqvip.com/doc/patent/00029HCIMND89JV0MDCG6JOP9Y
+v21vip0,5,基于社会背景的短视频新闻检测模型设计,https://www.cqvip.com/doc/journal/7201997200
+v21vip0,6,面向短视频平台的AIGC虚假内容检测研究,https://www.cqvip.com/doc/journal/7204595502
+v21vip0,7,视频虚假新闻检测:方法、挑战与可解释性研究,https://www.cqvip.com/doc/journal/7203448153
+v21vip0,8,短视频传播时代虚假新闻生产分析与治理策略,https://www.cqvip.com/doc/journal/7105797403
+v21vip0,9,短视频平台虚假新闻现状浅析及对策研究,https://www.cqvip.com/doc/journal/1000003997384
+v21vip0,10,基于特征增强的短视频假新闻检测方法研究,https://www.cqvip.com/doc/degree/00075JL1MLC84J50MJBO3K0IL9R
+v21vip0,11,新闻类网络短视频的编辑方法与创新,https://www.cqvip.com/doc/journal/7106376538
+v21vip0,12,资讯类短视频媒体新闻报道真实性的分析与反思——以“沸点视频”为例,https://www.cqvip.com/doc/journal/7109298894
+v21vip0,13,利用短视频提升新闻舆论传播效果的策略分析,https://www.cqvip.com/doc/journal/1000004318571
+v21vip0,14,新闻短视频的生产与秩序:从赋权到规约,https://www.cqvip.com/doc/journal/7111030039
+v21vip0,15,短视频新闻的特点、问题及提升策略,https://www.cqvip.com/doc/journal/7107077836
+v21vip0,16,基于传播意图特征的虚假新闻检测方法综述,https://www.cqvip.com/doc/journal/7107691583
+v21vip0,17,新媒体语境下新闻短视频的伦理失范现象分析,https://www.cqvip.com/doc/journal/7202324677
+v21vip0,18,社交媒体虚假短视频的视觉模态传播研究,https://www.cqvip.com/doc/journal/7110598749
+v21vip0,19,短视频平台的新闻生产逻辑与传播伦理,https://www.cqvip.com/doc/journal/7203540201
+v21vip0,20,短视频新闻传播中的情绪诱导及风险规避,https://www.cqvip.com/doc/journal/7202788274
+v21vip1,1,基于深度学习的老年人摔倒行为识别方法,https://www.cqvip.com/doc/journal/7200967912
+v21vip1,2,老年友好语境下深度伪造信息传播治理框架构建研究,https://www.cqvip.com/doc/journal/7203055584
+v21vip1,3,基于可穿戴健康数据的社区老年人步态异常识别与智慧运动干预路径研究,https://www.cqvip.com/doc/journal/1000004716632
+v21vip1,4,基于深度学习声音识别技术的老年听障人群无障碍交互产品设计策略研究,https://www.cqvip.com/doc/journal/7113515207
+v21vip1,5,老年人健康保障的群体差异及政策启示——基于中国老年健康影响因素跟踪调查和30位老人的深度访谈,https://www.cqvip.com/doc/journal/7103139048
+v21vip1,6,基于深度学习的老年人骨架行为识别研究,https://www.cqvip.com/doc/degree/00075JL1MLCO4JH06FCO6K0IL9R
+v21vip1,7,人工智能时代老年人的数字受骗风险:演进机理、生成逻辑与治理路径,https://www.cqvip.com/doc/journal/7204981497
+v21vip1,8,基于深度学习的老年糖尿病饮食健康APP设计研究,https://www.cqvip.com/doc/journal/7202185031
+v21vip1,9,基于计算机视觉与语音识别的老年智能辅助系统的研究,https://www.cqvip.com/doc/journal/7203397673
+v21vip1,10,基于深度残差网络的老年人情绪识别系统,https://www.cqvip.com/doc/degree/00075JL1MLDG0JP0MLCG9K0IL9R
+v21vip1,11,老年人密集场所公共安全治理的困境破解与实践路径,https://www.cqvip.com/doc/journal/7202670972
+v21vip1,12,基于多模态数据的老年人居家健康风险识别与预警策略,https://www.cqvip.com/doc/conference/00090HCH553O7JP0MFDO4JP1MJDO8JDZ
+v21vip1,13,宁夏农村老年人多维健康贫困状况研究,https://www.cqvip.com/doc/journal/7200368740
+v21vip1,14,基于图像识别技术的老年人跌倒居家环境风险评估,https://www.cqvip.com/doc/degree/00075JL1MLC87J9XMJC86K0IL9R
+v21vip1,15,基于深度学习的老年人跌倒检测算法,https://www.cqvip.com/doc/degree/00075JL1MLCG2JV06BC02K0IL9R
+v21vip1,16,基于轻量化卷积神经网络的老年人面部微表情识别方法研究,https://www.cqvip.com/doc/journal/7202973509
+v21vip1,17,基于MiniVGG混合模型的深度伪造人脸识别技术研究,https://www.cqvip.com/doc/journal/7202021216
+v21vip1,18,基于动态影像深度学习的老年人跌倒检测探索研究,https://www.cqvip.com/doc/journal/7107497148
+v21vip1,19,公平和可达:南京市老年人15分钟生活圈评估体系研究,https://www.cqvip.com/doc/journal/7203725275
+v21vip1,20,老年人可穿戴心电监测设备持续使用影响因素组态分析——基于扎根理论和fsQCA的实证研究,https://www.cqvip.com/doc/journal/7202754006
+v21vip2,1,虚假短视频多模态内容语义操纵对用户信任的影响研究,https://www.cqvip.com/doc/journal/7200346136
+v21vip2,2,基于多模态自适应融合的短视频虚假新闻检测,https://www.cqvip.com/doc/journal/7113243690
+v21vip2,3,一种基于多模态特征自适应融合的虚假短视频信息检测方法,https://www.cqvip.com/doc/patent/00029HCIMND87ILWMHBO8J4P9Y
+v21vip2,4,虚假短视频多模态内容结构操纵对用户分享意愿的影响——基于混合方法的研究,https://www.cqvip.com/doc/journal/7202401711
+v21vip2,5,社交媒体虚假短视频的视觉模态传播研究,https://www.cqvip.com/doc/journal/7110598749
+v21vip2,6,楚门的世界:短视频虚假信息多模态特征及其传播效果,https://www.cqvip.com/doc/journal/7202676613
+v21vip2,7,针对短视频虚假信息的多模态检测与深度伪造取证方法研究,https://www.cqvip.com/doc/degree/00075JL1MLC83JPX6JBG6K0IL9R
+v21vip2,8,深度多模态不确定度的短视频事件检测方法,https://www.cqvip.com/doc/journal/7111926091
+v21vip2,9,面向短视频平台的AIGC虚假内容检测研究,https://www.cqvip.com/doc/journal/7204595502
+v21vip2,10,基于多模态语义一致性的短视频事件检测研究,https://www.cqvip.com/doc/degree/00075JL1MLC88J5XMBDG3K0IL9R
+v21vip2,11,基于高阶多模态特征表示学习的短视频事件检测研究,https://www.cqvip.com/doc/degree/00075JL1MLD83IP06LD03K0IL9R
+v21vip2,12,基于社会背景的短视频新闻检测模型设计,https://www.cqvip.com/doc/journal/7201997200
+v21vip2,13,基于视觉语言大模型的多模态虚假新闻检测,https://www.cqvip.com/doc/journal/7204686261
+v21vip2,14,多模态虚假信息检测综述,https://www.cqvip.com/doc/journal/7204658345
+v21vip2,15,融合语义聚类与Haar小波频域的多模态虚假新闻检测方法,https://www.cqvip.com/doc/journal/7203498546
+v21vip2,16,一种基于大语言模型跨模态推理的虚假短视频检测方法及装置,https://www.cqvip.com/doc/patent/00029HCIMND88J1VMLCO2IKP9Y
+v21vip2,17,短视频视听感官陷阱:虚假信息采纳意愿的影响机制,https://www.cqvip.com/doc/journal/7202679176
+v21vip2,18,基于多模态融合的虚假新闻检测系统的研究与实现,https://www.cqvip.com/doc/degree/00075JL1MLCG9JVXMJCO3K0IL9R
+v21vip2,19,面向短视频的深度多模态增强表示学习及其应用研究,https://www.cqvip.com/doc/degree/00075JL1MLD01J9X6NC06K0IL9R
+v21vip2,20,一种缺失模态下的多模态短视频虚假新闻检测方法,https://www.cqvip.com/doc/patent/00029HCIMND86JLV69CG8JKP9Y
+v21gh1,1,edgeteamdan/HughKnew,https://github.com/edgeteamdan/HughKnew
+v21gh1,2,KushalpNamadari/Audio-Deepfake-detection-,https://github.com/KushalpNamadari/Audio-Deepfake-detection-
+v21gh1,3,JunKeat-alt/Deeptection,https://github.com/JunKeat-alt/Deeptection
+v21gh1,4,devtyagihere/TrueLine,https://github.com/devtyagihere/TrueLine

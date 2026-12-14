@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SilverEye-Base · Training Research Console</title>
+<style>
+  :root {
+    /* Anthropic-inspired Warm Editorial Palette */
+    --bg-canvas: #F4F1EA;
+    --bg-surface: #FCFBF8;
+    --bg-subtle: #EDE8DC;
+    --bg-hover: #F7F4EC;
+    --border: #E2DDD0;
+    --border-strong: #CFC8B8;
+
+    --ink-primary: #141413;
+    --ink-secondary: #534F47;
+    --ink-muted: #847E73;
+
+    --terracotta: #D97757;
+    --terracotta-deep: #B8593B;
+    --terracotta-soft: rgba(217, 119, 87, 0.12);
+
+    --sage: #4C7A61;
+    --sage-soft: rgba(76, 122, 97, 0.12);
+    --slate: #44627B;
+    --slate-soft: rgba(68, 98, 123, 0.12);
+    --ochre: #B68336;
+    --crimson: #B84A39;
+
+    --font-serif: "Source Serif 4", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --font-mono: ui-monospace, "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+
+    --radius-lg: 16px;
+    --radius-md: 12px;
+    --radius-sm: 8px;
+    --shadow-sm: 0 1px 2px rgba(20, 20, 19, 0.04), 0 4px 16px rgba(20, 20, 19, 0.025);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg-canvas); color: var(--ink-primary); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+  body { line-height: 1.55; }
+
+  .container { max-width: 1260px; margin: 0 auto; padding: 32px 24px 56px; }
+
+  /* Editorial Header */
+  .masthead {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
+    gap: 20px; padding-bottom: 24px; border-bottom: 1px solid var(--border); margin-bottom: 28px;
+  }
+  .brand-eyebrow {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--terracotta-deep); margin-bottom: 6px; display: flex; align-items: center; gap: 8px;
+  }
+  .pulse-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--terracotta);
+    box-shadow: 0 0 0 0 rgba(217, 119, 87, 0.45); animation: pulse 2.2s infinite;
+  }
+  .pulse-dot.done { background: var(--sage); animation: none; box-shadow: none; }
+  .pulse-dot.error { background: var(--crimson); animation: none; }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(217, 119, 87, 0.45); }
+    70% { box-shadow: 0 0 0 8px rgba(217, 119, 87, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(217, 119, 87, 0); }
+  }
+  .title {
+    font-family: var(--font-serif); font-size: 32px; font-weight: 600; letter-spacing: -0.02em;
+    margin: 0; color: var(--ink-primary); line-height: 1.18;
+  }
+  .subtitle { font-size: 14px; color: var(--ink-secondary); margin-top: 6px; }
+
+  .header-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .pill-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px;
+    border-radius: 999px; font-size: 12px; font-weight: 500;
+    background: var(--bg-surface); border: 1px solid var(--border); color: var(--ink-secondary);
+  }
+  .pill.running { background: var(--terracotta-soft); border-color: rgba(217, 119, 87, 0.3); color: var(--terracotta-deep); }
+  .pill.done { background: var(--sage-soft); border-color: rgba(76, 122, 97, 0.3); color: var(--sage); }
+  .pill.error { background: rgba(184, 74, 57, 0.12); border-color: rgba(184, 74, 57, 0.3); color: var(--crimson); }
+  .btn-copy {
+    cursor: pointer; background: var(--ink-primary); color: #FAF8F4; border: none;
+    padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 500;
+    transition: opacity 0.15s ease;
+  }
+  .btn-copy:hover { opacity: 0.85; }
+  .meta-ts { font-size: 12px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+
+  /* Phase Pipeline Stepper */
+  .stepper-card {
+    background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+    padding: 20px 24px; margin-bottom: 24px; box-shadow: var(--shadow-sm);
+  }
+  .stepper-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
+  .stepper-title { font-size: 13px; font-weight: 600; color: var(--ink-secondary); letter-spacing: 0.02em; }
+  .stepper-pct { font-family: var(--font-serif); font-size: 22px; font-weight: 600; color: var(--ink-primary); font-variant-numeric: tabular-nums; }
+  .progress-track { width: 100%; height: 6px; background: var(--bg-subtle); border-radius: 999px; overflow: hidden; margin-bottom: 18px; }
+  .progress-fill { height: 100%; background: var(--terracotta); border-radius: 999px; transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+
+  .stages { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .stage-node {
+    padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border);
+    background: var(--bg-canvas); transition: all 0.2s ease;
+  }
+  .stage-node.active { background: var(--bg-surface); border-color: var(--terracotta); box-shadow: 0 0 0 3px var(--terracotta-soft); }
+  .stage-node.completed { background: #F1F5F2; border-color: rgba(76, 122, 97, 0.28); }
+  .stage-num { font-family: var(--font-mono); font-size: 11px; color: var(--ink-muted); }
+  .stage-node.active .stage-num { color: var(--terracotta-deep); font-weight: 600; }
+  .stage-node.completed .stage-num { color: var(--sage); font-weight: 600; }
+  .stage-name { font-size: 13px; font-weight: 600; color: var(--ink-primary); margin-top: 2px; }
+  .stage-sub { font-size: 11px; color: var(--ink-muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+  /* KPI Grid */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
+  .card {
+    background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+    padding: 20px 22px; box-shadow: var(--shadow-sm);
+  }
+  .card-label { font-size: 12px; font-weight: 500; color: var(--ink-muted); letter-spacing: 0.02em; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+  .kpi-val { font-family: var(--font-serif); font-size: 28px; font-weight: 600; color: var(--ink-primary); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .kpi-foot { font-size: 12px; color: var(--ink-secondary); margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .mini-bars { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  .mini-bar-row { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+  .mini-track { flex: 1; height: 5px; background: var(--bg-subtle); border-radius: 99px; overflow: hidden; }
+  .mini-fill { height: 100%; background: var(--terracotta); border-radius: 99px; transition: width 0.4s ease; }
+  .mini-fill.sage { background: var(--sage); }
+
+  /* Section Headings */
+  .section-head {
+    display: flex; justify-content: space-between; align-items: baseline; margin: 32px 0 14px;
+  }
+  .section-title { font-family: var(--font-serif); font-size: 20px; font-weight: 600; color: var(--ink-primary); margin: 0; }
+  .section-note { font-size: 12px; color: var(--ink-muted); }
+
+  /* Charts Grid */
+  .charts-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+  .chart-card {
+    background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+    padding: 20px 22px 16px; box-shadow: var(--shadow-sm); position: relative;
+  }
+  .chart-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+  .chart-title { font-size: 15px; font-weight: 600; color: var(--ink-primary); margin: 0; }
+  .chart-desc { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
+  .chart-badge {
+    font-family: var(--font-mono); font-size: 12px; font-weight: 600; padding: 3px 10px;
+    border-radius: 999px; background: var(--bg-subtle); color: var(--ink-primary); white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .chart-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--ink-secondary); margin-bottom: 10px; }
+  .leg-item { display: inline-flex; align-items: center; gap: 6px; }
+  .leg-swatch { width: 10px; height: 3px; border-radius: 2px; }
+  .canvas-box { position: relative; width: 100%; height: 220px; }
+  .canvas-box canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+  .tooltip {
+    position: absolute; pointer-events: none; opacity: 0; transition: opacity 0.12s ease;
+    background: rgba(20, 20, 19, 0.94); color: #FAF8F4; padding: 8px 11px;
+    border-radius: 8px; font-size: 12px; font-family: var(--font-mono);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16); z-index: 10; white-space: nowrap;
+  }
+
+  /* Tables (Academic Booktabs Style) */
+  .two-col { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; }
+  table.booktabs { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 4px; }
+  table.booktabs thead th {
+    font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--ink-muted); padding: 8px 10px; border-top: 1.5px solid var(--ink-primary);
+    border-bottom: 1px solid var(--border-strong); text-align: left;
+  }
+  table.booktabs tbody td {
+    padding: 9px 10px; border-bottom: 1px solid var(--border); color: var(--ink-secondary);
+    vertical-align: middle;
+  }
+  table.booktabs tbody tr:last-child td { border-bottom: 1.5px solid var(--ink-primary); }
+  table.booktabs td.key { color: var(--ink-primary); font-weight: 500; }
+  table.booktabs td.num { font-family: var(--font-mono); text-align: right; color: var(--ink-primary); font-variant-numeric: tabular-nums; }
+  table.booktabs tr.highlight td { background: var(--terracotta-soft); }
+
+  /* Console Drawer */
+  .console-card {
+    background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+    padding: 18px 22px; box-shadow: var(--shadow-sm);
+  }
+  .console-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .console-body {
+    font-family: var(--font-mono); font-size: 12px; line-height: 1.65;
+    background: #F6F3EC; border: 1px solid var(--border); border-radius: var(--radius-md);
+    padding: 14px 16px; height: 220px; overflow-y: auto; white-space: pre-wrap; color: #2D2B27;
+  }
+  .toggle-btn {
+    background: var(--bg-subtle); border: 1px solid var(--border); color: var(--ink-secondary);
+    border-radius: 8px; padding: 4px 10px; font-size: 12px; cursor: pointer;
+  }
+  .toggle-btn:hover { background: var(--border); }
+
+  @media (max-width: 980px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .charts-grid, .two-col { grid-template-columns: 1fr; }
+    .stages { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 560px) {
+    .container { padding: 18px 14px 40px; }
+    .title { font-size: 24px; }
+    .kpi-grid { grid-template-columns: 1fr; }
+    .header-right { align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header class="masthead">
+    <div>
+      <div class="brand-eyebrow">
+        <span id="pulseDot" class="pulse-dot"></span>
+        <span>SILVEREYE RESEARCH · MULTIMODAL ANTI-SPOOFING</span>
+      </div>
+      <h1 class="title">SilverEye-Base 训练观测台</h1>
+      <div class="subtitle">银龄慧眼统一基础模型 · 7.20M 端侧轻量化三阶段接力训练与零泄露盲测监控</div>
+    </div>
+    <div class="header-right">
+      <div class="pill-row">
+        <span id="statusPill" class="pill running">连接中</span>
+        <span id="resumePill" class="pill">断点续训就绪</span>
+        <button id="copyUrlBtn" class="btn-copy" style="display:none" onclick="copyPubUrl()">复制公网链接</button>
+      </div>
+      <div class="meta-ts" id="lastUpd">上次同步：--</div>
+    </div>
+  </header>
+
+  <!-- Five-stage Editorial Stepper -->
+  <section class="stepper-card">
+    <div class="stepper-head">
+      <div class="stepper-title" id="stepperTitle">全局三阶段训练流水线</div>
+      <div class="stepper-pct" id="overallPct">0.0%</div>
+    </div>
+    <div class="progress-track"><div id="overallBar" class="progress-fill" style="width:0%"></div></div>
+    <div class="stages">
+      <div class="stage-node" id="st-vision"><div class="stage-num">01 / PHASE 1</div><div class="stage-name">视觉鉴伪底座</div><div class="stage-sub" id="st-vision-sub">待开始</div></div>
+      <div class="stage-node" id="st-audio"><div class="stage-num">02 / PHASE 1</div><div class="stage-name">多声码器声学</div><div class="stage-sub" id="st-audio-sub">待开始</div></div>
+      <div class="stage-node" id="st-text"><div class="stage-num">03 / PHASE 1</div><div class="stage-name">中文文本与场景</div><div class="stage-sub" id="st-text-sub">待开始</div></div>
+      <div class="stage-node" id="st-fusion"><div class="stage-num">04 / PHASE 2</div><div class="stage-name">困难挖掘与门控融合</div><div class="stage-sub" id="st-fusion-sub">待开始</div></div>
+      <div class="stage-node" id="st-eval"><div class="stage-num">05 / PHASE 3</div><div class="stage-name">同FPR盲测与ONNX</div><div class="stage-sub" id="st-eval-sub">待开始</div></div>
+    </div>
+  </section>
+
+  <!-- KPI Summary Strip -->
+  <section class="kpi-grid">
+    <div class="card">
+      <div class="card-label"><span>当前活跃阶段</span><span id="stepRatio" style="font-family:var(--font-mono)">--</span></div>
+      <div class="kpi-val" id="kpiStage">--</div>
+      <div class="kpi-foot" id="kpiEpoch">Epoch -- / --</div>
+    </div>
+    <div class="card">
+      <div class="card-label"><span>实时损失与优化器</span><span id="kpiSpeed" style="font-family:var(--font-mono)">--</span></div>
+      <div class="kpi-val" id="kpiLoss">--</div>
+      <div class="kpi-foot" id="kpiLr">Learning Rate: --</div>
+    </div>
+    <div class="card">
+      <div class="card-label"><span>算力与显存负载</span><span id="kpiTemp" style="font-family:var(--font-mono)">--°C</span></div>
+      <div class="kpi-val" id="kpiGpu">--</div>
+      <div class="mini-bars">
+        <div class="mini-bar-row"><span style="width:30px">显存</span><div class="mini-track"><div id="memBar" class="mini-fill" style="width:0%"></div></div><span id="memTxt">--</span></div>
+        <div class="mini-bar-row"><span style="width:30px">负载</span><div class="mini-track"><div id="utilBar" class="mini-fill sage" style="width:0%"></div></div><span id="utilTxt">--</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-label"><span>累计耗时与预计完成</span><span style="font-family:var(--font-mono)">ETA</span></div>
+      <div class="kpi-val" id="kpiElapsed">--</div>
+      <div class="kpi-foot" id="kpiEta">预计剩余：计算中</div>
+    </div>
+  </section>
+
+  <!-- Interactive Metric Charts -->
+  <div class="section-head">
+    <h2 class="section-title">训练动态曲线</h2>
+    <span class="section-note">高分辨率 2× 渲染 · 鼠标悬停任意节点查看精确指标</span>
+  </div>
+  <section class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-top">
+        <div>
+          <h3 class="chart-title">Phase 1 · 视觉模态（Vision）</h3>
+          <div class="chart-desc">MobileNetV3-Small + NPR-Lite · OpenFakeTiny(60%) + CelebDF</div>
+        </div>
+        <span class="chart-badge" id="badgeVision">Val AUC --</span>
+      </div>
+      <div class="chart-legend">
+        <span class="leg-item"><i class="leg-swatch" style="background:#D97757"></i>Val AUC</span>
+        <span class="leg-item"><i class="leg-swatch" style="background:#4C7A61"></i>Val Acc</span>
+        <span class="leg-item"><i class="leg-swatch" style="background:#847E73"></i>Train Loss</span>
+      </div>
+      <div class="canvas-box"><canvas id="cVision"></canvas><div class="tooltip" id="ttVision"></div></div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-top">
+        <div>
+          <h3 class="chart-title">Phase 1 · 声学模态（Audio）</h3>
+          <div class="chart-desc">LiteSpecResNet-SE · 11 种假声码器 + 7 大中文/野外真人库</div>
+        </div>
+        <span class="chart-badge" id="badgeAudio">Val AUC --</span>
+      </div>
+      <div class="chart-legend">
+        <span class="leg-item"><i class="leg-swatch" style="background:#4C7A61"></i>Val AUC</span>
+        <span class="leg-item"><i class="leg-swatch" style="background:#44627B"></i>Val Acc</span>
+        <span class="leg-item"><i class="leg-swatch" style="background:#847E73"></i>Train Loss</span>
+      </div>
+      <div class="canvas-box"><canvas id="cAudio"></canvas><div class="tooltip" id="ttAudio"></div></div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-top">
+        <div>
+          <h3 class="chart-title">Phase 1 · 文本与场景（Text & Scene）</h3>
+          <div class="chart-desc">2L-192d 共享字符 Transformer · 场景 / AI文本 / 诈骗风险三任务</div>
+        </div>
+        <span class="chart-badge" id="badgeText">Composite --</span>
+      </div>
+      <div class="chart-legend">
+        <span class="leg-item"><i class="leg-swatch" style="background:#44627B"></i>Composite</span>
+        <span class="leg-item"><i class="leg-swatch" style="background:#D97757"></i>Risk AUC</span>
+        <span class="leg-item"><i class="leg-swatch" style="background:#4C7A61"></i>Scene Acc</span>
+      </div>
+      <div class="canvas-box"><canvas id="cText"></canvas><div class="tooltip" id="ttText"></div></div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-top">
+        <div>
+          <h3 class="chart-title">Phase 2 · 质量门控协同融合（AV Fusion）</h3>
+          <div class="chart-desc">任务注意力隔离 + 真困难样本挖掘 · 22,000 对四组合</div>
+        </div>
+        <span class="chart-badge" id="badgeFusion">Val Loss --</span>
+      </div>
+      <div class="chart-legend">
+        <span class="leg-item"><i class="leg-swatch" style="background:#D97757"></i>Val Loss</span>
+        <span class="leg-item"><i class="leg-swatch" style="background:#847E73"></i>Train Loss</span>
+      </div>
+      <div class="canvas-box"><canvas id="cFusion"></canvas><div class="tooltip" id="ttFusion"></div></div>
+    </div>
+  </section>
+
+  <!-- Benchmarks & Hyperparameters -->
+  <div class="section-head">
+    <h2 class="section-title">实验参数与盲测战报</h2>
+    <span class="section-note">严格同 FPR (5.0%) 基准校准 · 零泄露物理隔离</span>
+  </div>
+  <section class="two-col">
+    <div class="card">
+      <div class="card-label"><span>Phase 3 · 盲测对照与端侧 ONNX 验收</span><span>Booktabs Summary</span></div>
+      <table class="booktabs" id="benchTable">
+        <thead><tr><th>评估项 / 对照方法</th><th style="text-align:right">盲测指标</th></tr></thead>
+        <tbody><tr><td colspan="2" style="color:var(--ink-muted); text-align:center; padding:24px 0">等待 Phase 1 & Phase 2 完成后自动生成 M1 / M2 / M3 与跨未知生成器战报…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-label"><span>本次训练配置与数据档案</span><span>Immutable Spec</span></div>
+      <table class="booktabs" id="cfgTable">
+        <thead><tr><th>参数项</th><th style="text-align:right">设定值</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Clean Warm Terminal Log -->
+  <div class="section-head">
+    <h2 class="section-title">运行日志流</h2>
+    <button class="toggle-btn" id="autoScrollBtn" onclick="toggleAutoScroll()">自动滚动：开</button>
+  </div>
+  <section class="console-card">
+    <div class="console-body" id="logBox">正在连接训练进程日志…</div>
+  </section>
+</div>
+
+<script>
+let autoScroll = true;
+let cachedPublicUrl = "";
+const chartRegistry = {};
+
+function toggleAutoScroll() {
+  autoScroll = !autoScroll;
+  document.getElementById("autoScrollBtn").textContent = "自动滚动：" + (autoScroll ? "开" : "关");
+}
+
+function copyPubUrl() {
+  const url = cachedPublicUrl || window.location.href;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(url).then(() => {
+      const btn = document.getElementById("copyUrlBtn");
+      btn.textContent = "已复制公网地址";
+      setTimeout(() => btn.textContent = "复制公网链接", 1800);
+    });
+  }
+}
+
+function fmtSec(s) {
+  if (s == null || !isFinite(s)) return "--";
+  s = Math.max(0, Math.floor(s));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  if (h > 0) return `${h}h ${String(m).padStart(2,"0")}m`;
+  if (m > 0) return `${m}m ${String(sec).padStart(2,"0")}s`;
+  return `${sec}s`;
+}
+
+function renderRetinaChart(canvasId, tooltipId, seriesList, hoverIdx = null) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const box = canvas.parentElement;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = Math.max(280, box.clientWidth);
+  const H = Math.max(180, box.clientHeight);
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  chartRegistry[canvasId] = { tooltipId, seriesList };
+
+  const pad = { l: 42, r: 16, t: 14, b: 26 };
+  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+
+  const allY = [];
+  let maxX = 1;
+  seriesList.forEach(s => (s.data || []).forEach(p => {
+    if (p.y != null && isFinite(p.y)) allY.push(p.y);
+    if (p.x > maxX) maxX = p.x;
+  }));
+
+  // Subtle dashed horizontal grid
+  ctx.strokeStyle = "#E7E2D5";
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 3]);
+  for (let i = 0; i <= 4; i++) {
+    const y = Math.round(pad.t + (ph * i) / 4) + 0.5;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  if (allY.length === 0) {
+    ctx.fillStyle = "#9A9488";
+    ctx.font = "13px -apple-system, sans-serif";
+    ctx.fillText("等待该阶段产出首个 Epoch 指标…", pad.l + 12, pad.t + ph / 2 + 4);
+    return;
+  }
+
+  let minY = Math.min(...allY), maxY = Math.max(...allY);
+  if (Math.abs(maxY - minY) < 1e-4) { minY = Math.max(0, minY - 0.1); maxY += 0.1; }
+  else { const m = (maxY - minY) * 0.15; minY = Math.max(0, minY - m); maxY += m; }
+
+  // Y axis ticks
+  ctx.fillStyle = "#847E73";
+  ctx.font = "11px ui-monospace, monospace";
+  ctx.textAlign = "right";
+  for (let i = 0; i <= 4; i++) {
+    const val = maxY - ((maxY - minY) * i) / 4;
+    const y = pad.t + (ph * i) / 4 + 4;
+    ctx.fillText(val.toFixed(2), pad.l - 8, y);
+  }
+
+  // X axis labels
+  ctx.textAlign = "left";
+  ctx.fillText("Ep 1", pad.l, H - 6);
+  if (maxX > 1) {
+    ctx.textAlign = "right";
+    ctx.fillText(`Ep ${maxX}`, W - pad.r, H - 6);
+    if (maxX >= 4) {
+      ctx.textAlign = "center";
+      ctx.fillText(`Ep ${Math.round((1 + maxX) / 2)}`, pad.l + pw / 2, H - 6);
+    }
+  }
+
+  const xPos = x => pad.l + (maxX <= 1 ? pw * 0.5 : ((x - 1) / (maxX - 1)) * pw);
+  const yPos = y => pad.t + (1 - (y - minY) / (maxY - minY)) * ph;
+
+  // Draw area fill for primary series (index 0)
+  const primary = seriesList[0];
+  const pPts = (primary.data || []).filter(p => p.y != null && isFinite(p.y));
+  if (pPts.length >= 2) {
+    const grad = ctx.createLinearGradient(0, pad.t, 0, pad.t + ph);
+    grad.addColorStop(0, primary.fill || "rgba(217, 119, 87, 0.16)");
+    grad.addColorStop(1, "rgba(252, 251, 248, 0.0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(xPos(pPts[0].x), pad.t + ph);
+    pPts.forEach(p => ctx.lineTo(xPos(p.x), yPos(p.y)));
+    ctx.lineTo(xPos(pPts[pPts.length - 1].x), pad.t + ph);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Draw lines & crisp markers
+  seriesList.forEach((s, si) => {
+    const pts = (s.data || []).filter(p => p.y != null && isFinite(p.y));
+    if (!pts.length) return;
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = si === 0 ? 2.4 : 1.7;
+    if (s.dashed) ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    pts.forEach((p, idx) => {
+      const x = xPos(p.x), y = yPos(p.y);
+      if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    pts.forEach(p => {
+      const x = xPos(p.x), y = yPos(p.y);
+      const isHover = hoverIdx != null && p.x === hoverIdx;
+      ctx.beginPath();
+      ctx.arc(x, y, isHover ? 5.0 : (si === 0 ? 3.2 : 2.5), 0, Math.PI * 2);
+      ctx.fillStyle = "#FCFBF8";
+      ctx.fill();
+      ctx.lineWidth = isHover ? 2.4 : 1.8;
+      ctx.strokeStyle = s.color;
+      ctx.stroke();
+    });
+  });
+
+  // Hover vertical guide
+  if (hoverIdx != null && hoverIdx >= 1 && hoverIdx <= maxX) {
+    const hx = xPos(hoverIdx);
+    ctx.strokeStyle = "rgba(20, 20, 19, 0.22)";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, pad.t + ph); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+function bindChartHover(canvasId) {
+  const c = document.getElementById(canvasId);
+  if (!c) return;
+  c.addEventListener("mousemove", e => {
+    const meta = chartRegistry[canvasId];
+    if (!meta) return;
+    const pts0 = (meta.seriesList[0].data || []);
+    if (!pts0.length) return;
+    const rect = c.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const padL = 42, padR = 16, pw = rect.width - padL - padR;
+    const maxX = Math.max(...pts0.map(p => p.x), 1);
+    const estEpoch = maxX <= 1 ? 1 : Math.round(1 + Math.max(0, Math.min(1, (mx - padL) / pw)) * (maxX - 1));
+    renderRetinaChart(canvasId, meta.tooltipId, meta.seriesList, estEpoch);
+
+    const tt = document.getElementById(meta.tooltipId);
+    const lines = [`Epoch ${estEpoch}`];
+    meta.seriesList.forEach(s => {
+      const found = (s.data || []).find(p => p.x === estEpoch);
+      if (found && found.y != null) lines.push(`${s.name}: ${Number(found.y).toFixed(4)}`);
+    });
+    tt.textContent = lines.join("\n");
+    tt.style.whiteSpace = "pre";
+    tt.style.opacity = "1";
+    const left = Math.min(rect.width - 150, Math.max(8, mx + 12));
+    tt.style.left = left + "px";
+    tt.style.top = "10px";
+  });
+  c.addEventListener("mouseleave", () => {
+    const meta = chartRegistry[canvasId];
+    if (!meta) return;
+    document.getElementById(meta.tooltipId).style.opacity = "0";
+    renderRetinaChart(canvasId, meta.tooltipId, meta.seriesList, null);
+  });
+}
+
+["cVision", "cAudio", "cText", "cFusion"].forEach(bindChartHover);
+
+function updateStepper(d) {
+  const order = ["vision", "audio", "text", "fusion", "eval"];
+  const curIdx = d.status === "done" ? 5 : Math.max(0, order.indexOf(d.stage));
+  const h = d.history || {};
+  const bestOf = (arr, k, fn = Math.max) => {
+    const vals = (arr || []).map(x => x[k]).filter(v => v != null && isFinite(v));
+    return vals.length ? fn(...vals) : null;
+  };
+
+  order.forEach((st, idx) => {
+    const el = document.getElementById("st-" + st);
+    const sub = document.getElementById("st-" + st + "-sub");
+    el.className = "stage-node" + (idx < curIdx ? " completed" : (idx === curIdx && d.status !== "done" ? " active" : ""));
+    if (st === "vision") {
+      const b = bestOf(h.vision, "val_auc");
+      sub.textContent = b != null ? `Best AUC ${b.toFixed(4)}` : (idx === curIdx ? `Ep ${d.epoch}/${d.epoch_total}` : "待开始");
+    } else if (st === "audio") {
+      const b = bestOf(h.audio, "val_auc");
+      sub.textContent = b != null ? `Best AUC ${b.toFixed(4)}` : (idx === curIdx ? `Ep ${d.epoch}/${d.epoch_total}` : "待开始");
+    } else if (st === "text") {
+      const b = bestOf(h.text, "composite");
+      sub.textContent = b != null ? `Comp ${b.toFixed(4)}` : (idx === curIdx ? `Ep ${d.epoch}/${d.epoch_total}` : "待开始");
+    } else if (st === "fusion") {
+      const b = bestOf(h.fusion, "val_loss", Math.min);
+      sub.textContent = b != null ? `Min Loss ${b.toFixed(4)}` : (idx === curIdx ? `Ep ${d.epoch}/${d.epoch_total}` : "待开始");
+    } else {
+      sub.textContent = d.status === "done" ? "4 ONNX 校验通过" : (idx === curIdx ? "评测与导出中" : "待开始");
+    }
+  });
+}
+
+function renderKVTable(tableId, obj, highlightKeys = []) {
+  const tb = document.querySelector(`#${tableId} tbody`);
+  if (!obj || Object.keys(obj).length === 0) return;
+  tb.innerHTML = Object.entries(obj).map(([k, v]) => {
+    const hi = highlightKeys.some(hk => k.includes(hk)) ? ' class="highlight"' : "";
+    const txt = typeof v === "object" ? JSON.stringify(v) : v;
+    return `<tr${hi}><td class="key">${k}</td><td class="num">${txt}</td></tr>`;
+  }).join("");
+}
+
+async function poll() {
+  try {
+    const r = await fetch("/api/status", { cache: "no-store" });
+    const d = await r.json();
+
+    const st = d.status || "running";
+    const pill = document.getElementById("statusPill");
+    pill.textContent = st === "done" ? "训练已完成" : (st === "error" ? "异常中断" : "训练运行中");
+    pill.className = "pill " + st;
+    document.getElementById("pulseDot").className = "pulse-dot " + st;
+    document.getElementById("resumePill").textContent = d.resume_note ? `断点：${d.resume_note}` : "Epoch 级断点已启用";
+    document.getElementById("lastUpd").textContent = "上次同步：" + (d.updated_at || "--");
+
+    if (d.public_url) {
+      cachedPublicUrl = d.public_url;
+      document.getElementById("copyUrlBtn").style.display = "inline-flex";
+    } else if (window.location.hostname.includes("trycloudflare.com")) {
+      cachedPublicUrl = window.location.href;
+      document.getElementById("copyUrlBtn").style.display = "inline-flex";
+    }
+
+    const pct = Math.min(100, Math.max(0, (d.overall_progress || 0) * 100));
+    document.getElementById("overallPct").textContent = pct.toFixed(1) + "%";
+    document.getElementById("overallBar").style.width = pct + "%";
+    document.getElementById("stepperTitle").textContent = d.stage_label || "三阶段训练流水线";
+    updateStepper(d);
+
+    document.getElementById("kpiStage").textContent = (d.stage || "--").toUpperCase();
+    document.getElementById("kpiEpoch").textContent = `Epoch ${d.epoch || 0} / ${d.epoch_total || 0}`;
+    document.getElementById("stepRatio").textContent = `Batch ${d.step || 0}/${d.step_total || 0}`;
+
+    document.getElementById("kpiLoss").textContent = d.current_loss != null ? Number(d.current_loss).toFixed(4) : "--";
+    document.getElementById("kpiLr").textContent = `LR: ${d.current_lr != null ? Number(d.current_lr).toExponential(2) : "--"}`;
+    document.getElementById("kpiSpeed").textContent = d.iter_speed || "--";
+
+    const g = d.gpu || {};
+    document.getElementById("kpiGpu").textContent = g.name ? g.name.replace("NVIDIA GeForce ", "") : "CPU";
+    document.getElementById("kpiTemp").textContent = g.temp_c != null ? `${g.temp_c}°C` : "--";
+    const memPct = g.mem_total_mb ? Math.min(100, (g.mem_used_mb / g.mem_total_mb) * 100) : 0;
+    const utilPct = g.util_pct != null ? Math.min(100, g.util_pct) : 0;
+    document.getElementById("memBar").style.width = memPct + "%";
+    document.getElementById("memTxt").textContent = g.mem_total_mb ? `${(g.mem_used_mb/1024).toFixed(1)}/${(g.mem_total_mb/1024).toFixed(0)}G` : "--";
+    document.getElementById("utilBar").style.width = utilPct + "%";
+    document.getElementById("utilTxt").textContent = g.util_pct != null ? `${g.util_pct}%` : "--";
+
+    document.getElementById("kpiElapsed").textContent = fmtSec(d.elapsed_sec);
+    document.getElementById("kpiEta").textContent = st === "done" ? "已完成全流程验收" : `预计剩余：${d.eta_sec != null ? fmtSec(d.eta_sec) : "计算中"}`;
+
+    const h = d.history || {};
+    const lastV = (h.vision || []).slice(-1)[0];
+    if (lastV) document.getElementById("badgeVision").textContent = `Val AUC ${lastV.val_auc.toFixed(4)}`;
+    renderRetinaChart("cVision", "ttVision", [
+      { name: "Val AUC", color: "#D97757", fill: "rgba(217,119,87,0.16)", data: (h.vision || []).map(x => ({ x: x.epoch, y: x.val_auc })) },
+      { name: "Val Acc", color: "#4C7A61", data: (h.vision || []).map(x => ({ x: x.epoch, y: x.val_acc })) },
+      { name: "Train Loss", color: "#847E73", dashed: true, data: (h.vision || []).map(x => ({ x: x.epoch, y: x.train_loss })) },
+    ]);
+
+    const lastA = (h.audio || []).slice(-1)[0];
+    if (lastA) document.getElementById("badgeAudio").textContent = `Val AUC ${lastA.val_auc.toFixed(4)}`;
+    renderRetinaChart("cAudio", "ttAudio", [
+      { name: "Val AUC", color: "#4C7A61", fill: "rgba(76,122,97,0.16)", data: (h.audio || []).map(x => ({ x: x.epoch, y: x.val_auc })) },
+      { name: "Val Acc", color: "#44627B", data: (h.audio || []).map(x => ({ x: x.epoch, y: x.val_acc })) },
+      { name: "Train Loss", color: "#847E73", dashed: true, data: (h.audio || []).map(x => ({ x: x.epoch, y: x.train_loss })) },
+    ]);
+
+    const lastT = (h.text || []).slice(-1)[0];
+    if (lastT) document.getElementById("badgeText").textContent = `Comp ${lastT.composite.toFixed(4)}`;
+    renderRetinaChart("cText", "ttText", [
+      { name: "Composite", color: "#44627B", fill: "rgba(68,98,123,0.16)", data: (h.text || []).map(x => ({ x: x.epoch, y: x.composite })) },
+      { name: "Risk AUC", color: "#D97757", data: (h.text || []).map(x => ({ x: x.epoch, y: x.risk_auc })) },
+      { name: "Scene Acc", color: "#4C7A61", data: (h.text || []).map(x => ({ x: x.epoch, y: x.scene_acc })) },
+    ]);
+
+    const lastF = (h.fusion || []).slice(-1)[0];
+    if (lastF) document.getElementById("badgeFusion").textContent = `Val Loss ${lastF.val_loss.toFixed(4)}`;
+    renderRetinaChart("cFusion", "ttFusion", [
+      { name: "Val Loss", color: "#D97757", fill: "rgba(217,119,87,0.16)", data: (h.fusion || []).map(x => ({ x: x.epoch, y: x.val_loss })) },
+      { name: "Train Loss", color: "#847E73", dashed: true, data: (h.fusion || []).map(x => ({ x: x.epoch, y: x.train_loss })) },
+    ]);
+
+    renderKVTable("cfgTable", d.config);
+    if (d.benchmarks && Object.keys(d.benchmarks).length > 0) {
+      renderKVTable("benchTable", d.benchmarks, ["M3 Gated", "Unseen"]);
+    }
+
+    const logBox = document.getElementById("logBox");
+    if (d.logs && d.logs.length > 0) {
+      logBox.textContent = d.logs.join("\n");
+      if (autoScroll) logBox.scrollTop = logBox.scrollHeight;
+    }
+  } catch (e) {
+    document.getElementById("statusPill").textContent = "等待重连…";
+  }
+}
+
+window.addEventListener("resize", () => poll());
+poll();
+setInterval(poll, 3000);
+</script>
+</body>
+</html>

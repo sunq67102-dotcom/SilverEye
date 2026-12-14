@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>银龄慧眼 · SilverEye 本地实时鉴伪检测台</title>
+<style>
+  :root {
+    --bg-canvas: #F4F1EA;
+    --bg-surface: #FCFBF8;
+    --bg-subtle: #EDE8DC;
+    --border: #E2DDD0;
+    --border-strong: #CFC8B8;
+    --ink-primary: #141413;
+    --ink-secondary: #534F47;
+    --ink-muted: #847E73;
+    --terracotta: #D97757;
+    --terracotta-deep: #B8593B;
+    --terracotta-soft: rgba(217, 119, 87, 0.13);
+    --sage: #4C7A61;
+    --sage-soft: rgba(76, 122, 97, 0.13);
+    --crimson: #B84A39;
+    --crimson-soft: rgba(184, 74, 57, 0.12);
+    --slate: #44627B;
+    --font-serif: "Source Serif 4", "Noto Serif SC", "Songti SC", Georgia, serif;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --font-mono: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+    --radius-lg: 16px;
+    --radius-md: 12px;
+    --shadow-sm: 0 1px 2px rgba(20, 20, 19, 0.04), 0 4px 16px rgba(20, 20, 19, 0.025);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg-canvas); color: var(--ink-primary); font-family: var(--font-sans); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 24px 64px; }
+
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; padding-bottom: 22px; border-bottom: 1px solid var(--border); margin-bottom: 28px; }
+  .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--terracotta-deep); margin-bottom: 6px; }
+  h1 { font-family: var(--font-serif); font-size: 32px; font-weight: 600; letter-spacing: -0.02em; margin: 0; }
+  .sub { font-size: 14px; color: var(--ink-secondary); margin-top: 6px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 500; background: var(--bg-surface); border: 1px solid var(--border); color: var(--ink-secondary); }
+  .pill.ok { background: var(--sage-soft); border-color: rgba(76,122,97,0.3); color: var(--sage); }
+
+  .card { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 22px 24px; box-shadow: var(--shadow-sm); }
+  .input-grid { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 18px; margin-bottom: 26px; }
+
+  /* Dropzone */
+  .dropzone {
+    border: 1.5px dashed var(--border-strong); border-radius: var(--radius-md); background: #F8F5EE;
+    padding: 32px 20px; text-align: center; cursor: pointer; transition: all 0.18s ease;
+  }
+  .dropzone:hover, .dropzone.drag { border-color: var(--terracotta); background: var(--terracotta-soft); }
+  .dz-title { font-family: var(--font-serif); font-size: 20px; font-weight: 600; color: var(--ink-primary); margin-bottom: 6px; }
+  .dz-hint { font-size: 13px; color: var(--ink-secondary); }
+  .dz-file { margin-top: 12px; font-family: var(--font-mono); font-size: 12px; color: var(--terracotta-deep); font-weight: 600; }
+
+  .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  .btn {
+    cursor: pointer; border-radius: 10px; padding: 10px 16px; font-size: 13px; font-weight: 600;
+    border: 1px solid var(--border-strong); background: var(--bg-surface); color: var(--ink-primary);
+    transition: all 0.15s ease; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { background: var(--bg-subtle); }
+  .btn.primary { background: var(--ink-primary); color: #FAF8F4; border-color: var(--ink-primary); }
+  .btn.primary:hover { opacity: 0.88; }
+  .btn.accent { background: var(--terracotta); color: #FFFDF9; border-color: var(--terracotta); }
+  .btn.accent:hover { background: var(--terracotta-deep); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  textarea {
+    width: 100%; height: 128px; resize: vertical; border-radius: var(--radius-md);
+    border: 1px solid var(--border-strong); background: #FAF8F4; color: var(--ink-primary);
+    padding: 12px 14px; font-family: var(--font-sans); font-size: 13px; line-height: 1.55; outline: none;
+  }
+  textarea:focus { border-color: var(--terracotta); box-shadow: 0 0 0 3px var(--terracotta-soft); }
+  .field-label { font-size: 12px; font-weight: 600; color: var(--ink-secondary); margin-bottom: 8px; display: flex; justify-content: space-between; }
+
+  /* Verdict Banner (Elder-friendly large typography) */
+  .verdict {
+    border-radius: var(--radius-lg); padding: 24px 28px; margin-bottom: 22px;
+    border: 1.5px solid var(--border); background: var(--bg-surface); box-shadow: var(--shadow-sm);
+  }
+  .verdict.high { background: #FDF4F2; border-color: rgba(184, 74, 57, 0.45); }
+  .verdict.medium { background: #FDF7F0; border-color: rgba(217, 119, 87, 0.45); }
+  .verdict.low { background: #F2F7F4; border-color: rgba(76, 122, 97, 0.4); }
+  .v-tag { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 6px; }
+  .verdict.high .v-tag { color: var(--crimson); }
+  .verdict.medium .v-tag { color: var(--terracotta-deep); }
+  .verdict.low .v-tag { color: var(--sage); }
+  .v-head { font-family: var(--font-serif); font-size: 26px; font-weight: 600; margin: 0 0 10px; line-height: 1.25; }
+  .v-advice { font-size: 17px; color: var(--ink-primary); line-height: 1.65; font-weight: 500; }
+  .v-meta { margin-top: 12px; font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); }
+
+  /* Dual Gauges */
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 22px; }
+  .meter-val { font-family: var(--font-serif); font-size: 32px; font-weight: 600; font-variant-numeric: tabular-nums; margin: 6px 0; }
+  .meter-track { position: relative; width: 100%; height: 10px; background: var(--bg-subtle); border-radius: 999px; overflow: visible; margin: 12px 0 8px; }
+  .meter-fill { height: 100%; border-radius: 999px; background: var(--sage); transition: width 0.5s ease; }
+  .meter-fill.warn { background: var(--terracotta); }
+  .meter-fill.high { background: var(--crimson); }
+  .meter-th { position: absolute; top: -4px; width: 2px; height: 18px; background: var(--ink-primary); }
+  .meter-sub { font-size: 12px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+
+  /* Frames Timeline */
+  .section-title { font-family: var(--font-serif); font-size: 20px; font-weight: 600; margin: 26px 0 12px; }
+  .frames-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .frame-item {
+    background: var(--bg-surface); border: 1px solid var(--border); border-radius: 10px;
+    overflow: hidden; transition: transform 0.15s ease;
+  }
+  .frame-item.alert { border: 2px solid var(--crimson); }
+  .frame-item img { width: 100%; height: 112px; object-fit: cover; display: block; background: #EAE5D8; }
+  .frame-cap { padding: 7px 9px; font-size: 12px; display: flex; justify-content: space-between; font-family: var(--font-mono); }
+
+  /* Comparison Table */
+  table.booktabs { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.booktabs th { font-size: 11px; text-transform: uppercase; color: var(--ink-muted); padding: 8px 10px; border-top: 1.5px solid var(--ink-primary); border-bottom: 1px solid var(--border-strong); text-align: left; }
+  table.booktabs td { padding: 9px 10px; border-bottom: 1px solid var(--border); }
+  table.booktabs tr:last-child td { border-bottom: 1.5px solid var(--ink-primary); }
+  td.num { font-family: var(--font-mono); text-align: right; font-variant-numeric: tabular-nums; }
+
+  .hidden { display: none; }
+  .loading-bar { text-align: center; padding: 28px; color: var(--terracotta-deep); font-weight: 600; font-size: 15px; }
+
+  @media (max-width: 860px) {
+    .input-grid, .grid-3 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">SILVEREYE-BASE · LOCAL ONNX EDGE ENGINE (7.20M PARAMS)</div>
+      <h1>银龄慧眼 · 实时 AI 视频鉴伪台</h1>
+      <div class="sub">完全运行在你本机 ONNX Runtime 端侧模型上 · 拖入抖音/B站/小红书视频、粘贴截图，或 3 秒倒计时抓屏即刻实测</div>
+    </div>
+    <div>
+      <span class="pill ok">4 ONNX 子图已加载 · 零云端上传</span>
+    </div>
+  </header>
+
+  <section class="input-grid">
+    <div class="card">
+      <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+        <div class="dz-title">拖入短视频 / 图片 / 音频，或按 Ctrl+V 粘贴截图</div>
+        <div class="dz-hint">支持 MP4 / MOV / MKV / WEBM / JPG / PNG / MP3 / WAV / M4A</div>
+        <div class="dz-file" id="fileLabel">尚未选择文件</div>
+      </div>
+      <input type="file" id="fileInput" class="hidden" accept="video/*,image/*,audio/*,.mkv,.webm,.m4a,.flac" />
+
+      <div class="btn-row">
+        <button class="btn primary" id="runFileBtn" onclick="runUpload()" disabled>开始全链路鉴伪</button>
+        <button class="btn accent" id="screenBtn" onclick="runBrowserScreenShot()">选取窗口/标签页截帧检测</button>
+        <button class="btn" id="recBtn" onclick="runBrowserRecordAV()">录制 4 秒网页音画检测</button>
+        <button class="btn" onclick="runTextOnly()">仅检测右侧文案</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="field-label">
+        <span>视频标题 / 字幕 / 口播文案（可选）</span>
+        <span style="color:var(--ink-muted)">物理隔离 · 不影响音画分数</span>
+      </div>
+      <textarea id="textInput" placeholder="可粘贴视频标题、口播话术或屏幕字幕，例如：&#10;“老中医秘方曝光！每天早晚喝一杯，三天降血糖根治高血压，点击左下角限时免费领…”"></textarea>
+      <div class="sub" style="font-size:12px; margin-top:8px">
+        提示：在刷抖音/B站/小红书时，直接按 <b>Win+Shift+S</b> 截一张视频画面，回到本页按 <b>Ctrl+V</b> 即可 0.2 秒出结果！
+      </div>
+    </div>
+  </section>
+
+  <div id="loadingBox" class="card loading-bar hidden">正在本地 ONNX 引擎抽帧、提取音轨 VAD 与质量门控推理中…</div>
+
+  <div id="resultArea" class="hidden">
+    <section id="verdictCard" class="verdict">
+      <div class="v-tag" id="vTag">检测结论</div>
+      <h2 class="v-head" id="vHead">--</h2>
+      <div class="v-advice" id="vAdvice">--</div>
+      <div class="v-meta" id="vMeta">--</div>
+    </section>
+
+    <section class="grid-3">
+      <div class="card">
+        <div class="field-label"><span>画面合成概率（Vision · M3 门控）</span><span id="vStatus">--</span></div>
+        <div class="meter-val" id="vProb">--</div>
+        <div class="meter-track"><div id="vBar" class="meter-fill" style="width:0%"></div><div id="vTh" class="meter-th" style="left:86%"></div></div>
+        <div class="meter-sub" id="vSub">竖线为高置信报警线（5% 校准 FPR）</div>
+      </div>
+
+      <div class="card">
+        <div class="field-label"><span>声音合成概率（Audio · M3 门控）</span><span id="aStatus">--</span></div>
+        <div class="meter-val" id="aProb">--</div>
+        <div class="meter-track"><div id="aBar" class="meter-fill" style="width:0%"></div><div id="aTh" class="meter-th" style="left:92%"></div></div>
+        <div class="meter-sub" id="aSub">有效人声不足 0.8s 时自动真跳过</div>
+      </div>
+
+      <div class="card">
+        <div class="field-label"><span>文本场景与涉老风险（物理隔离）</span><span id="tScene">--</span></div>
+        <div class="meter-val" id="tRisk">--</div>
+        <div class="meter-track"><div id="tBar" class="meter-fill" style="width:0%"></div></div>
+        <div class="meter-sub" id="tSub">未输入文案时自动跳过文本分支</div>
+      </div>
+    </section>
+
+    <div class="card" style="margin-bottom:22px">
+      <div class="field-label"><span>M1 简单平均 vs M2 分路判断 vs M3 质量门控（现场对照）</span><span>方向 A 核心机制</span></div>
+      <table class="booktabs" id="cmpTable">
+        <thead><tr><th>决策机制</th><th>融合/分路得分</th><th>是否触发预警</th><th>特征说明</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div id="framesSection" class="hidden">
+      <h3 class="section-title">视频逐帧抽检明细（按时间均匀采样）</h3>
+      <div class="frames-grid" id="framesGrid"></div>
+    </div>
+
+    <div id="audioSection" class="card hidden" style="margin-top:22px">
+      <div class="field-label"><span>声学音轨质量与分段分析</span><span id="aMetaBadge">--</span></div>
+      <div id="aDetailBody" class="sub" style="margin-top:4px">--</div>
+    </div>
+  </div>
+</div>
+
+<script>
+let selectedFile = null;
+
+const dz = document.getElementById("dropzone");
+const fi = document.getElementById("fileInput");
+
+function setFile(f) {
+  selectedFile = f;
+  const mb = (f.size / (1024 * 1024)).toFixed(2);
+  document.getElementById("fileLabel").textContent = `已就绪：${f.name} (${mb} MB)`;
+  document.getElementById("runFileBtn").disabled = false;
+}
+
+fi.addEventListener("change", () => { if (fi.files[0]) setFile(fi.files[0]); });
+dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("drag"); });
+dz.addEventListener("dragleave", () => dz.classList.remove("drag"));
+dz.addEventListener("drop", e => {
+  e.preventDefault(); dz.classList.remove("drag");
+  if (e.dataTransfer.files[0]) { setFile(e.dataTransfer.files[0]); runUpload(); }
+});
+
+// 支持直接 Ctrl+V 粘贴剪贴板截图秒测！
+window.addEventListener("paste", e => {
+  const items = (e.clipboardData || {}).items || [];
+  for (const it of items) {
+    if (it.type && it.type.startsWith("image/")) {
+      const blob = it.getAsFile();
+      if (blob) {
+        const f = new File([blob], "clipboard_screenshot.png", { type: blob.type });
+        setFile(f);
+        runUpload();
+        return;
+      }
+    }
+  }
+});
+
+function setLoading(on, msg) {
+  const lb = document.getElementById("loadingBox");
+  lb.textContent = msg || "正在本地 ONNX 引擎分析中…";
+  lb.classList.toggle("hidden", !on);
+  document.getElementById("runFileBtn").disabled = on || !selectedFile;
+  document.getElementById("screenBtn").disabled = on;
+  const rb = document.getElementById("recBtn");
+  if (rb) rb.disabled = on;
+}
+
+async function runUpload() {
+  if (!selectedFile) return;
+  setLoading(true, `正在本地分析 ${selectedFile.name}（抽帧 + 音轨 VAD + 4 ONNX 推理）…`);
+  try {
+    const fd = new FormData();
+    fd.append("file", selectedFile);
+    fd.append("text", document.getElementById("textInput").value || "");
+    const r = await fetch("/api/analyze", { method: "POST", body: fd });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    renderResult(d);
+  } catch (e) {
+    alert("检测出错：" + e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+async function runTextOnly() {
+  const txt = (document.getElementById("textInput").value || "").trim();
+  if (!txt) { alert("请先在右侧输入或粘贴一段视频标题/文案"); return; }
+  setLoading(true, "正在调用本地 text_branch.onnx 分析场景与涉老风险…");
+  try {
+    const r = await fetch("/api/analyze_text", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: txt }),
+    });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    renderResult(d);
+  } catch (e) {
+    alert("检测出错：" + e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+async function runBrowserScreenShot() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+    alert("当前浏览器环境不支持网页屏幕共享，请直接按 Win+Shift+S 截图后在本页按 Ctrl+V 粘贴即可秒测！");
+    return;
+  }
+  let stream = null;
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({ video: { cursor: "never" }, audio: false });
+    const video = document.createElement("video");
+    video.srcObject = stream;
+    video.muted = true;
+    await video.play();
+    await new Promise(res => setTimeout(res, 250));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth || 1280;
+    canvas.height = video.videoHeight || 720;
+    canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+    stream.getTracks().forEach(t => t.stop());
+    stream = null;
+
+    const blob = await new Promise(res => canvas.toBlob(res, "image/jpeg", 0.92));
+    if (!blob) throw new Error("未能捕获有效画面帧");
+    setLoading(true, "已捕获选定窗口画面，正在调用本地 vision_branch.onnx 推理…");
+    const fd = new FormData();
+    fd.append("file", new File([blob], "screen_capture.jpg", { type: "image/jpeg" }));
+    fd.append("text", document.getElementById("textInput").value || "");
+    const r = await fetch("/api/analyze", { method: "POST", body: fd });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    d.media_type = "screen_capture";
+    renderResult(d);
+  } catch (e) {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    if (e && e.name === "NotAllowedError") return;
+    alert("屏幕捕获未成功（可随时改用 Win+Shift+S 截图后在本页 Ctrl+V 粘贴）：" + (e.message || e));
+  } finally {
+    setLoading(false);
+  }
+}
+
+async function runBrowserRecordAV() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || typeof MediaRecorder === "undefined") {
+    alert("当前浏览器不支持网页音画录制，建议直接拖入下载好的 MP4 短视频，或按 Win+Shift+S 后 Ctrl+V 测画面！");
+    return;
+  }
+  let stream = null;
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+    const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus") ? "video/webm;codecs=vp8,opus" : "video/webm";
+    const rec = new MediaRecorder(stream, { mimeType: mime });
+    const chunks = [];
+    rec.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+
+    const donePromise = new Promise(res => { rec.onstop = res; });
+    rec.start();
+    const btn = document.getElementById("recBtn");
+    setLoading(true, "正在录制选定网页的画面与声音（4 秒），请保持视频播放…");
+    for (let s = 4; s >= 1; s--) {
+      btn.textContent = `录制中… 剩余 ${s} 秒`;
+      await new Promise(r => setTimeout(r, 1000));
+    }
+    rec.stop();
+    await donePromise;
+    stream.getTracks().forEach(t => t.stop());
+    stream = null;
+    btn.textContent = "录制 4 秒网页音画检测";
+
+    const blob = new Blob(chunks, { type: "video/webm" });
+    setLoading(true, "录制完成，正在本机 FFmpeg 抽帧 + 音轨 VAD + 4 ONNX 音画协同推理…");
+    const fd = new FormData();
+    fd.append("file", new File([blob], "browser_capture.webm", { type: "video/webm" }));
+    fd.append("text", document.getElementById("textInput").value || "");
+    const r = await fetch("/api/analyze", { method: "POST", body: fd });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    renderResult(d);
+  } catch (e) {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    document.getElementById("recBtn").textContent = "录制 4 秒网页音画检测";
+    if (e && e.name === "NotAllowedError") return;
+    alert("网页录制失败（注：录制声音时请在弹窗左下角勾选“同时分享标签页音频”）：" + (e.message || e));
+  } finally {
+    setLoading(false);
+  }
+}
+
+function pctStr(v) { return v == null ? "已跳过" : (v * 100).toFixed(1) + "%"; }
+
+function renderResult(d) {
+  document.getElementById("resultArea").classList.remove("hidden");
+  const s = d.summary;
+
+  const vc = document.getElementById("verdictCard");
+  vc.className = "verdict " + s.verdict_level;
+  document.getElementById("vTag").textContent = s.verdict_level === "high" ? "高风险预警 · AI 合成特征显著" : (s.verdict_level === "medium" ? "中度提示 · 建议谨慎核实" : "低风险 · 整体符合实拍特征");
+  document.getElementById("vHead").textContent = s.headline;
+  document.getElementById("vAdvice").textContent = s.elder_advice;
+  document.getElementById("vMeta").textContent = `类型: ${d.media_type} | 本地端侧总耗时: ${d.elapsed_ms} ms | Vision 可用: ${s.has_vision ? "是" : "否(真跳过)"} | Audio 可用: ${s.has_audio ? "是" : "否(真跳过)"}`;
+
+  // Vision meter
+  const vp = s.vision_prob_gated;
+  document.getElementById("vProb").textContent = pctStr(vp);
+  document.getElementById("vStatus").textContent = vp == null ? "跳过计算" : (s.vision_alert ? "超红线报警" : (vp >= 0.55 ? "偏高警惕" : "常规区间"));
+  const vb = document.getElementById("vBar");
+  vb.style.width = vp == null ? "0%" : (vp * 100) + "%";
+  vb.className = "meter-fill " + (s.vision_alert ? "high" : (vp >= 0.55 ? "warn" : ""));
+  document.getElementById("vTh").style.left = (s.vision_threshold * 100) + "%";
+  document.getElementById("vSub").textContent = vp == null ? "未提供画面输入" : `单路原始: ${pctStr(s.vision_prob_single)} ｜ 报警线: ${pctStr(s.vision_threshold)}`;
+
+  // Audio meter
+  const ap = s.audio_prob_gated;
+  document.getElementById("aProb").textContent = pctStr(ap);
+  document.getElementById("aStatus").textContent = ap == null ? "跳过计算" : (s.audio_alert ? "超红线报警" : (ap >= 0.55 ? "偏高警惕" : "常规区间"));
+  const ab = document.getElementById("aBar");
+  ab.style.width = ap == null ? "0%" : (ap * 100) + "%";
+  ab.className = "meter-fill " + (s.audio_alert ? "high" : (ap >= 0.55 ? "warn" : ""));
+  document.getElementById("aTh").style.left = (s.audio_threshold * 100) + "%";
+  document.getElementById("aSub").textContent = ap == null ? (d.audio_detail ? d.audio_detail.reason : "未提供音频") : `单路原始: ${pctStr(s.audio_prob_single)} ｜ 报警线: ${pctStr(s.audio_threshold)}`;
+
+  // Text meter
+  const t = d.text_detail;
+  if (t) {
+    document.getElementById("tScene").textContent = `${t.scene_name} (${(t.scene_conf*100).toFixed(0)}%)`;
+    document.getElementById("tRisk").textContent = `风险 ${(t.risk_prob*100).toFixed(1)}%`;
+    const tb = document.getElementById("tBar");
+    tb.style.width = (t.risk_prob * 100) + "%";
+    tb.className = "meter-fill " + (t.risk_flagged ? "high" : "");
+    document.getElementById("tSub").textContent = t.ai_text_prob != null ? `AI 文案倾向: ${(t.ai_text_prob*100).toFixed(1)}%（${t.char_len}字）` : (t.ai_text_note || "");
+  } else {
+    document.getElementById("tScene").textContent = "未输入";
+    document.getElementById("tRisk").textContent = "已跳过";
+    document.getElementById("tBar").style.width = "0%";
+    document.getElementById("tSub").textContent = "未输入文案，文本分支零计算";
+  }
+
+  // M1/M2/M3 comparison table
+  const tb = document.querySelector("#cmpTable tbody");
+  tb.innerHTML = [
+    ["M1 · 简单平均 (0.5V + 0.5A)", s.m1_simple_avg != null ? pctStr(s.m1_simple_avg) : "需音画双路", s.m1_simple_avg != null ? (s.m1_alert ? "触发预警" : "未触发") : "--", "真人画面配 AI 音时易被均值拉低掩盖"],
+    ["M2 · 分路独立阈值", `画 ${pctStr(s.vision_prob_single)} / 音 ${pctStr(s.audio_prob_single)}`, s.m2_split_alert ? "触发预警" : "未触发", "任一路超标独立定位，不被另一路拉低"],
+    ["M3 · 质量门控分路（当前采用）", `画 ${pctStr(s.vision_prob_gated)} / 音 ${pctStr(s.audio_prob_gated)}`, s.m3_gated_alert ? "触发预警" : "未触发", "结合清晰度/块效应/SNR 质量特征稳健输出"],
+  ].map(r => `<tr><td style="font-weight:600">${r[0]}</td><td class="num">${r[1]}</td><td>${r[2]}</td><td style="color:var(--ink-secondary)">${r[3]}</td></tr>`).join("");
+
+  // Frames
+  const fs = document.getElementById("framesSection");
+  if (d.vision_detail && d.vision_detail.frames && d.vision_detail.frames.length > 0) {
+    fs.classList.remove("hidden");
+    document.getElementById("framesGrid").innerHTML = d.vision_detail.frames.map(f => {
+      const isHi = f.prob >= s.vision_threshold;
+      return `<div class="frame-item ${isHi ? "alert" : ""}">
+        <img src="${f.thumb}" alt="frame" />
+        <div class="frame-cap"><span>${f.time_sec}s</span><span style="color:${isHi ? "var(--crimson)" : "var(--ink-primary)"};font-weight:700">${(f.prob*100).toFixed(1)}%</span></div>
+      </div>`;
+    }).join("");
+  } else {
+    fs.classList.add("hidden");
+  }
+
+  // Audio detail
+  const as = document.getElementById("audioSection");
+  if (d.audio_detail) {
+    as.classList.remove("hidden");
+    const a = d.audio_detail;
+    document.getElementById("aMetaBadge").textContent = a.has_voice ? `有效人声 ${a.speech_dur_sec}s · SNR ${a.snr_db} dB` : "已跳过声学分支";
+    if (a.has_voice) {
+      const ws = (a.windows || []).map(w => `分段#${w.idx}: ${(w.prob*100).toFixed(1)}%`).join(" ｜ ");
+      document.getElementById("aDetailBody").textContent = `原始时长 ${a.raw_dur_sec}s ｜ 人声占比 ${(a.speech_ratio*100).toFixed(0)}% ｜ 频谱带宽 ${a.spec_bandwidth_hz} Hz ｜ 滑窗得分：${ws}`;
+    } else {
+      document.getElementById("aDetailBody").textContent = a.reason;
+    }
+  } else {
+    as.classList.add("hidden");
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,176 @@
+{
+  "generated_at": "2026-12-14 21:04:19",
+  "modalities": {
+    "vision": {
+      "total": 8266,
+      "splits": {
+        "train": 5932,
+        "blind_test": 801,
+        "val": 778,
+        "calib": 637,
+        "unseen_gen_test": 118
+      },
+      "leakage": [
+        {
+          "key": "phash",
+          "zero_leakage": true,
+          "overlaps": {}
+        },
+        {
+          "key": "group_id",
+          "zero_leakage": true,
+          "overlaps": {}
+        }
+      ],
+      "shifts": [
+        {
+          "col": "width",
+          "real_mean": 360.997,
+          "fake_mean": 343.198,
+          "cohen_d": 0.141,
+          "shortcut_risk": "LOW"
+        },
+        {
+          "col": "height",
+          "real_mean": 346.308,
+          "fake_mean": 351.943,
+          "cohen_d": 0.044,
+          "shortcut_risk": "LOW"
+        },
+        {
+          "col": "laplacian_var",
+          "real_mean": 1211.383,
+          "fake_mean": 614.27,
+          "cohen_d": 0.367,
+          "shortcut_risk": "LOW"
+        },
+        {
+          "col": "blockiness",
+          "real_mean": 1.038,
+          "fake_mean": 1.11,
+          "cohen_d": 0.6,
+          "shortcut_risk": "MEDIUM"
+        },
+        {
+          "col": "brightness",
+          "real_mean": 0.431,
+          "fake_mean": 0.398,
+          "cohen_d": 0.229,
+          "shortcut_risk": "LOW"
+        }
+      ]
+    },
+    "audio": {
+      "total": 19088,
+      "splits": {
+        "train": 12113,
+        "calib": 2272,
+        "val": 2191,
+        "blind_test": 2038,
+        "unseen_vocoder_test": 474
+      },
+      "leakage": [
+        {
+          "key": "speaker_id",
+          "zero_leakage": true,
+          "overlaps": {}
+        },
+        {
+          "key": "fingerprint",
+          "zero_leakage": true,
+          "overlaps": {}
+        }
+      ],
+      "shifts": [
+        {
+          "col": "duration_sec",
+          "real_mean": 4.102,
+          "fake_mean": 3.328,
+          "cohen_d": 0.57,
+          "shortcut_risk": "MEDIUM"
+        },
+        {
+          "col": "speech_dur_sec",
+          "real_mean": 2.752,
+          "fake_mean": 2.083,
+          "cohen_d": 0.675,
+          "shortcut_risk": "MEDIUM"
+        },
+        {
+          "col": "speech_ratio",
+          "real_mean": 0.67,
+          "fake_mean": 0.621,
+          "cohen_d": 0.533,
+          "shortcut_risk": "MEDIUM"
+        },
+        {
+          "col": "snr_db",
+          "real_mean": 20.524,
+          "fake_mean": 17.358,
+          "cohen_d": 0.499,
+          "shortcut_risk": "MEDIUM"
+        },
+        {
+          "col": "spec_bandwidth_hz",
+          "real_mean": 1442.117,
+          "fake_mean": 1590.27,
+          "cohen_d": 0.585,
+          "shortcut_risk": "MEDIUM"
+        }
+      ]
+    },
+    "text": {
+      "total": 31105,
+      "splits": {
+        "train": 22412,
+        "blind_test": 3090,
+        "val": 3084,
+        "calib": 2519
+      },
+      "leakage": [
+        {
+          "key": "text_hash",
+          "zero_leakage": true,
+          "overlaps": {}
+        },
+        {
+          "key": "group_id",
+          "zero_leakage": true,
+          "overlaps": {}
+        }
+      ],
+      "shifts": [
+        {
+          "col": "char_len",
+          "real_mean": 162.902,
+          "fake_mean": 222.477,
+          "cohen_d": 0.702,
+          "shortcut_risk": "MEDIUM"
+        },
+        {
+          "col": "char_len",
+          "real_mean": 16.949,
+          "fake_mean": 33.646,
+          "cohen_d": 0.498,
+          "shortcut_risk": "MEDIUM"
+        }
+      ]
+    },
+    "av_paired": {
+      "total": 22000,
+      "leakage": [
+        {
+          "key": "vision_group_id",
+          "zero_leakage": true,
+          "overlaps": {}
+        },
+        {
+          "key": "audio_speaker_id",
+          "zero_leakage": true,
+          "overlaps": {}
+        }
+      ]
+    }
+  },
+  "all_zero_leakage": true
+}

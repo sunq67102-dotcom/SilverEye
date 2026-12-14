@@ -1,0 +1,27 @@
+{
+  "total_pairs": 22000,
+  "split_quadrant_counts": {
+    "blind_test:FF": 600,
+    "blind_test:FR": 600,
+    "blind_test:RF": 600,
+    "blind_test:RR": 600,
+    "calib:FF": 500,
+    "calib:FR": 500,
+    "calib:RF": 500,
+    "calib:RR": 500,
+    "train:FF": 3500,
+    "train:FR": 3500,
+    "train:RF": 3500,
+    "train:RR": 3500,
+    "unseen_blind_test:FF": 300,
+    "unseen_blind_test:FR": 300,
+    "unseen_blind_test:RF": 300,
+    "unseen_blind_test:RR": 300,
+    "val:FF": 600,
+    "val:FR": 600,
+    "val:RF": 600,
+    "val:RR": 600
+  },
+  "local_shoot_dir_ready": "D:\\SilverEye-Workspace\\01_raw\\av_paired\\local_shoot",
+  "note": "可控旁白配对表仅供防捷径训练与基准验证；后续将《拍摄清单.csv》自拍视频及审批后的 FakeAVCeleb 放入 01_raw/av_paired/ 即可无缝并入真视频实测。"
+}

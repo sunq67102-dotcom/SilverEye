@@ -1,0 +1,49 @@
+﻿批次,查询词,平台估计量,获取数,复查入口
+cr0,深度伪造检测,83575,200,https://api.crossref.org/works?query.title=%E6%B7%B1%E5%BA%A6%E4%BC%AA%E9%80%A0%E6%A3%80%E6%B5%8B&filter=until-pub-date%3A2026-12-13&rows=200&select=title%2CDOI%2Cpublished%2Cauthor%2Ccontainer-title%2Cabstract
+cr1,合成语音检测,110520,200,https://api.crossref.org/works?query.title=%E5%90%88%E6%88%90%E8%AF%AD%E9%9F%B3%E6%A3%80%E6%B5%8B&filter=until-pub-date%3A2026-12-13&rows=200&select=title%2CDOI%2Cpublished%2Cauthor%2Ccontainer-title%2Cabstract
+cr2,生成图像检测,113781,200,https://api.crossref.org/works?query.title=%E7%94%9F%E6%88%90%E5%9B%BE%E5%83%8F%E6%A3%80%E6%B5%8B&filter=until-pub-date%3A2026-12-13&rows=200&select=title%2CDOI%2Cpublished%2Cauthor%2Ccontainer-title%2Cabstract
+cr3,deepfake detection,1496602,200,https://api.crossref.org/works?query.title=deepfake+detection&filter=until-pub-date%3A2026-12-13&rows=200&select=title%2CDOI%2Cpublished%2Cauthor%2Ccontainer-title%2Cabstract
+cr4,synthetic speech detection,1914490,200,https://api.crossref.org/works?query.title=synthetic+speech+detection&filter=until-pub-date%3A2026-12-13&rows=200&select=title%2CDOI%2Cpublished%2Cauthor%2Ccontainer-title%2Cabstract
+cr5,deepfake warnings,13631,200,https://api.crossref.org/works?query.title=deepfake+warnings&filter=until-pub-date%3A2026-12-13&rows=200&select=title%2CDOI%2Cpublished%2Cauthor%2Ccontainer-title%2Cabstract
+cr6,multimodal deepfake detection,1617450,200,https://api.crossref.org/works?query.title=multimodal+deepfake+detection&filter=until-pub-date%3A2026-12-13&rows=200&select=title%2CDOI%2Cpublished%2Cauthor%2Ccontainer-title%2Cabstract
+cr7,deepfake detection compression,1657306,200,https://api.crossref.org/works?query.title=deepfake+detection+compression&filter=until-pub-date%3A2026-12-13&rows=200&select=title%2CDOI%2Cpublished%2Cauthor%2Ccontainer-title%2Cabstract
+cr8,audio deepfake detection,1549405,200,https://api.crossref.org/works?query.title=audio+deepfake+detection&filter=until-pub-date%3A2026-12-13&rows=200&select=title%2CDOI%2Cpublished%2Cauthor%2Ccontainer-title%2Cabstract
+cr9,AI generated image detection,2641087,200,https://api.crossref.org/works?query.title=AI+generated+image+detection&filter=until-pub-date%3A2026-12-13&rows=200&select=title%2CDOI%2Cpublished%2Cauthor%2Ccontainer-title%2Cabstract
+cr10,older adults misinformation,699166,200,https://api.crossref.org/works?query.title=older+adults+misinformation&filter=until-pub-date%3A2026-12-13&rows=200&select=title%2CDOI%2Cpublished%2Cauthor%2Ccontainer-title%2Cabstract
+cr11,deepfake media literacy,848046,200,https://api.crossref.org/works?query.title=deepfake+media+literacy&filter=until-pub-date%3A2026-12-13&rows=200&select=title%2CDOI%2Cpublished%2Cauthor%2Ccontainer-title%2Cabstract
+cr12,video forgery detection,1738908,200,https://api.crossref.org/works?query.title=video+forgery+detection&filter=until-pub-date%3A2026-12-13&rows=200&select=title%2CDOI%2Cpublished%2Cauthor%2Ccontainer-title%2Cabstract
+cr13,deepfake generalization,44725,200,https://api.crossref.org/works?query.title=deepfake+generalization&filter=until-pub-date%3A2026-12-13&rows=200&select=title%2CDOI%2Cpublished%2Cauthor%2Ccontainer-title%2Cabstract
+cr14,深度伪造,62056,200,https://api.crossref.org/works?query.title=%E6%B7%B1%E5%BA%A6%E4%BC%AA%E9%80%A0&filter=until-pub-date%3A2026-12-13&rows=200&select=title%2CDOI%2Cpublished%2Cauthor%2Ccontainer-title%2Cabstract
+cr15,老年人 虚假信息,70503,200,https://api.crossref.org/works?query.title=%E8%80%81%E5%B9%B4%E4%BA%BA+%E8%99%9A%E5%81%87%E4%BF%A1%E6%81%AF&filter=until-pub-date%3A2026-12-13&rows=200&select=title%2CDOI%2Cpublished%2Cauthor%2Ccontainer-title%2Cabstract
+cr16,real time deepfake detection,3379127,200,https://api.crossref.org/works?query.title=real+time+deepfake+detection&filter=until-pub-date%3A2026-12-13&rows=200&select=title%2CDOI%2Cpublished%2Cauthor%2Ccontainer-title%2Cabstract
+cr17,synthetic image detection,2342213,200,https://api.crossref.org/works?query.title=synthetic+image+detection&filter=until-pub-date%3A2026-12-13&rows=200&select=title%2CDOI%2Cpublished%2Cauthor%2Ccontainer-title%2Cabstract
+pm0,TITLE_ABS:deepfake AND FIRST_PDATE:[2000-01-01 TO 2026-12-13],452,200,https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=TITLE_ABS%3Adeepfake+AND+FIRST_PDATE%3A%5B2000-01-01+TO+2026-12-13%5D&format=json&pageSize=200&resultType=core
+pm1,TITLE_ABS:deepfakes AND TITLE_ABS:detection AND FIRST_PDATE:[2000-01-01 TO 2026-12-13],158,158,https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=TITLE_ABS%3Adeepfakes+AND+TITLE_ABS%3Adetection+AND+FIRST_PDATE%3A%5B2000-01-01+TO+2026-12-13%5D&format=json&pageSize=200&resultType=core
+pm2,"TITLE_ABS:""older adults"" AND TITLE_ABS:misinformation AND FIRST_PDATE:[2000-01-01 TO 2026-12-13]",172,172,https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=TITLE_ABS%3A%22older+adults%22+AND+TITLE_ABS%3Amisinformation+AND+FIRST_PDATE%3A%5B2000-01-01+TO+2026-12-13%5D&format=json&pageSize=200&resultType=core
+pm3,"TITLE_ABS:""synthetic speech"" AND TITLE_ABS:detection AND FIRST_PDATE:[2000-01-01 TO 2026-12-13]",17,17,https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=TITLE_ABS%3A%22synthetic+speech%22+AND+TITLE_ABS%3Adetection+AND+FIRST_PDATE%3A%5B2000-01-01+TO+2026-12-13%5D&format=json&pageSize=200&resultType=core
+gh0,deepfake detection created:<=2026-12-13,16711,60,https://api.github.com/search/repositories?q=deepfake+detection+created%3A%3C%3D2026-12-13&sort=stars&per_page=60
+gh1,audio deepfake detection created:<=2026-12-13,2200,60,https://api.github.com/search/repositories?q=audio+deepfake+detection+created%3A%3C%3D2026-12-13&sort=stars&per_page=60
+gh2,ai generated image detection created:<=2026-12-13,1947,60,https://api.github.com/search/repositories?q=ai+generated+image+detection+created%3A%3C%3D2026-12-13&sort=stars&per_page=60
+gh3,deepfake detection browser created:<=2026-12-13,70,60,https://api.github.com/search/repositories?q=deepfake+detection+browser+created%3A%3C%3D2026-12-13&sort=stars&per_page=60
+gh4,deepfake detection real time created:<=2026-12-13,835,60,https://api.github.com/search/repositories?q=deepfake+detection+real+time+created%3A%3C%3D2026-12-13&sort=stars&per_page=60
+gh5,语音伪造检测 created:<=2026-12-13,20,20,https://api.github.com/search/repositories?q=%E8%AF%AD%E9%9F%B3%E4%BC%AA%E9%80%A0%E6%A3%80%E6%B5%8B+created%3A%3C%3D2026-12-13&sort=stars&per_page=60
+vip0,深度伪造检测,未取,20,https://www.cqvip.com/search?k=%E6%B7%B1%E5%BA%A6%E4%BC%AA%E9%80%A0%E6%A3%80%E6%B5%8B
+vip1,合成语音检测,未取,20,https://www.cqvip.com/search?k=%E5%90%88%E6%88%90%E8%AF%AD%E9%9F%B3%E6%A3%80%E6%B5%8B
+vip2,音视频伪造检测,未取,20,https://www.cqvip.com/search?k=%E9%9F%B3%E8%A7%86%E9%A2%91%E4%BC%AA%E9%80%A0%E6%A3%80%E6%B5%8B
+vip3,生成图像检测,未取,20,https://www.cqvip.com/search?k=%E7%94%9F%E6%88%90%E5%9B%BE%E5%83%8F%E6%A3%80%E6%B5%8B
+vip4,老年人 虚假信息,未取,20,https://www.cqvip.com/search?k=%E8%80%81%E5%B9%B4%E4%BA%BA%20%E8%99%9A%E5%81%87%E4%BF%A1%E6%81%AF
+vip5,换脸视频检测,未取,20,https://www.cqvip.com/search?k=%E6%8D%A2%E8%84%B8%E8%A7%86%E9%A2%91%E6%A3%80%E6%B5%8B
+vip6,伪造语音检测,未取,20,https://www.cqvip.com/search?k=%E4%BC%AA%E9%80%A0%E8%AF%AD%E9%9F%B3%E6%A3%80%E6%B5%8B
+vip7,深度伪造 实时,未取,20,https://www.cqvip.com/search?k=%E6%B7%B1%E5%BA%A6%E4%BC%AA%E9%80%A0%20%E5%AE%9E%E6%97%B6
+vip8,伪造图像检测,未取,20,https://www.cqvip.com/search?k=%E4%BC%AA%E9%80%A0%E5%9B%BE%E5%83%8F%E6%A3%80%E6%B5%8B
+vip9,深度伪造 预警,未取,20,https://www.cqvip.com/search?k=%E6%B7%B1%E5%BA%A6%E4%BC%AA%E9%80%A0%20%E9%A2%84%E8%AD%A6
+vip10,老年人虚假短视频,未取,20,https://www.cqvip.com/search?k=%E8%80%81%E5%B9%B4%E4%BA%BA%E8%99%9A%E5%81%87%E7%9F%AD%E8%A7%86%E9%A2%91
+vip11,深度伪造检测轻量化,未取,20,https://www.cqvip.com/search?k=%E6%B7%B1%E5%BA%A6%E4%BC%AA%E9%80%A0%E6%A3%80%E6%B5%8B%E8%BD%BB%E9%87%8F%E5%8C%96
+vip12,合成语音检测鲁棒性,未取,20,https://www.cqvip.com/search?k=%E5%90%88%E6%88%90%E8%AF%AD%E9%9F%B3%E6%A3%80%E6%B5%8B%E9%B2%81%E6%A3%92%E6%80%A7
+vip13,生成图像跨模型检测,未取,20,https://www.cqvip.com/search?k=%E7%94%9F%E6%88%90%E5%9B%BE%E5%83%8F%E8%B7%A8%E6%A8%A1%E5%9E%8B%E6%A3%80%E6%B5%8B
+vip14,深度伪造实时检测,未取,20,https://www.cqvip.com/search?k=%E6%B7%B1%E5%BA%A6%E4%BC%AA%E9%80%A0%E5%AE%9E%E6%97%B6%E6%A3%80%E6%B5%8B
+vip15,人脸伪造检测泛化,未取,20,https://www.cqvip.com/search?k=%E4%BA%BA%E8%84%B8%E4%BC%AA%E9%80%A0%E6%A3%80%E6%B5%8B%E6%B3%9B%E5%8C%96
+vip16,音视频深度伪造检测,未取,20,https://www.cqvip.com/search?k=%E9%9F%B3%E8%A7%86%E9%A2%91%E6%B7%B1%E5%BA%A6%E4%BC%AA%E9%80%A0%E6%A3%80%E6%B5%8B
+vip17,人工智能生成合成内容标识,未取,20,https://www.cqvip.com/search?k=%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD%E7%94%9F%E6%88%90%E5%90%88%E6%88%90%E5%86%85%E5%AE%B9%E6%A0%87%E8%AF%86
+vip18,人工智能生成内容鉴别,未取,20,https://www.cqvip.com/search?k=%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD%E7%94%9F%E6%88%90%E5%86%85%E5%AE%B9%E9%89%B4%E5%88%AB
+vip19,虚假短视频识别,未取,20,https://www.cqvip.com/search?k=%E8%99%9A%E5%81%87%E7%9F%AD%E8%A7%86%E9%A2%91%E8%AF%86%E5%88%AB

@@ -1,0 +1,26 @@
+{
+  "total_kept": 8266,
+  "label_counts": {
+    "1": 5133,
+    "0": 3133
+  },
+  "split_counts": {
+    "train": 5932,
+    "blind_test": 801,
+    "val": 778,
+    "calib": 637,
+    "unseen_gen_test": 118
+  },
+  "source_counts": {
+    "OpenFakeTiny": 3736,
+    "CelebDF-WithID": 3296,
+    "OpenFakeTiny-Reddit": 1234
+  },
+  "filter_stats": {
+    "vision_kept_openfaketiny": 4970,
+    "vision_drop_too_small": 7,
+    "vision_drop_blank_or_low_entropy": 20,
+    "vision_dup_phash": 1669,
+    "vision_kept_celebdf": 3296
+  }
+}
