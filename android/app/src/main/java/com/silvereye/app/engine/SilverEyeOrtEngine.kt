@@ -62,34 +62,69 @@ class SilverEyeOrtEngine(private val context: Context) {
         loadCalibration()
         qnnDriverDetected = detectQnnDriver()
 
-        val opts = buildSessionOptions(threads, backend)
-        sessV = env.createSession(copyAssetToFile("$ASSET_DIR/vision_branch.onnx").absolutePath, opts)
-        sessA = env.createSession(copyAssetToFile("$ASSET_DIR/audio_branch.onnx").absolutePath, opts)
-        sessT = env.createSession(copyAssetToFile("$ASSET_DIR/text_branch.onnx").absolutePath, opts)
-        sessF = env.createSession(copyAssetToFile("$ASSET_DIR/fusion_gate.onnx").absolutePath, opts)
-        opts.close()
+        val optsVision = buildSessionOptions(threads, backend, preferXnnpack = true)
+        val optsGeneral = buildSessionOptions(threads, backend, preferXnnpack = false)
+        sessV = env.createSession(copyAssetToFile("$ASSET_DIR/vision_branch.onnx").absolutePath, optsVision)
+        sessA = env.createSession(copyAssetToFile("$ASSET_DIR/audio_branch.onnx").absolutePath, optsGeneral)
+        sessT = env.createSession(copyAssetToFile("$ASSET_DIR/text_branch.onnx").absolutePath, optsGeneral)
+        sessF = env.createSession(copyAssetToFile("$ASSET_DIR/fusion_gate.onnx").absolutePath, optsGeneral)
+        optsVision.close()
+        optsGeneral.close()
 
         loadedThreads = threads
         loadedBackend = backend
     }
 
-    fun buildSessionOptions(threads: Int, backend: ExecutionBackend): OrtSession.SessionOptions {
+    /**
+     * 按真机实测结果构建最优 ORT SessionOptions：
+     * - 根治高通 8 Elite 等异构超大核上 ORT 默认 4T 自旋锁导致 ConvInteger 跨核踩踏（2150ms -> 16.8ms）；
+     * - 视觉分支默认优先走 XNNPACK-2T，其余分支默认走 CPU-2T 零自旋（锁住双 5GHz 超大核）。
+     */
+    fun buildSessionOptions(
+        threads: Int,
+        backend: ExecutionBackend,
+        preferXnnpack: Boolean = false,
+    ): OrtSession.SessionOptions {
         val opts = OrtSession.SessionOptions()
-        opts.setIntraOpNumThreads(threads.coerceIn(1, 6))
         opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-        activeBackendDesc = when (backend) {
-            ExecutionBackend.CPU -> "ORT-CPU (${threads}T)"
+        // 关闭忙等自旋锁，彻底杜绝异构大小核上的线程调度雪崩与发热
+        runCatching { opts.addConfigEntry("session.intra_op.allow_spinning", "0") }
+        val optimalThreads = threads.coerceIn(1, 2)
+
+        when (backend) {
+            ExecutionBackend.CPU -> {
+                if (preferXnnpack) {
+                    opts.setIntraOpNumThreads(1)
+                    val okXnn = runCatching {
+                        opts.addXnnpack(mapOf("intra_op_num_threads" to optimalThreads.toString()))
+                    }.isSuccess
+                    if (okXnn) {
+                        activeBackendDesc = "XNNPACK+CPU 混编 (${optimalThreads}T 零自旋)"
+                    } else {
+                        opts.setIntraOpNumThreads(optimalThreads)
+                        activeBackendDesc = "ORT-CPU (${optimalThreads}T 零自旋)"
+                    }
+                } else {
+                    opts.setIntraOpNumThreads(optimalThreads)
+                    if (activeBackendDesc.isBlank() || activeBackendDesc == "CPU 多线程") {
+                        activeBackendDesc = "XNNPACK+CPU 混编 (${optimalThreads}T 零自旋)"
+                    }
+                }
+            }
             ExecutionBackend.NNAPI -> {
+                opts.setIntraOpNumThreads(optimalThreads)
                 val ok = runCatching { opts.addNnapi() }.isSuccess
-                if (ok) "ORT-NNAPI + CPU 回退 (${threads}T)" else "ORT-CPU 回退 (${threads}T)"
+                activeBackendDesc = if (ok) "ORT-NNAPI + CPU 回退 (${optimalThreads}T)" else "ORT-CPU 回退 (${optimalThreads}T)"
             }
             ExecutionBackend.QNN_PROBE -> {
-                if (qnnDriverDetected) {
-                    val ok = runCatching { opts.addNnapi() }.isSuccess
-                    if (ok) "QNN 驱动就绪 · NNAPI/CPU (${threads}T)" else "QNN 驱动就绪 · CPU (${threads}T)"
+                opts.setIntraOpNumThreads(1)
+                val okXnn = runCatching {
+                    opts.addXnnpack(mapOf("intra_op_num_threads" to optimalThreads.toString()))
+                }.isSuccess
+                activeBackendDesc = if (qnnDriverDetected) {
+                    if (okXnn) "QNN 驱动就绪 · XNNPACK 极速 (${optimalThreads}T)" else "QNN 驱动就绪 · CPU (${optimalThreads}T)"
                 } else {
-                    val ok = runCatching { opts.addNnapi() }.isSuccess
-                    if (ok) "无 QNN 驱动 · 回退 NNAPI (${threads}T)" else "无 QNN 驱动 · 回退 CPU (${threads}T)"
+                    if (okXnn) "XNNPACK 极速 (${optimalThreads}T)" else "ORT-CPU (${optimalThreads}T)"
                 }
             }
         }
@@ -142,13 +177,12 @@ class SilverEyeOrtEngine(private val context: Context) {
         return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo)
     }
 
-    private fun runSingleVisionBitmap(bitmap: Bitmap): Triple<FloatArray, Float, Float> {
+    private fun runSingleVisionBitmap(bitmap: Bitmap): Pair<VisionQuality.QualityOutput, Triple<FloatArray, Float, Float>> {
         val s = sessV ?: error("Vision session not loaded")
-        val q = VisionQuality.computeQuality(bitmap)
-        val xData = VisionQuality.bitmapToChwTensor(bitmap, 224)
-        val imgTensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(xData), longArrayOf(1, 3, 224, 224))
-        val qTensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(q.qVec), longArrayOf(1, 5))
-        return imgTensor.use { t1 ->
+        val prep = VisionQuality.prepareVisionInput(bitmap, 224)
+        val imgTensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(prep.chwTensor), longArrayOf(1, 3, 224, 224))
+        val qTensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(prep.quality.qVec), longArrayOf(1, 5))
+        val out = imgTensor.use { t1 ->
             qTensor.use { t2 ->
                 s.run(mapOf("img" to t1, "q_v" to t2)).use { res ->
                     val feat = (res[0].value as Array<FloatArray>)[0]
@@ -158,6 +192,7 @@ class SilverEyeOrtEngine(private val context: Context) {
                 }
             }
         }
+        return Pair(prep.quality, out)
     }
 
     /**
@@ -178,13 +213,13 @@ class SilverEyeOrtEngine(private val context: Context) {
         var anyDualView = false
 
         frames.forEachIndexed { idx, (timeSec, bmp) ->
-            val qFull = VisionQuality.computeQuality(bmp)
-            val (fFull, lvFull, avFull) = runSingleVisionBitmap(bmp)
+            val (qFull, fullOut) = runSingleVisionBitmap(bmp)
+            val (fFull, lvFull, avFull) = fullOut
             val pFull = sigmoid(lvFull / calibration.T_vs)
 
             val shouldCrop = when (dualViewMode) {
                 PerformanceTier.DualViewMode.ALWAYS_ON -> true
-                PerformanceTier.DualViewMode.ADAPTIVE -> (min(bmp.width, bmp.height) >= 480) || (pFull >= 0.35f)
+                PerformanceTier.DualViewMode.ADAPTIVE -> pFull >= 0.28f
                 PerformanceTier.DualViewMode.OFF -> false
             }
 
@@ -196,7 +231,8 @@ class SilverEyeOrtEngine(private val context: Context) {
             if (shouldCrop) {
                 val cropBmp = VisionQuality.extractNativeCenterCrop(bmp)
                 if (cropBmp != null) {
-                    val (fCrop, lvCrop, avCrop) = runSingleVisionBitmap(cropBmp)
+                    val (_, cropOut) = runSingleVisionBitmap(cropBmp)
+                    val (fCrop, lvCrop, avCrop) = cropOut
                     cropBmp.recycle()
                     pCrop = sigmoid(lvCrop / calibration.T_vs)
                     lvFinal = 0.45f * lvFull + 0.55f * max(lvFull, lvCrop)

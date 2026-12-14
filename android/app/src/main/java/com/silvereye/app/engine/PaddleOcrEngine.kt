@@ -26,6 +26,10 @@ class PaddleOcrEngine(
         private const val KEYS_ASSET = "models/ocr/ppocr_keys_v1.txt"
         private val DET_MEAN = floatArrayOf(0.485f, 0.456f, 0.406f)
         private val DET_STD = floatArrayOf(0.229f, 0.224f, 0.225f)
+        private val DET_LUT_B = FloatArray(256) { ((it / 255f) - DET_MEAN[0]) / DET_STD[0] }
+        private val DET_LUT_G = FloatArray(256) { ((it / 255f) - DET_MEAN[1]) / DET_STD[1] }
+        private val DET_LUT_R = FloatArray(256) { ((it / 255f) - DET_MEAN[2]) / DET_STD[2] }
+        private val REC_LUT = FloatArray(256) { ((it / 255f) - 0.5f) / 0.5f }
     }
 
     private var detSess: OrtSession? = null
@@ -43,7 +47,7 @@ class PaddleOcrEngine(
         if (keys.isEmpty()) {
             keys = context.assets.open(KEYS_ASSET).bufferedReader(Charsets.UTF_8).readLines()
         }
-        val opts = coreEngine.buildSessionOptions(threads, backend)
+        val opts = coreEngine.buildSessionOptions(threads, backend, preferXnnpack = false)
         val env = coreEngine.env
         detSess = env.createSession(coreEngine.copyAssetToFile(DET_ASSET).absolutePath, opts)
         recSess = env.createSession(coreEngine.copyAssetToFile(REC_ASSET).absolutePath, opts)
@@ -126,7 +130,7 @@ class PaddleOcrEngine(
     private fun detectTextBoxes(det: OrtSession, bitmap: Bitmap, maxBoxes: Int): List<Rect> {
         val srcW = bitmap.width
         val srcH = bitmap.height
-        val maxSide = 576f
+        val maxSide = 448f
         val ratio = (maxSide / max(srcW, srcH).toFloat()).coerceAtMost(1.0f)
         val dstW = max(32, ((srcW * ratio).roundToInt() / 32) * 32)
         val dstH = max(32, ((srcH * ratio).roundToInt() / 32) * 32)
@@ -138,15 +142,12 @@ class PaddleOcrEngine(
 
         val plane = dstW * dstH
         val input = FloatArray(3 * plane)
-        // PaddleOCR det 使用 BGR 通道 + ImageNet 均值方差
+        // PaddleOCR det 使用 BGR 通道 + ImageNet 均值方差（LUT 零除法）
         for (i in 0 until plane) {
             val c = pixels[i]
-            val r = ((c shr 16) and 0xFF) / 255f
-            val g = ((c shr 8) and 0xFF) / 255f
-            val b = (c and 0xFF) / 255f
-            input[i] = (b - DET_MEAN[0]) / DET_STD[0]
-            input[plane + i] = (g - DET_MEAN[1]) / DET_STD[1]
-            input[2 * plane + i] = (r - DET_MEAN[2]) / DET_STD[2]
+            input[i] = DET_LUT_B[c and 0xFF]
+            input[plane + i] = DET_LUT_G[(c shr 8) and 0xFF]
+            input[2 * plane + i] = DET_LUT_R[(c shr 16) and 0xFF]
         }
 
         val tensor = OnnxTensor.createTensor(coreEngine.env, FloatBuffer.wrap(input), longArrayOf(1, 3, dstH.toLong(), dstW.toLong()))
@@ -255,12 +256,9 @@ class PaddleOcrEngine(
         val input = FloatArray(3 * plane)
         for (i in 0 until plane) {
             val c = pixels[i]
-            val r = ((c shr 16) and 0xFF) / 255f
-            val g = ((c shr 8) and 0xFF) / 255f
-            val b = (c and 0xFF) / 255f
-            input[i] = (b - 0.5f) / 0.5f
-            input[plane + i] = (g - 0.5f) / 0.5f
-            input[2 * plane + i] = (r - 0.5f) / 0.5f
+            input[i] = REC_LUT[c and 0xFF]
+            input[plane + i] = REC_LUT[(c shr 8) and 0xFF]
+            input[2 * plane + i] = REC_LUT[(c shr 16) and 0xFF]
         }
 
         val tensor = OnnxTensor.createTensor(coreEngine.env, FloatBuffer.wrap(input), longArrayOf(1, 3, targetH.toLong(), targetW.toLong()))

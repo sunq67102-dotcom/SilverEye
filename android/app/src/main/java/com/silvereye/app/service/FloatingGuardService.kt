@@ -92,7 +92,14 @@ class FloatingGuardService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mainHandler = Handler(Looper.getMainLooper())
     private var monitorJob: Job? = null
+    private var audioCaptureJob: Job? = null
     private var settingsWatchJob: Job? = null
+
+    // 独立后台 3 秒环形音频缓冲（主检测循环 0ms 零等待直接读取，告别同步录 2.4s 阻塞！）
+    private val audioRingLock = Any()
+    private val audioRingBuf = FloatArray(16000 * 3)
+    private var audioRingWritePos = 0
+    private var audioRingFilled = 0
 
     private var windowManager: WindowManager? = null
     private var rootContainer: LinearLayout? = null
@@ -184,6 +191,7 @@ class FloatingGuardService : Service() {
         showFloatingOverlay()
         _running.value = true
         watchSettingsChanges()
+        startContinuousAudioCapture()
         startMonitorLoop()
         return START_NOT_STICKY
     }
@@ -231,85 +239,131 @@ class FloatingGuardService : Service() {
         }
     }
 
+    private fun appendAudioToRing(samples: ShortArray, count: Int) {
+        synchronized(audioRingLock) {
+            val cap = audioRingBuf.size
+            for (i in 0 until count) {
+                audioRingBuf[audioRingWritePos] = samples[i] / 32768f
+                audioRingWritePos = (audioRingWritePos + 1) % cap
+            }
+            audioRingFilled = minOf(cap, audioRingFilled + count)
+        }
+    }
+
+    private fun clearAudioRing() {
+        synchronized(audioRingLock) {
+            audioRingWritePos = 0
+            audioRingFilled = 0
+        }
+    }
+
+    /** 0ms 非阻塞读取最近 durationSec 秒音频（不足 0.8s 时返回 null）。 */
+    private fun snapshotAudioRing(durationSec: Float = 2.6f): FloatArray? {
+        val want = (durationSec * 16000f).toInt().coerceIn(12800, audioRingBuf.size)
+        synchronized(audioRingLock) {
+            if (audioRingFilled < 12800) return null
+            val take = minOf(want, audioRingFilled)
+            val cap = audioRingBuf.size
+            val out = FloatArray(take)
+            val start = (audioRingWritePos - take + cap) % cap
+            val firstPart = minOf(take, cap - start)
+            System.arraycopy(audioRingBuf, start, out, 0, firstPart)
+            if (firstPart < take) {
+                System.arraycopy(audioRingBuf, 0, out, firstPart, take - firstPart)
+            }
+            return out
+        }
+    }
+
+    /**
+     * 后台独立持续拾音协程：优先走系统 AudioPlaybackCapture 内录写入 3s 环形缓冲；
+     * 若连续静音（如部分 App 禁止内录）且允许麦克风兜底，则平滑切换至麦克风拾音。
+     */
     @SuppressLint("MissingPermission")
-    private fun captureAudioSnippet(durationSec: Float, useMicFallback: Boolean): FloatArray? {
-        val sr = 16000
-        val targetSamples = (durationSec * sr).toInt()
-        val minBuf = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        val bufBytes = max(minBuf * 2, sr * 2)
+    private fun startContinuousAudioCapture() {
+        audioCaptureJob?.cancel()
+        val app = application as SilverEyeApplication
+        audioCaptureJob = scope.launch(Dispatchers.IO) {
+            val sr = 16000
+            val minBuf = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            val bufBytes = max(minBuf * 2, sr)
+            val chunk = ShortArray(1600) // 100ms 一块
+            var useMic = false
 
-        val proj = mediaProjection
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && proj != null) {
-            val captured = runCatching {
-                val cfg = AudioPlaybackCaptureConfiguration.Builder(proj)
-                    .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
-                    .addMatchingUsage(AudioAttributes.USAGE_GAME)
-                    .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
-                    .build()
-                val fmt = AudioFormat.Builder()
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setSampleRate(sr)
-                    .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
-                    .build()
-                val rec = AudioRecord.Builder()
-                    .setAudioFormat(fmt)
-                    .setBufferSizeInBytes(bufBytes)
-                    .setAudioPlaybackCaptureConfig(cfg)
-                    .build()
-                readSamplesFromRecord(rec, targetSamples)
-            }.getOrNull()
+            while (isActive) {
+                val proj = mediaProjection
+                val allowMic = app.settingsRepo.state.value.preferMicFallbackWhenCaptureMuted
+                val rec: AudioRecord? = runCatching {
+                    if (!useMic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && proj != null) {
+                        val cfg = AudioPlaybackCaptureConfiguration.Builder(proj)
+                            .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+                            .addMatchingUsage(AudioAttributes.USAGE_GAME)
+                            .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
+                            .build()
+                        val fmt = AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(sr)
+                            .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+                            .build()
+                        AudioRecord.Builder()
+                            .setAudioFormat(fmt)
+                            .setBufferSizeInBytes(bufBytes)
+                            .setAudioPlaybackCaptureConfig(cfg)
+                            .build()
+                    } else if (allowMic) {
+                        AudioRecord(
+                            MediaRecorder.AudioSource.MIC,
+                            sr,
+                            AudioFormat.CHANNEL_IN_MONO,
+                            AudioFormat.ENCODING_PCM_16BIT,
+                            bufBytes,
+                        )
+                    } else {
+                        null
+                    }
+                }.getOrNull()
 
-            if (captured != null && peakAmplitude(captured) > 0.002f) {
-                return captured
+                if (rec == null || rec.state != AudioRecord.STATE_INITIALIZED) {
+                    runCatching { rec?.release() }
+                    if (!useMic && allowMic) {
+                        useMic = true
+                    } else {
+                        delay(800L)
+                    }
+                    continue
+                }
+
+                var silentBlocks = 0
+                try {
+                    rec.startRecording()
+                    while (isActive) {
+                        val n = rec.read(chunk, 0, chunk.size)
+                        if (n <= 0) break
+                        appendAudioToRing(chunk, n)
+                        var pk = 0
+                        for (i in 0 until n) {
+                            val a = abs(chunk[i].toInt())
+                            if (a > pk) pk = a
+                        }
+                        if (pk < 64) {
+                            silentBlocks++
+                            // 内录连续 3.5 秒全静音且用户允许麦克风兜底时自动切麦克风
+                            if (!useMic && silentBlocks >= 35 && app.settingsRepo.state.value.preferMicFallbackWhenCaptureMuted) {
+                                useMic = true
+                                break
+                            }
+                        } else {
+                            silentBlocks = 0
+                        }
+                    }
+                } catch (_: Throwable) {
+                } finally {
+                    runCatching { rec.stop() }
+                    runCatching { rec.release() }
+                }
+                delay(200L)
             }
         }
-
-        if (useMicFallback) {
-            return runCatching {
-                val rec = AudioRecord(
-                    MediaRecorder.AudioSource.MIC,
-                    sr,
-                    AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT,
-                    bufBytes,
-                )
-                readSamplesFromRecord(rec, (minOf(durationSec, 2.2f) * sr).toInt())
-            }.getOrNull()
-        }
-        return null
-    }
-
-    private fun readSamplesFromRecord(rec: AudioRecord, targetSamples: Int): FloatArray? {
-        if (rec.state != AudioRecord.STATE_INITIALIZED) {
-            rec.release()
-            return null
-        }
-        val out = FloatArray(targetSamples)
-        val chunk = ShortArray(1600)
-        var offset = 0
-        try {
-            rec.startRecording()
-            val deadline = System.currentTimeMillis() + (targetSamples / 16L) + 700L
-            while (offset < targetSamples && System.currentTimeMillis() < deadline) {
-                val n = rec.read(chunk, 0, minOf(chunk.size, targetSamples - offset))
-                if (n <= 0) break
-                for (i in 0 until n) out[offset + i] = chunk[i] / 32768f
-                offset += n
-            }
-        } finally {
-            runCatching { rec.stop() }
-            runCatching { rec.release() }
-        }
-        return if (offset >= 12800) out.copyOf(offset) else null
-    }
-
-    private fun peakAmplitude(arr: FloatArray): Float {
-        var mx = 0f
-        for (v in arr) {
-            val a = abs(v)
-            if (a > mx) mx = a
-        }
-        return mx
     }
 
     private fun acquireLatestScreenBitmap(): Bitmap? {
@@ -367,6 +421,8 @@ class FloatingGuardService : Service() {
                 if (a11y.videoSwitchToken != lastObservedSwitchToken) {
                     lastObservedSwitchToken = a11y.videoSwitchToken
                     currentVideoKey += 1L
+                    app.coordinator.resetLiveContext()
+                    clearAudioRing()
                     withContext(Dispatchers.Main) {
                         if (!isDev && isExpanded) toggleExpanded(false)
                         setMiniStatus("#4C7A61", if (isDev) "AI --% · 切屏采样" else "守护中 · 新视频", darkStyle = isDev)
@@ -380,16 +436,16 @@ class FloatingGuardService : Service() {
                     val sceneDiff = VisionQuality.signatureDiff(lastSceneSignature, sig)
                     if (lastSceneSignature != null && sceneDiff > 0.28f) {
                         currentVideoKey += 1L
+                        app.coordinator.resetLiveContext()
+                        clearAudioRing()
                         if (!isDev && isExpanded) {
                             withContext(Dispatchers.Main) { toggleExpanded(false) }
                         }
                     }
                     lastSceneSignature = sig
 
-                    val audioPcm = captureAudioSnippet(
-                        durationSec = minOf(2.4f, tier.asrMaxSeconds),
-                        useMicFallback = settings.preferMicFallbackWhenCaptureMuted,
-                    )
+                    // 0ms 零阻塞直接从后台持续环形缓冲取最近 2.6 秒音频！
+                    val audioPcm = snapshotAudioRing(durationSec = 2.6f)
 
                     val report = runCatching {
                         app.coordinator.analyzeLiveSnapshot(
@@ -419,7 +475,7 @@ class FloatingGuardService : Service() {
                     }
                 }
 
-                val intervalMs = (1000f / tier.sampleFps).toLong().coerceAtLeast(450L) + tier.cooldownMs
+                val intervalMs = (1000f / tier.sampleFps).toLong().coerceIn(200L, 1200L) + tier.cooldownMs
                 delay(intervalMs)
             }
         }
@@ -465,9 +521,9 @@ class FloatingGuardService : Service() {
             }
             panelBodyMetrics?.apply {
                 visibility = View.VISIBLE
-                text = "耗时 ${t.totalMs}ms  [V:${t.visionMs} O:${t.ocrMs} A:${t.audioMs} ASR:${t.asrMs} T+F:${t.textMs + t.fusionMs}]\n" +
-                    "内存 PSS ${t.pssMemoryMb.toInt()} MB  |  温度 ${"%.1f".format(t.batteryTempC)}°C  |  ${t.activeTierName}\n" +
-                    "后端: ${t.activeBackendLabel}"
+                text = "快通道 ${t.totalMs}ms  [V:${t.visionMs} A:${t.audioMs} T+F:${t.textMs + t.fusionMs}]\n" +
+                    "异步语义 [OCR:${t.ocrMs}ms  ASR:${t.asrMs}ms]  |  ${t.activeTierName}\n" +
+                    "PSS ${t.pssMemoryMb.toInt()} MB  |  温度 ${"%.1f".format(t.batteryTempC)}°C  |  ${t.activeBackendLabel}"
             }
             val ocrTxt = report.ocr?.mergedText?.ifBlank { "无" }?.take(48) ?: "跳过"
             val asrTxt = report.asr?.transcript?.ifBlank { "无" }?.take(48) ?: "跳过"
@@ -842,6 +898,7 @@ class FloatingGuardService : Service() {
         super.onDestroy()
         _running.value = false
         monitorJob?.cancel()
+        audioCaptureJob?.cancel()
         settingsWatchJob?.cancel()
         scope.cancel()
         releaseProjection()

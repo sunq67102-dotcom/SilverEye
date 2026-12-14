@@ -43,7 +43,7 @@ class ParaformerAsrEngine(
                 .filter { it.isNotBlank() }
                 .map { it.trim().split(Regex("\\s+"))[0] }
         }
-        val opts = coreEngine.buildSessionOptions(threads, backend)
+        val opts = coreEngine.buildSessionOptions(threads, backend, preferXnnpack = false)
         val sess = coreEngine.env.createSession(coreEngine.copyAssetToFile(MODEL_ASSET).absolutePath, opts)
         opts.close()
 

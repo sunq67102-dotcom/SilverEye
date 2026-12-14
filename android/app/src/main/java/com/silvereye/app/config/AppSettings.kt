@@ -19,9 +19,9 @@ enum class AppMode(val label: String) {
  * ONNX Runtime 执行后端配置。
  */
 enum class ExecutionBackend(val label: String, val desc: String) {
-    CPU("CPU 多线程", "全机型最稳健，数值误差 < 1e-5"),
-    NNAPI("NNAPI 硬件加速", "调用手机 NPU/DSP 加速，不兼容算子自动回退 CPU"),
-    QNN_PROBE("高通 QNN 探针", "检测设备 QNN HTP 驱动可用性，不可用时无缝回退 NNAPI/CPU"),
+    CPU("XNNPACK+CPU 混编（推荐）", "视觉走 XNNPACK-2T，其余走大核零自旋 2T；骁龙 8 Elite 实测快通道 35-65ms"),
+    NNAPI("NNAPI 硬件加速", "尝试交由系统 NNAPI 调度，部分动态量化算子会回退 CPU"),
+    QNN_PROBE("高通 QNN / XNNPACK 极速", "检测本机 Hexagon QNN 驱动并启用 XNNPACK-2T 零自旋加速"),
 }
 
 data class SettingsState(

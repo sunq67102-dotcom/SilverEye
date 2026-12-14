@@ -15,15 +15,20 @@ import com.silvereye.app.model.AsrResult
 import com.silvereye.app.model.FullDetectionReport
 import com.silvereye.app.model.OcrResult
 import com.silvereye.app.model.PerfTelemetry
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * 银龄慧眼 Android 全链路协调引擎：
@@ -46,10 +51,26 @@ class FullPipelineCoordinator(
     private val _isWarm = MutableStateFlow(false)
     val isWarm: StateFlow<Boolean> = _isWarm.asStateFlow()
 
-    // 跨应用实时模式下的 OCR 画面变化去重缓存
-    private var lastOcrFrameSig: FloatArray? = null
-    private var lastOcrTimeMs: Long = 0L
-    private var lastOcrCachedText: String = ""
+    // 跨应用实时模式：快慢双通道解耦状态（慢通道 OCR / ASR 在后台独立协程并发，绝不阻塞主鉴伪帧）
+    private val auxScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val ocrBusy = AtomicBoolean(false)
+    private val asrBusy = AtomicBoolean(false)
+    private val lastOcrTimeMs = AtomicLong(0L)
+    private val lastAsrTimeMs = AtomicLong(0L)
+    private val liveEpoch = AtomicLong(0L)
+    @Volatile private var lastOcrFrameSig: FloatArray? = null
+    @Volatile private var cachedOcrResult: OcrResult = OcrResult(false, emptyList(), "", 0, 0L, "后台异步 OCR 就绪")
+    @Volatile private var cachedAsrResult: AsrResult = AsrResult(false, "", 0f, 0L, "后台异步 ASR 就绪")
+
+    /** 切换视频时清空慢通道缓存字幕与口播，防止旧视频文案串台。 */
+    fun resetLiveContext() {
+        liveEpoch.incrementAndGet()
+        lastOcrFrameSig = null
+        lastOcrTimeMs.set(0L)
+        lastAsrTimeMs.set(0L)
+        cachedOcrResult = OcrResult(false, emptyList(), "", 0, 0L, "切视频已重置 OCR")
+        cachedAsrResult = AsrResult(false, "", 0f, 0L, "切视频已重置 ASR")
+    }
 
     suspend fun warmupModels() = withContext(Dispatchers.Default) {
         inferMutex.withLock {
@@ -293,7 +314,11 @@ class FullPipelineCoordinator(
             }
         }
 
-    /** 跨应用实时守护快照分析：按性能档位执行画面变化去重 OCR 与按需 ASR。 */
+    /**
+     * 跨应用实时守护快照分析（v2.2 快慢双通道架构）：
+     * - 快通道（主鉴伪 ~30-50ms）：Vision (XNNPACK-2T) + Audio DSP/ONNX (CPU-2T) + Text + Fusion 立即出分；
+     * - 慢通道（外挂语义，零阻塞后台并发）：PP-OCRv4 与 Paraformer-ASR 异步更新缓存，绝不拖累主鉴伪延迟！
+     */
     suspend fun analyzeLiveSnapshot(
         frame: Bitmap,
         pcm16k: FloatArray?,
@@ -304,25 +329,50 @@ class FullPipelineCoordinator(
             val tStart = System.currentTimeMillis()
             ensureAllLoadedLocked()
             val tier = settingsRepo.state.value.effectiveTier
+            val epochAtStart = liveEpoch.get()
 
+            // 1. 快通道：视觉推理（实时流采用按需双视角：普通低风险单视角 ~17ms，疑似帧自动补跑中心高清双视角）
             val tVis0 = System.currentTimeMillis()
-            val visRes = ortEngine.inferVisionFrames(listOf(Pair(0f, frame)), tier.dualViewMode, keepThumbs = false)
+            val liveDualMode = if (tier.dualViewMode == PerformanceTier.DualViewMode.OFF) {
+                PerformanceTier.DualViewMode.OFF
+            } else {
+                PerformanceTier.DualViewMode.ADAPTIVE
+            }
+            val visRes = ortEngine.inferVisionFrames(listOf(Pair(0f, frame)), liveDualMode, keepThumbs = false)
             val visionMs = System.currentTimeMillis() - tVis0
 
-            // 画面变化度 + 冷却间隔双重门控 OCR（避免静止画面重复消耗电量和发热）
-            val tOcr0 = System.currentTimeMillis()
+            // 2. 异步触发慢通道 PP-OCRv4（完全非阻塞：不卡主鉴伪延迟；若无障碍已抓到长文案则适当拉长冷却）
             val now = System.currentTimeMillis()
             val sig = VisionQuality.computeFrameSignature(frame)
             val diff = VisionQuality.signatureDiff(lastOcrFrameSig, sig)
-            val ocrRes = if (diff >= tier.ocrFrameDiffThreshold && (now - lastOcrTimeMs) >= tier.ocrMinIntervalMs) {
+            val effectiveOcrInterval = if (a11yText.length >= 28) tier.ocrMinIntervalMs * 2L else tier.ocrMinIntervalMs
+            if (diff >= tier.ocrFrameDiffThreshold &&
+                (now - lastOcrTimeMs.get()) >= effectiveOcrInterval &&
+                ocrBusy.compareAndSet(false, true)
+            ) {
                 lastOcrFrameSig = sig
-                lastOcrTimeMs = now
-                ocrEngine.recognizeBitmap(frame, maxBoxes = 6).also { lastOcrCachedText = it.mergedText }
-            } else {
-                OcrResult(false, emptyList(), lastOcrCachedText, 0, 0L, "画面未显著变化，复用缓存/无障碍文字")
+                lastOcrTimeMs.set(now)
+                val frameCopy = runCatching { frame.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
+                if (frameCopy != null) {
+                    auxScope.launch {
+                        try {
+                            val res = ocrEngine.recognizeBitmap(frameCopy, maxBoxes = 4)
+                            if (liveEpoch.get() == epochAtStart) {
+                                cachedOcrResult = res
+                            }
+                        } catch (_: Throwable) {
+                        } finally {
+                            frameCopy.recycle()
+                            ocrBusy.set(false)
+                        }
+                    }
+                } else {
+                    ocrBusy.set(false)
+                }
             }
-            val ocrMs = System.currentTimeMillis() - tOcr0
+            val ocrSnapshot = cachedOcrResult
 
+            // 3. 快通道：声学稀疏 DSP + SilverEye Audio ONNX（~12ms）
             val tAud0 = System.currentTimeMillis()
             val prep = if (pcm16k != null && pcm16k.isNotEmpty()) {
                 SignalDsp.prepareAudioForSilverEye(pcm16k, maxWindows = 1)
@@ -332,23 +382,39 @@ class FullPipelineCoordinator(
             val audRes = ortEngine.inferAudioPrepared(prep)
             val audioMs = System.currentTimeMillis() - tAud0
 
-            val tAsr0 = System.currentTimeMillis()
-            val runAsr = prep.hasVoice && when (tier.asrStrategy) {
+            // 4. 异步触发慢通道 Paraformer-zh-small ASR（完全非阻塞，独立协程更新口播缓存）
+            val shouldRunAsr = prep.hasVoice && when (tier.asrStrategy) {
                 PerformanceTier.AsrTriggerStrategy.ALWAYS_ON_VOICE -> true
                 PerformanceTier.AsrTriggerStrategy.VOICE_SUMMARY -> prep.speechDurSec >= 1.2f
                 PerformanceTier.AsrTriggerStrategy.ON_DEMAND_ONLY -> audRes.probSingle >= 0.42f
             }
-            val asrRes = if (runAsr) {
-                asrEngine.transcribe(prep.trimmedPcm, maxSeconds = minOf(3.5f, tier.asrMaxSeconds))
-            } else {
-                AsrResult(false, "", prep.speechDurSec, 0L, "按性能档位跳过实时 ASR")
+            if (shouldRunAsr &&
+                (now - lastAsrTimeMs.get()) >= 1800L &&
+                asrBusy.compareAndSet(false, true)
+            ) {
+                lastAsrTimeMs.set(now)
+                val pcmCopy = prep.trimmedPcm.copyOf()
+                val maxSec = minOf(3.2f, tier.asrMaxSeconds)
+                auxScope.launch {
+                    try {
+                        val res = asrEngine.transcribe(pcmCopy, maxSeconds = maxSec)
+                        if (liveEpoch.get() == epochAtStart) {
+                            cachedAsrResult = res
+                        }
+                    } catch (_: Throwable) {
+                    } finally {
+                        asrBusy.set(false)
+                    }
+                }
             }
-            val asrMs = System.currentTimeMillis() - tAsr0
+            val asrSnapshot = cachedAsrResult
 
+            // 5. 快通道：物理隔离文本与场景分析（复用最新异步 OCR/ASR + 实时无障碍节点，~2.5ms）
             val tTxt0 = System.currentTimeMillis()
-            val txtRes = ortEngine.inferText(ocrRes.mergedText, asrRes.transcript, a11yText, "")
+            val txtRes = ortEngine.inferText(ocrSnapshot.mergedText, asrSnapshot.transcript, a11yText, "")
             val textMs = System.currentTimeMillis() - tTxt0
 
+            // 6. 快通道：质量门控融合与适老分级建议（0.1ms）
             val tFus0 = System.currentTimeMillis()
             val verdict = ortEngine.fuseAndAdvise(visRes, audRes, txtRes)
             val fusionMs = System.currentTimeMillis() - tFus0
@@ -361,13 +427,14 @@ class FullPipelineCoordinator(
                 verdict = verdict,
                 vision = visRes,
                 audio = audRes,
-                ocr = ocrRes,
-                asr = asrRes,
+                ocr = ocrSnapshot,
+                asr = asrSnapshot,
                 text = txtRes,
                 telemetry = buildTelemetry(
                     totalMs = System.currentTimeMillis() - tStart,
                     decodeMs = 0L, visionMs = visionMs, audioMs = audioMs,
-                    ocrMs = ocrMs, asrMs = asrMs, textMs = textMs, fusionMs = fusionMs,
+                    ocrMs = ocrSnapshot.elapsedMs, asrMs = asrSnapshot.elapsedMs,
+                    textMs = textMs, fusionMs = fusionMs,
                 ),
             )
             recordHistory(report)
