@@ -76,10 +76,21 @@ class SilverEyeAccessibilityService : AccessibilityService() {
         private val MEDIA_CLASS_HINTS = listOf(
             "ImageView", "DraweeView", "PhotoView", "SurfaceView", "TextureView",
             "VideoView", "PlayerView", "StyledPlayerView", "SimpleExoPlayerView",
+            "Image", "Cover", "Thumb", "Media", "Banner", "Picture",
+        )
+        private val FULLSCREEN_FEED_PACKAGES = setOf(
+            "com.ss.android.ugc.aweme",
+            "com.ss.android.ugc.aweme.lite",
+            "com.smile.gifmaker",
+            "com.kuaishou.nebula",
         )
 
         private val _snapshot = MutableStateFlow(A11yContextSnapshot())
         val snapshot: StateFlow<A11yContextSnapshot> = _snapshot.asStateFlow()
+
+        /** 高频实时 DOM 媒体坐标流（~30Hz，仅承载位置与 stableKey，驱动开发者红框 0 延迟跟随滑屏）。 */
+        private val _liveBoxesFlow = MutableStateFlow<Pair<Long, List<MediaElementBox>>>(Pair(0L, emptyList()))
+        val liveBoxesFlow: StateFlow<Pair<Long, List<MediaElementBox>>> = _liveBoxesFlow.asStateFlow()
 
         @Volatile
         var isServiceRunning: Boolean = false
@@ -111,20 +122,43 @@ class SilverEyeAccessibilityService : AccessibilityService() {
         var switchReason = prev.lastSwitchReason
         var triggeredSwitch = false
 
-        // 1. 显式用户交互与切页信号：点击、滑动、切换窗口/Activity -> 立即清空防抖重新采样！
+        // 1. 先高频提取当前屏幕全部可见媒体元素坐标（深度放宽至 28 层，支持双列瀑布流/九宫格最多 8 块）
+        val texts = LinkedHashSet<String>()
+        val rawCandidates = mutableListOf<MediaElementBox>()
+        val (sw, sh) = resolveRealScreenSize()
+        val screenArea = sw.toLong() * sh.toLong()
+        val root = rootInActiveWindow
+        if (root != null) {
+            collectVisibleTextAndMedia(root, texts, 0, sw, sh, screenArea, rawCandidates)
+            runCatching { root.recycle() }
+        }
+        val mediaElements = deduplicateAndRankElements(rawCandidates, maxElements = 8)
+        // 立刻推送最新 DOM 几何坐标给高频红框追踪器（不等 AI 推理周期，手指划动框立刻跟着走！）
+        _liveBoxesFlow.value = Pair(now, mediaElements)
+
+        val normMediaBounds = mediaElements.firstOrNull()?.let {
+            floatArrayOf(it.normLeft, it.normTop, it.normRight, it.normBottom)
+        }
+        val merged = texts.joinToString(" ").take(260)
+
+        // 判断是否为全屏沉浸式单视频页（只有全屏视频流滑动或切页/点击才清整页防抖；列表滚动保留已检红框实时平移！）
+        val isFullscreenVideoPage = (pkg in FULLSCREEN_FEED_PACKAGES && mediaElements.size <= 1) ||
+            (mediaElements.size == 1 && mediaElements[0].areaRatio >= 0.65f)
+
+        // 2. 精准区分“切页/切全屏视频/点击”与“列表微滑”
         when (event.eventType) {
             AccessibilityEvent.TYPE_VIEW_CLICKED -> {
                 if ((now - lastInteractionTriggerMs) > 300L) {
                     lastInteractionTriggerMs = now
                     triggeredSwitch = true
-                    switchReason = "点击交互"
+                    switchReason = "点击切换"
                 }
             }
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
-                if ((now - lastInteractionTriggerMs) > 350L) {
+                if (isFullscreenVideoPage && (now - lastInteractionTriggerMs) > 380L) {
                     lastInteractionTriggerMs = now
                     triggeredSwitch = true
-                    switchReason = "滑屏切换"
+                    switchReason = "切全屏视频"
                 }
             }
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
@@ -138,29 +172,13 @@ class SilverEyeAccessibilityService : AccessibilityService() {
             }
         }
 
-        // 2. 轻量抓取当前窗口实质正文 + 提取屏幕全部可见媒体元素（全屏真实物理分辨率坐标系，零错位）
-        val texts = LinkedHashSet<String>()
-        val rawCandidates = mutableListOf<MediaElementBox>()
-        val (sw, sh) = resolveRealScreenSize()
-        val screenArea = sw.toLong() * sh.toLong()
-        val root = rootInActiveWindow
-        if (root != null) {
-            collectVisibleTextAndMedia(root, texts, 0, sw, sh, screenArea, rawCandidates)
-            runCatching { root.recycle() }
-        }
-        val mediaElements = deduplicateAndRankElements(rawCandidates, maxElements = 4)
-        val normMediaBounds = mediaElements.firstOrNull()?.let {
-            floatArrayOf(it.normLeft, it.normTop, it.normRight, it.normBottom)
-        }
-        val merged = texts.joinToString(" ").take(260)
-
-        // 3. 隐式信息变更信号：屏幕有效正文文字发生实质变化（汉字集合 Jaccard < 0.45）-> 同步清空防抖！
-        if (!triggeredSwitch && merged.length >= 10 && (now - lastContentSwitchMs) > 700L) {
+        // 3. 仅在全屏视频页或正文发生巨变（Jaccard < 0.30）时触发内容切换重置，避免信息流微滚误清空红框
+        if (!triggeredSwitch && isFullscreenVideoPage && merged.length >= 10 && (now - lastContentSwitchMs) > 700L) {
             val curSet = extractZhCharSet(merged)
             if (curSet.size >= 6 && lastContentCharSet.size >= 6) {
                 val overlap = curSet.intersect(lastContentCharSet).size.toFloat()
                 val union = curSet.union(lastContentCharSet).size.coerceAtLeast(1).toFloat()
-                if (overlap / union < 0.45f) {
+                if (overlap / union < 0.30f) {
                     lastContentSwitchMs = now
                     triggeredSwitch = true
                     switchReason = "信息变更"
@@ -227,11 +245,14 @@ class SilverEyeAccessibilityService : AccessibilityService() {
         screenArea: Long,
         mediaOut: MutableList<MediaElementBox>,
     ) {
-        if (node == null || depth > 14) return
+        if (node == null || depth > 28) return
         val cls = node.className?.toString() ?: ""
 
-        // 同步收集屏幕内所有可见图片/视频主体控件（过滤头像/小图标/不可见越界控件）
-        if (node.isVisibleToUser && MEDIA_CLASS_HINTS.any { cls.contains(it, ignoreCase = true) }) {
+        // 同步收集屏幕内所有可见图片/视频主体控件（放宽深度至 28 层 + 支持非标准纯视觉叶子 View）
+        val isNamedMedia = MEDIA_CLASS_HINTS.any { cls.contains(it, ignoreCase = true) }
+        val isVisualLeaf = node.childCount == 0 && node.text.isNullOrBlank() &&
+            !cls.endsWith("TextView") && !cls.endsWith("Button") && !cls.endsWith("EditText")
+        if (node.isVisibleToUser && (isNamedMedia || isVisualLeaf)) {
             val r = Rect()
             node.getBoundsInScreen(r)
             val cl = r.left.coerceIn(0, sw)
@@ -240,12 +261,10 @@ class SilverEyeAccessibilityService : AccessibilityService() {
             val cb = r.bottom.coerceIn(0, sh)
             val rw = cr - cl
             val rh = cb - ct
-            // 排除极小头像、底部导航图标与细长分割条
             val aspect = max(rw, rh).toFloat() / max(1, min(rw, rh)).toFloat()
-            if (rw >= 135 && rh >= 135 && aspect <= 4.2f) {
+            if (rw >= 120 && rh >= 120 && aspect <= 3.8f) {
                 val area = rw.toLong() * rh.toLong()
                 val areaRatio = area.toFloat() / screenArea.toFloat()
-                // 仅收录占屏 2.5%..99% 的有效视觉元素（过滤全屏背景嵌套非视频大框）
                 val isVideoSurf = cls.contains("Surface", true) || cls.contains("Texture", true) || cls.contains("Video", true) || cls.contains("Player", true)
                 if (areaRatio >= 0.025f && (areaRatio <= 0.94f || isVideoSurf)) {
                     val nl = cl.toFloat() / sw
@@ -254,11 +273,13 @@ class SilverEyeAccessibilityService : AccessibilityService() {
                     val nb = cb.toFloat() / sh
                     val cx = 0.5f * (nl + nr)
                     val cy = 0.5f * (nt + nb)
-                    // 越靠近屏幕视觉中心（0.5, 0.46）权重越高
                     val dist = hypot((cx - 0.5f).toDouble(), (cy - 0.46f).toDouble()).toFloat()
                     val centerWeight = (1.0f - 0.55f * dist).coerceIn(0.45f, 1.0f)
                     val shortCls = cls.substringAfterLast('.')
-                    mediaOut.add(MediaElementBox(nl, nt, nr, nb, areaRatio, centerWeight, shortCls))
+                    val resId = node.viewIdResourceName?.substringAfterLast('/') ?: ""
+                    val descHash = (node.contentDescription?.toString()?.take(24) ?: "").hashCode()
+                    val stableKey = "${shortCls}_${resId}_${descHash}_${(rw * 100 / sw)}x${(rh * 100 / sh)}"
+                    mediaOut.add(MediaElementBox(nl, nt, nr, nb, areaRatio, centerWeight, shortCls, stableKey))
                 }
             }
         }

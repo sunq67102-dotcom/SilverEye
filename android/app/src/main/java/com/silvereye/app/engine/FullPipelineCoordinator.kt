@@ -64,11 +64,13 @@ class FullPipelineCoordinator(
     @Volatile private var cachedAsrResult: AsrResult = AsrResult(false, "", 0f, 0L, "后台异步 ASR 就绪")
 
     private val liveSmoother = LiveTemporalSmoother()
+    val elementTracker = RealTimeElementTracker(alertMinProb = 0.50f)
 
-    /** 切换视频时清空慢通道缓存字幕、口播与时序防抖状态，防止旧视频残留串台。 */
+    /** 切换页面或切全屏视频时清空慢通道缓存、时序防抖与实时追踪框，防止旧内容残留串台。 */
     fun resetLiveContext() {
         liveEpoch.incrementAndGet()
         liveSmoother.reset()
+        elementTracker.resetAll()
         lastOcrFrameSig = null
         lastOcrTimeMs.set(0L)
         lastAsrTimeMs.set(0L)
@@ -345,9 +347,9 @@ class FullPipelineCoordinator(
                 PerformanceTier.DualViewMode.ADAPTIVE
             }
             val maxElem = when (tier) {
-                PerformanceTier.FLAGSHIP -> 4
-                PerformanceTier.ECO -> 2
-                else -> 3
+                PerformanceTier.FLAGSHIP -> 8
+                PerformanceTier.ECO -> 4
+                else -> 6
             }
             val effectiveElems = if (mediaElements.isNotEmpty()) {
                 mediaElements
@@ -357,7 +359,8 @@ class FullPipelineCoordinator(
             } else {
                 emptyList()
             }
-            val visRes = ortEngine.inferPageElements(frame, effectiveElems, liveDualMode, maxElements = maxElem)
+            val visRes = ortEngine.inferPageElements(frame, effectiveElems, liveDualMode, maxElements = maxElem, tracker = elementTracker)
+            elementTracker.onInferenceCompleted(visRes.pageElements)
             val visionMs = System.currentTimeMillis() - tVis0
 
             // 2. 异步触发慢通道 PP-OCRv4（完全非阻塞：不卡主鉴伪延迟；若无障碍已抓到长文案则适当拉长冷却）

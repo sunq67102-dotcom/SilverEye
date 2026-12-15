@@ -31,6 +31,7 @@ data class MediaElementBox(
     val areaRatio: Float,
     val centerWeight: Float,
     val classHint: String,
+    val stableKey: String = "",
 )
 
 /** 单个页面视觉元素经 SilverEye 视觉分支精检后的独立得分与最终去白边坐标（供加权聚合与开发者红框标注）。 */
@@ -45,6 +46,9 @@ data class PageElementScore(
     val prob: Float,
     val logit: Float,
     val label: String,
+    val stableKey: String = "",
+    val dHash: Long = 0L,
+    val availWeight: Float = 1f,
 )
 
 data class VisionResult(

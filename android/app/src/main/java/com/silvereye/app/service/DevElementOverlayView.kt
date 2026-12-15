@@ -51,10 +51,11 @@ class DevElementOverlayView(context: Context) : View(context) {
         typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
     }
 
-    fun updateBoxes(elements: List<PageElementScore>, highThreshold: Float, watchThreshold: Float) {
-        boxes = elements
-        thHigh = highThreshold
-        thWatch = watchThreshold
+    fun updateBoxes(elements: List<PageElementScore>, highThreshold: Float = 0.80f, watchThreshold: Float = 0.50f) {
+        // 严格只保留 AI 概率 >= 50% 的所有可疑/高危元素，< 50% 绝不画框保持画面清爽！
+        boxes = elements.filter { it.prob >= 0.50f }
+        thHigh = max(0.75f, highThreshold)
+        thWatch = watchThreshold.coerceAtMost(0.50f)
         invalidate()
     }
 
@@ -96,6 +97,7 @@ class DevElementOverlayView(context: Context) : View(context) {
         val tagH = (fm.descent - fm.ascent) + tagPadV * 2f
 
         for (el in boxes) {
+            if (el.prob < 0.50f) continue
             val l = (el.normLeft * realW - offX).coerceIn(2f * density, width - 4f * density)
             val t = (el.normTop * realH - offY).coerceIn(2f * density, height - 4f * density)
             val r = (el.normRight * realW - offX).coerceIn(l + 20f * density, width - 2f * density)
@@ -103,31 +105,20 @@ class DevElementOverlayView(context: Context) : View(context) {
             drawRect.set(l, t, r, b)
 
             val isHigh = el.prob >= thHigh
-            val isWatch = !isHigh && el.prob >= thWatch
             val pct = (el.prob * 100f).toInt()
             val areaPct = (el.areaRatio * 100f).toInt()
 
-            val mainColor = when {
-                isHigh -> Color.parseColor("#E05A47")
-                isWatch -> Color.parseColor("#E69156")
-                else -> Color.parseColor("#4C7A61")
-            }
+            val mainColor = if (isHigh) Color.parseColor("#E05A47") else Color.parseColor("#E69156")
 
-            // 1. 极淡内填（仅中高危开启，一眼高亮但不遮挡画面）
-            if (isHigh || isWatch) {
-                fillPaint.color = mainColor
-                fillPaint.alpha = if (isHigh) 28 else 16
-                canvas.drawRoundRect(drawRect, radius, radius, fillPaint)
-            }
+            // 1. 极淡内填（一眼高亮所有 >= 50% 元素但不遮挡画面）
+            fillPaint.color = mainColor
+            fillPaint.alpha = if (isHigh) 28 else 18
+            canvas.drawRoundRect(drawRect, radius, radius, fillPaint)
 
             // 2. 主边框
             strokePaint.color = mainColor
-            strokePaint.alpha = if (isHigh) 245 else if (isWatch) 225 else 175
-            strokePaint.strokeWidth = when {
-                isHigh -> 2.8f * density
-                isWatch -> 2.2f * density
-                else -> 1.5f * density
-            }
+            strokePaint.alpha = if (isHigh) 248 else 230
+            strokePaint.strokeWidth = if (isHigh) 2.8f * density else 2.2f * density
             canvas.drawRoundRect(drawRect, radius, radius, strokePaint)
 
             // 3. 高危目标四角加粗 L 形瞄准角标
@@ -135,27 +126,19 @@ class DevElementOverlayView(context: Context) : View(context) {
                 val cornerLen = min(22f * density, min(drawRect.width(), drawRect.height()) * 0.22f)
                 cornerPaint.color = mainColor
                 cornerPaint.strokeWidth = 4.2f * density
-                // 左上
                 canvas.drawLine(l, t + cornerLen, l, t, cornerPaint)
                 canvas.drawLine(l, t, l + cornerLen, t, cornerPaint)
-                // 右上
                 canvas.drawLine(r - cornerLen, t, r, t, cornerPaint)
                 canvas.drawLine(r, t, r, t + cornerLen, cornerPaint)
-                // 左下
                 canvas.drawLine(l, b - cornerLen, l, b, cornerPaint)
                 canvas.drawLine(l, b, l + cornerLen, b, cornerPaint)
-                // 右下
                 canvas.drawLine(r - cornerLen, b, r, b, cornerPaint)
                 canvas.drawLine(r, b, r, b - cornerLen, cornerPaint)
             }
 
-            // 4. 角标标签（尽量画在框外上方，防止被下一帧录屏裁进图片主体造成自干扰）
-            val statusWord = when {
-                isHigh -> "AI高危"
-                isWatch -> "疑似"
-                else -> "正常"
-            }
-            val labelText = "#${el.index} ${el.label} $statusWord ${pct}% · ${areaPct}%屏"
+            // 4. 角标标签（尽量画在框外上方，防止被下一帧录屏裁进图片主体）
+            val statusWord = if (isHigh) "AI高危" else "疑似AI"
+            val labelText = "#${el.index} $statusWord ${pct}% · ${areaPct}%屏"
             val textW = textPaint.measureText(labelText)
             val tagW = textW + tagPadH * 2f
             val tagL = min(max(l, 4f * density), width - tagW - 4f * density)

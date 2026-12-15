@@ -206,36 +206,45 @@ class SilverEyeOrtEngine(private val context: Context) {
     }
 
     /**
-     * 基于无障碍 DOM 树的页面多元素精细拆解与显著度加权视觉鉴伪引擎：
-     * - 对屏幕内每个有效视觉元素（图片/视频）分别去白边裁剪并独立推理，彻底避免 UI 稀释与多图互相干扰；
-     * - 显著度权重 w_i ∝ 可视面积 × 中心权重 × 画面清晰度；
-     * - 采用「加权均值 45% + 显著主体峰值 55%」融合，同时输出每个元素的独立得分与精准全屏归一化坐标供开发者红框标注！
+     * 双擎页面多元素精细拆解与显著度加权视觉鉴伪引擎（无障碍 DOM + 纯视觉多连通块切割）：
+     * - 当无障碍仅捕获 0-1 个容器框时，自动融合 VisionQuality.detectVisualMediaBlocks 切出双列瀑布流/九宫格全部独立图块；
+     * - 支持接入 RealTimeElementTracker 的 64-bit dHash 内容指纹缓存，列表滚动中已评过分的静态图 0ms 复用缓存免重复推理；
+     * - 显著度权重 w_i ∝ 可视面积 × 中心权重 × 画面清晰度，采用「加权均值 45% + 显著主体峰值 55%」输出总分，
+     *   同时保留全部元素的独立概率、stableKey 与 dHash，供开发者层只圈选所有 >= 50% 元素并实时跟踪！
      */
     fun inferPageElements(
         frame: Bitmap,
         mediaElements: List<MediaElementBox>,
         dualViewMode: PerformanceTier.DualViewMode,
-        maxElements: Int = 4,
+        maxElements: Int = 8,
+        tracker: RealTimeElementTracker? = null,
     ): VisionResult {
-        val selected = mediaElements.take(maxElements)
-        val croppedList = mutableListOf<Triple<VisionQuality.CroppedRoi, Float, String>>() // (roi, centerWeight, label)
+        // 双擎融合：优先保留无障碍 DOM 元素（带 stableKey 支持 30Hz 路线 A 追踪），并用纯视觉多连通块切割补齐漏检多图
+        val mergedBoxes = mergeDomAndVisualBlocks(frame, mediaElements, maxElements)
+        val croppedList = mutableListOf<Triple<VisionQuality.CroppedRoi, MediaElementBox, String>>()
 
-        for (elem in selected) {
+        for (elem in mergedBoxes) {
             val roi = VisionQuality.cropElementWithRefinedBounds(frame, elem)
             if (roi != null) {
                 val tag = when {
                     elem.classHint.contains("Video", true) || elem.classHint.contains("Surface", true) ||
                         elem.classHint.contains("Texture", true) || elem.classHint.contains("Player", true) -> "视频"
+                    elem.classHint == "VisualBlock" -> "图块"
                     else -> "图片"
                 }
-                croppedList.add(Triple(roi, elem.centerWeight, tag))
+                croppedList.add(Triple(roi, elem, tag))
             }
         }
 
-        // 若无障碍未捕获任何媒体控件，无缝回退到极速投影 ROI 裁边单元素
+        // 双擎均为空时，无缝回退全屏投影裁边单主体
         if (croppedList.isEmpty()) {
             val fallback = VisionQuality.extractFallbackRoiWithBounds(frame)
-            croppedList.add(Triple(fallback, 1.0f, "画面"))
+            val fbElem = MediaElementBox(
+                fallback.normLeft, fallback.normTop, fallback.normRight, fallback.normBottom,
+                ((fallback.normRight - fallback.normLeft) * (fallback.normBottom - fallback.normTop)).coerceIn(0.05f, 1f),
+                1.0f, "Fallback", "fb_main",
+            )
+            croppedList.add(Triple(fallback, fbElem, "画面"))
         }
 
         val feats = mutableListOf<FloatArray>()
@@ -243,49 +252,73 @@ class SilverEyeOrtEngine(private val context: Context) {
         val avails = mutableListOf<Float>()
         val rawWeights = mutableListOf<Float>()
         val details = mutableListOf<VisionFrameDetail>()
-        val elemMeta = mutableListOf<Triple<VisionQuality.CroppedRoi, Float, String>>() // (roi, areaRatio, label)
+        val elemMeta = mutableListOf<Triple<VisionQuality.CroppedRoi, MediaElementBox, String>>()
+        val dHashes = mutableListOf<Long>()
         var anyDualView = false
+        val isMultiElementFeed = croppedList.size >= 2
 
         try {
-            croppedList.forEachIndexed { idx, (roi, centerW, label) ->
+            croppedList.forEachIndexed { idx, (roi, srcElem, label) ->
                 val bmp = roi.bitmap
-                val (qFull, fullOut) = runSingleVisionBitmap(bmp)
-                val (fFull, lvFull, avFull) = fullOut
-                val pFull = sigmoid(lvFull / calibration.T_vs)
+                val dHash = VisionQuality.computePatchDHash(bmp)
+                val cached = if (isMultiElementFeed) tracker?.lookupCachedScore(dHash) else null
 
-                var lvFinal = lvFull
-                var featFinal = fFull
-                var avFinal = avFull
+                val lvFinal: Float
+                val featFinal: FloatArray
+                val avFinal: Float
+                val pFull: Float
                 var pCrop: Float? = null
+                val metrics: com.silvereye.app.model.VisionQualityMetrics
 
-                // 单元素大图或高疑元素在允许时触发双视角高清局部裁切，多图并行时控制单帧总延时 <= 70ms
-                val shouldCrop = (croppedList.size == 1) && when (dualViewMode) {
-                    PerformanceTier.DualViewMode.ALWAYS_ON -> true
-                    PerformanceTier.DualViewMode.ADAPTIVE -> pFull >= 0.28f
-                    PerformanceTier.DualViewMode.OFF -> false
-                }
-                if (shouldCrop) {
-                    val cropBmp = VisionQuality.extractNativeCenterCrop(bmp)
-                    if (cropBmp != null) {
-                        val (_, cropOut) = runSingleVisionBitmap(cropBmp)
-                        val (fCrop, lvCrop, avCrop) = cropOut
-                        cropBmp.recycle()
-                        pCrop = sigmoid(lvCrop / calibration.T_vs)
-                        lvFinal = 0.45f * lvFull + 0.55f * max(lvFull, lvCrop)
-                        featFinal = FloatArray(192) { i -> 0.5f * (fFull[i] + fCrop[i]) }
-                        avFinal = 0.5f * (avFull + avCrop)
-                        anyDualView = true
+                if (cached != null) {
+                    // 多图信息流中滚动未变的静态图块：0ms 命中 dHash 缓存直接复用概率，彻底提速且防闪烁
+                    lvFinal = cached.logit
+                    featFinal = FloatArray(192)
+                    avFinal = cached.availWeight
+                    pFull = cached.prob
+                    metrics = com.silvereye.app.model.VisionQualityMetrics(0f, 1f, 0.5f, 0.2f, 4f)
+                } else {
+                    val (qFull, fullOut) = runSingleVisionBitmap(bmp)
+                    val (fFull, lvFull, avFull) = fullOut
+                    pFull = sigmoid(lvFull / calibration.T_vs)
+                    metrics = qFull.metrics
+
+                    var curLv = lvFull
+                    var curFeat = fFull
+                    var curAv = avFull
+
+                    val shouldCrop = (croppedList.size == 1) && when (dualViewMode) {
+                        PerformanceTier.DualViewMode.ALWAYS_ON -> true
+                        PerformanceTier.DualViewMode.ADAPTIVE -> pFull >= 0.28f
+                        PerformanceTier.DualViewMode.OFF -> false
                     }
+                    if (shouldCrop) {
+                        val cropBmp = VisionQuality.extractNativeCenterCrop(bmp)
+                        if (cropBmp != null) {
+                            val (_, cropOut) = runSingleVisionBitmap(cropBmp)
+                            val (fCrop, lvCrop, avCrop) = cropOut
+                            cropBmp.recycle()
+                            pCrop = sigmoid(lvCrop / calibration.T_vs)
+                            curLv = 0.45f * lvFull + 0.55f * max(lvFull, lvCrop)
+                            curFeat = FloatArray(192) { i -> 0.5f * (fFull[i] + fCrop[i]) }
+                            curAv = 0.5f * (avFull + avCrop)
+                            anyDualView = true
+                        }
+                    }
+                    lvFinal = curLv
+                    featFinal = curFeat
+                    avFinal = curAv
                 }
 
                 val areaRatio = ((roi.normRight - roi.normLeft) * (roi.normBottom - roi.normTop)).coerceIn(0.01f, 1.0f)
-                val wRaw = areaRatio * centerW * max(0.25f, avFinal)
+                val wRaw = areaRatio * srcElem.centerWeight * max(0.25f, avFinal)
 
                 feats.add(featFinal)
                 logits.add(lvFinal)
                 avails.add(avFinal)
                 rawWeights.add(wRaw)
-                elemMeta.add(Triple(roi, areaRatio, label))
+                elemMeta.add(Triple(roi, srcElem, label))
+                dHashes.add(dHash)
 
                 details.add(
                     VisionFrameDetail(
@@ -294,7 +327,7 @@ class SilverEyeOrtEngine(private val context: Context) {
                         probSingle = sigmoid(lvFinal / calibration.T_vs),
                         probFull = pFull,
                         probCrop = pCrop,
-                        quality = qFull.metrics,
+                        quality = metrics,
                         thumbnail = null,
                     ),
                 )
@@ -322,12 +355,13 @@ class SilverEyeOrtEngine(private val context: Context) {
         for (i in logits.indices) {
             val w = normWeights[i]
             val l = logits[i]
-            val (roi, areaRatio, label) = elemMeta[i]
+            val (roi, srcElem, label) = elemMeta[i]
+            val areaRatio = ((roi.normRight - roi.normLeft) * (roi.normBottom - roi.normTop)).coerceIn(0.01f, 1.0f)
             for (d in 0 until 192) weightedFeat[d] += feats[i][d] * w
             weightedLogit += l * w
             weightedAvail += avails[i] * w
             if (l > maxGlobalLogit) maxGlobalLogit = l
-            if ((areaRatio >= 0.06f || w >= 0.22f) && l > maxSignificantLogit) {
+            if ((areaRatio >= 0.05f || w >= 0.20f) && l > maxSignificantLogit) {
                 maxSignificantLogit = l
             }
             pageScores.add(
@@ -342,12 +376,14 @@ class SilverEyeOrtEngine(private val context: Context) {
                     prob = sigmoid(l / calibration.T_vs),
                     logit = l,
                     label = label,
+                    stableKey = srcElem.stableKey,
+                    dHash = dHashes[i],
+                    availWeight = avails[i],
                 ),
             )
         }
 
         val peakLogit = if (maxSignificantLogit > -1e8f) maxSignificantLogit else maxGlobalLogit
-        // 单元素直接保留自身精确分；多元素采用「加权均值 45% + 显著主体峰值 55%」兼顾全盘与单张高危假图
         val aggLogit = if (logits.size == 1) {
             logits[0]
         } else {
@@ -364,6 +400,45 @@ class SilverEyeOrtEngine(private val context: Context) {
             frames = details,
             pageElements = pageScores,
         )
+    }
+
+    /**
+     * 双擎候选框融合去重：
+     * - 优先保留无障碍 DOM 提取的精确控件框（带 stableKey 支持 30Hz 路线 A 跟随）；
+     * - 始终结合纯视觉多连通块切割（攻克小红书双列瀑布流、朋友圈九宫格、Compose/自绘列表），补齐无障碍漏抓的独立图块！
+     */
+    private fun mergeDomAndVisualBlocks(
+        frame: Bitmap,
+        domBoxes: List<MediaElementBox>,
+        maxElements: Int,
+    ): List<MediaElementBox> {
+        val visualBlocks = VisionQuality.detectVisualMediaBlocks(frame, maxBlocks = maxElements)
+        // 如果 DOM 只抓到一个覆盖全屏的容器，而纯视觉明确切出了 >=2 个独立多图块（如双列瀑布流），优先采用多块切割结果
+        val domIsSingleHugeWrapper = domBoxes.size == 1 && domBoxes[0].areaRatio >= 0.72f && visualBlocks.size >= 2
+        val base = if (domIsSingleHugeWrapper) mutableListOf<MediaElementBox>() else domBoxes.toMutableList()
+
+        for (vb in visualBlocks) {
+            var overlapped = false
+            for (existing in base) {
+                val ix = (min(vb.normRight, existing.normRight) - max(vb.normLeft, existing.normLeft)).coerceAtLeast(0f)
+                val iy = (min(vb.normBottom, existing.normBottom) - max(vb.normTop, existing.normTop)).coerceAtLeast(0f)
+                val inter = ix * iy
+                if (inter > 0f) {
+                    val union = vb.areaRatio + existing.areaRatio - inter
+                    val iou = if (union > 1e-6f) inter / union else 0f
+                    val contain = inter / max(1e-6f, min(vb.areaRatio, existing.areaRatio))
+                    if (iou > 0.55f || contain > 0.78f) {
+                        overlapped = true
+                        break
+                    }
+                }
+            }
+            if (!overlapped) base.add(vb)
+        }
+
+        return base
+            .sortedByDescending { it.areaRatio * it.centerWeight }
+            .take(maxElements)
     }
 
     /**

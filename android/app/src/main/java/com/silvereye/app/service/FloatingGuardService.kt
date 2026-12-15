@@ -92,6 +92,8 @@ class FloatingGuardService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mainHandler = Handler(Looper.getMainLooper())
     private var monitorJob: Job? = null
+    private var domTrackJob: Job? = null
+    private var visualTrackJob: Job? = null
     private var audioCaptureJob: Job? = null
     private var settingsWatchJob: Job? = null
 
@@ -193,6 +195,7 @@ class FloatingGuardService : Service() {
         _running.value = true
         watchSettingsChanges()
         startContinuousAudioCapture()
+        startRealTimeElementTrackers()
         startMonitorLoop()
         return START_NOT_STICKY
     }
@@ -367,25 +370,47 @@ class FloatingGuardService : Service() {
         }
     }
 
-    private fun acquireLatestScreenBitmap(): Bitmap? {
-        val img = runCatching { imageReader?.acquireLatestImage() }.getOrNull() ?: return null
-        return try {
-            val plane = img.planes[0]
-            val buf = plane.buffer
-            val pixelStride = plane.pixelStride
-            val rowStride = plane.rowStride
-            val rowPadding = rowStride - pixelStride * img.width
-            val raw = Bitmap.createBitmap(img.width + rowPadding / pixelStride, img.height, Bitmap.Config.ARGB_8888)
-            raw.copyPixelsFromBuffer(buf)
-            if (raw.width != img.width) {
-                Bitmap.createBitmap(raw, 0, 0, img.width, img.height).also { raw.recycle() }
-            } else {
-                raw
+    private val imageReaderLock = Any()
+    @Volatile private var lastFrameCopy: Bitmap? = null
+    @Volatile private var lastFrameAtMs: Long = 0L
+
+    private fun acquireLatestScreenBitmap(allowReuseMs: Long = 0L): Bitmap? {
+        synchronized(imageReaderLock) {
+            val img = runCatching { imageReader?.acquireLatestImage() }.getOrNull()
+            if (img != null) {
+                val bmp = try {
+                    val plane = img.planes[0]
+                    val buf = plane.buffer
+                    val pixelStride = plane.pixelStride
+                    val rowStride = plane.rowStride
+                    val rowPadding = rowStride - pixelStride * img.width
+                    val raw = Bitmap.createBitmap(img.width + rowPadding / pixelStride, img.height, Bitmap.Config.ARGB_8888)
+                    raw.copyPixelsFromBuffer(buf)
+                    if (raw.width != img.width) {
+                        Bitmap.createBitmap(raw, 0, 0, img.width, img.height).also { raw.recycle() }
+                    } else {
+                        raw
+                    }
+                } catch (_: Exception) {
+                    null
+                } finally {
+                    img.close()
+                }
+                if (bmp != null) {
+                    val prev = lastFrameCopy
+                    lastFrameCopy = runCatching { bmp.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
+                    lastFrameAtMs = System.currentTimeMillis()
+                    if (prev != null && !prev.isRecycled) prev.recycle()
+                }
+                return bmp
             }
-        } catch (_: Exception) {
-            null
-        } finally {
-            img.close()
+            if (allowReuseMs > 0L && (System.currentTimeMillis() - lastFrameAtMs) <= allowReuseMs) {
+                val cached = lastFrameCopy
+                if (cached != null && !cached.isRecycled) {
+                    return runCatching { cached.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
+                }
+            }
+            return null
         }
     }
 
@@ -397,6 +422,53 @@ class FloatingGuardService : Service() {
                 val rep = _latestLiveReport.value
                 withContext(Dispatchers.Main) {
                     renderOverlayForState(rep, st.appMode == AppMode.DEVELOPER)
+                }
+            }
+        }
+    }
+
+    /**
+     * 高频几何跟踪协程（Tracking 与 Detection 彻底解耦）：
+     * 1. 路线 A 优先：订阅 SilverEyeAccessibilityService.liveBoxesFlow (~30Hz)，实时把已检出 >=50% 的红框坐标跟手挪到最新控件位置；
+     * 2. 轻量视觉平移补强：开发者模式下每 45ms 抽检 1D 垂直行轮廓估算滚动位移 Δy，哪怕自绘 App 未发 DOM 坐标也让红框丝滑跟着图片滚！
+     */
+    private fun startRealTimeElementTrackers() {
+        domTrackJob?.cancel()
+        visualTrackJob?.cancel()
+        val app = application as SilverEyeApplication
+
+        domTrackJob = scope.launch {
+            SilverEyeAccessibilityService.liveBoxesFlow.collect { (_, domBoxes) ->
+                val isDev = app.settingsRepo.state.value.appMode == AppMode.DEVELOPER
+                if (!isDev) return@collect
+                val updatedAlerts = app.coordinator.elementTracker.onDomBoxesUpdated(domBoxes)
+                val thHigh = app.coordinator.ortEngine.calibration.th_m3_v
+                withContext(Dispatchers.Main) {
+                    devOverlayView?.visibility = View.VISIBLE
+                    devOverlayView?.updateBoxes(updatedAlerts, thHigh, 0.50f)
+                }
+            }
+        }
+
+        visualTrackJob = scope.launch {
+            while (isActive) {
+                delay(45L)
+                val isDev = app.settingsRepo.state.value.appMode == AppMode.DEVELOPER
+                if (!isDev) continue
+                if (app.coordinator.elementTracker.getAlertBoxes().isEmpty()) continue
+                val bmp = acquireLatestScreenBitmap(allowReuseMs = 180L) ?: continue
+                val shiftedAlerts = try {
+                    val prof = VisionQuality.computeVerticalStripProfile(bmp)
+                    app.coordinator.elementTracker.onVisualFrameProfile(prof)
+                } finally {
+                    bmp.recycle()
+                }
+                if (shiftedAlerts != null) {
+                    val thHigh = app.coordinator.ortEngine.calibration.th_m3_v
+                    withContext(Dispatchers.Main) {
+                        devOverlayView?.visibility = View.VISIBLE
+                        devOverlayView?.updateBoxes(shiftedAlerts, thHigh, 0.50f)
+                    }
                 }
             }
         }
@@ -432,12 +504,13 @@ class FloatingGuardService : Service() {
                     }
                 }
 
-                val bmp = acquireLatestScreenBitmap()
+                val bmp = acquireLatestScreenBitmap(allowReuseMs = 180L)
                 if (bmp != null) {
-                    // 2. 即使未开启无障碍，也通过画面切变（阈值 0.20）敏锐感知内容切换并清除防抖
+                    // 2. 仅在单视频全屏模式且未开无障碍时，通过画面巨变兜底感知切视频（多图列表滚动绝不误清红框！）
                     val sig = VisionQuality.computeFrameSignature(bmp)
                     val sceneDiff = VisionQuality.signatureDiff(lastSceneSignature, sig)
-                    if (lastSceneSignature != null && sceneDiff > 0.20f) {
+                    val isMultiFeed = a11y.mediaElements.size >= 2
+                    if (!isMultiFeed && lastSceneSignature != null && sceneDiff > 0.25f) {
                         currentVideoKey += 1L
                         app.coordinator.resetLiveContext()
                         clearAudioRing()
@@ -517,16 +590,18 @@ class FloatingGuardService : Service() {
         }
 
         if (isDev) {
-            val elems = report.vision?.pageElements.orEmpty()
+            val allElems = report.vision?.pageElements.orEmpty()
+            val alertElems = allElems.filter { it.prob >= 0.50f }
             devOverlayView?.visibility = View.VISIBLE
-            devOverlayView?.updateBoxes(elems, v.visionThreshold, v.visionWatchThreshold)
+            devOverlayView?.updateBoxes(alertElems, v.visionThreshold, 0.50f)
 
-            val elemCountTag = if (elems.size > 1) " · ${elems.size}框" else ""
+            val elemCountTag = if (alertElems.isNotEmpty()) " · 圈${alertElems.size}/${allElems.size}" else if (allElems.size > 1) " · 扫${allElems.size}图" else ""
             setMiniStatus(dotCol, "AI $maxPct · 画$pvPct 音$paPct$elemCountTag · ${t.totalMs}ms", darkStyle = true)
             panelHeaderTitle?.text = "SilverEye v2.1 · 开发者悬浮监控"
-            val elemSummary = if (elems.isNotEmpty()) {
-                "元素(${elems.size}): " + elems.joinToString(" | ") { e ->
-                    "#${e.index}${e.label}(${(e.areaRatio * 100).toInt()}%) ${(e.prob * 100).toInt()}%"
+            val elemSummary = if (allElems.isNotEmpty()) {
+                "元素(≥50%圈${alertElems.size}/共${allElems.size}): " + allElems.take(6).joinToString(" | ") { e ->
+                    val mark = if (e.prob >= 0.50f) "★" else ""
+                    "$mark#${e.index}${e.label}(${(e.areaRatio * 100).toInt()}%) ${(e.prob * 100).toInt()}%"
                 } + "\n"
             } else ""
             panelBodyPrimary?.apply {
@@ -939,12 +1014,18 @@ class FloatingGuardService : Service() {
             mediaProjection?.stop()
         }
         virtualDisplay = null; imageReader = null; projectionCallback = null; mediaProjection = null
+        synchronized(imageReaderLock) {
+            lastFrameCopy?.let { if (!it.isRecycled) it.recycle() }
+            lastFrameCopy = null
+        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
         _running.value = false
         monitorJob?.cancel()
+        domTrackJob?.cancel()
+        visualTrackJob?.cancel()
         audioCaptureJob?.cancel()
         settingsWatchJob?.cancel()
         scope.cancel()
