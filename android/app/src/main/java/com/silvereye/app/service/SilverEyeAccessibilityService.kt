@@ -2,6 +2,8 @@ package com.silvereye.app.service
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.os.Build
 import android.util.DisplayMetrics
@@ -27,6 +29,9 @@ class SilverEyeAccessibilityService : AccessibilityService() {
         val connected: Boolean = false,
         val foregroundPackage: String = "",
         val foregroundAppLabel: String = "未监测到前台应用",
+        val windowClassName: String = "",
+        val isNonMediaUiPage: Boolean = false,
+        val nonMediaReason: String = "",
         val videoSwitchToken: Long = 0L,
         val lastSwitchReason: String = "",
         val extractedScreenText: String = "",
@@ -85,6 +90,55 @@ class SilverEyeAccessibilityService : AccessibilityService() {
             "com.kuaishou.nebula",
         )
 
+        /** 明确属于非媒体纯 UI 的系统/工具包名（精确匹配） */
+        private val NON_MEDIA_EXACT_PACKAGES = setOf(
+            "com.android.settings",
+            "com.miui.securitycenter",
+            "com.oplus.settings",
+            "com.coloros.settings",
+            "com.vivo.settings",
+            "com.huawei.systemmanager",
+            "com.hihonor.systemmanager",
+            "com.android.phone",
+            "com.android.dialer",
+            "com.android.incallui",
+            "com.android.contacts",
+            "com.android.mms",
+            "com.android.messaging",
+            "com.google.android.dialer",
+            "com.google.android.contacts",
+            "com.google.android.apps.messaging",
+            "com.android.permissioncontroller",
+            "com.google.android.permissioncontroller",
+            "com.android.packageinstaller",
+            "com.google.android.packageinstaller",
+        )
+
+        /** 桌面（Launcher）、拨号短信、输入法等纯 UI 包名特征关键字 */
+        private val LAUNCHER_PKG_HINTS = listOf(
+            "launcher", ".home", "trebuchet", "miui.home", "flyme.launcher",
+        )
+        private val TELECOM_PKG_HINTS = listOf(
+            "dialer", "incallui", "contacts", ".mms", "messaging", "telecom",
+        )
+        private val IME_PKG_HINTS = listOf(
+            "inputmethod", ".ime", "sogou.input", "baidu.input", "iflytek.input",
+            "tencent.wetype", "gboard", "swiftkey", "touchpal",
+        )
+
+        /** 微信内允许视觉检测的媒体消费页面类名特征（视频号、朋友圈大图/视频、聊天大图/视频、公众号图文等） */
+        private val WECHAT_MEDIA_CLASS_HINTS = listOf(
+            "Finder", "SnsBrowse", "SnsOnlineVideo", "SnsSight", "SnsTimeLine",
+            "ImageGallery", "VideoPlayer", "SightPlayer", "MediaPreview",
+            "WebViewUI", "MPWebView", "AppBrandUI", "Gallery", "Photo",
+        )
+
+        /** 微信内明确屏蔽的非媒体纯 UI 页面类名特征（聊天主列表/通讯录/发现/钱包/设置/搜索） */
+        private val WECHAT_NON_MEDIA_CLASS_HINTS = listOf(
+            "LauncherUI", "Wallet", "Mall", "Remittance", "Settings",
+            "ContactInfo", "FTSMainUI", "Search", "AddressUI", "ChattingUI",
+        )
+
         private val _snapshot = MutableStateFlow(A11yContextSnapshot())
         val snapshot: StateFlow<A11yContextSnapshot> = _snapshot.asStateFlow()
 
@@ -100,13 +154,81 @@ class SilverEyeAccessibilityService : AccessibilityService() {
     private var lastInteractionTriggerMs = 0L
     private var lastContentSwitchMs = 0L
     private var lastWindowClass = ""
+    private var currentActivityClass = ""
+    private var defaultLauncherPackage: String? = null
     private var lastTextHash = 0
     private var lastContentCharSet: Set<Char> = emptySet()
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         isServiceRunning = true
+        defaultLauncherPackage = resolveDefaultLauncherPackage()
         _snapshot.value = _snapshot.value.copy(connected = true)
+    }
+
+    private fun resolveDefaultLauncherPackage(): String? {
+        return runCatching {
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            val ri = packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            val pkg = ri?.activityInfo?.packageName
+            if (pkg.isNullOrBlank() || pkg == "android") null else pkg
+        }.getOrNull()
+    }
+
+    /**
+     * 判定当前前台页面是否为非媒体纯 UI 页面（桌面/系统设置/电话短信/输入法/微信聊天主列表等）：
+     * 返回 Pair(isNonMedia, reasonLabel)。
+     */
+    private fun evaluateNonMediaPage(
+        pkg: String,
+        activityCls: String,
+        mediaElements: List<MediaElementBox>,
+    ): Pair<Boolean, String> {
+        val lowerPkg = pkg.lowercase()
+        // 1. 系统桌面（Launcher）
+        if (pkg == defaultLauncherPackage || LAUNCHER_PKG_HINTS.any { lowerPkg.contains(it) }) {
+            return Pair(true, "系统桌面")
+        }
+        // 2. 系统设置 / 权限管理 / 安装器
+        if (pkg in NON_MEDIA_EXACT_PACKAGES || lowerPkg.endsWith(".settings") || lowerPkg.contains(".settings.")) {
+            val label = when {
+                lowerPkg.contains("setting") -> "系统设置"
+                lowerPkg.contains("permission") || lowerPkg.contains("installer") -> "系统弹窗"
+                else -> "系统工具"
+            }
+            return Pair(true, label)
+        }
+        // 3. 电话 / 通讯录 / 短信
+        if (TELECOM_PKG_HINTS.any { lowerPkg.contains(it) }) {
+            return Pair(true, "电话/短信")
+        }
+        // 4. 输入法
+        if (IME_PKG_HINTS.any { lowerPkg.contains(it) }) {
+            return Pair(true, "输入法界面")
+        }
+        // 5. 微信精细分流：屏蔽聊天主列表/通讯录/发现页/普通文字聊天窗，放行视频号、朋友圈大图与点开的全屏图/视频
+        if (pkg == "com.tencent.mm") {
+            val hasBigVideoPlayer = mediaElements.any { el ->
+                val isVid = el.classHint.contains("Surface", true) ||
+                    el.classHint.contains("Texture", true) ||
+                    el.classHint.contains("Video", true) ||
+                    el.classHint.contains("Player", true)
+                isVid && el.areaRatio >= 0.22f
+            }
+            val hasFullscreenMediaViewer = mediaElements.size == 1 && mediaElements[0].areaRatio >= 0.42f
+            val isExplicitMediaActivity = activityCls.isNotEmpty() &&
+                WECHAT_MEDIA_CLASS_HINTS.any { activityCls.contains(it, ignoreCase = true) }
+
+            if (isExplicitMediaActivity || hasBigVideoPlayer || hasFullscreenMediaViewer) {
+                return Pair(false, "")
+            }
+            val isExplicitUiActivity = activityCls.isEmpty() ||
+                WECHAT_NON_MEDIA_CLASS_HINTS.any { activityCls.contains(it, ignoreCase = true) }
+            if (isExplicitUiActivity) {
+                return Pair(true, "微信聊天/列表")
+            }
+        }
+        return Pair(false, "")
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -122,6 +244,24 @@ class SilverEyeAccessibilityService : AccessibilityService() {
         var switchReason = prev.lastSwitchReason
         var triggeredSwitch = false
 
+        // 维护真实 Activity 级窗口类名（过滤 FrameLayout/Dialog 等临时控件类名干扰微信页面分流）
+        if (pkg != prev.foregroundPackage) {
+            currentActivityClass = ""
+        }
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            val evCls = event.className?.toString() ?: ""
+            if (evCls.isNotEmpty()) {
+                val isActivityLike = evCls.startsWith(pkg) ||
+                    evCls.contains("Activity", ignoreCase = true) ||
+                    evCls.endsWith("UI") ||
+                    evCls.contains("Launcher", ignoreCase = true) ||
+                    evCls.contains("Finder", ignoreCase = true)
+                if (isActivityLike) {
+                    currentActivityClass = evCls
+                }
+            }
+        }
+
         // 1. 先高频提取当前屏幕全部可见媒体元素坐标（深度放宽至 28 层，支持双列瀑布流/九宫格最多 8 块）
         val texts = LinkedHashSet<String>()
         val rawCandidates = mutableListOf<MediaElementBox>()
@@ -133,6 +273,43 @@ class SilverEyeAccessibilityService : AccessibilityService() {
             runCatching { root.recycle() }
         }
         val mediaElements = deduplicateAndRankElements(rawCandidates, maxElements = 8)
+
+        // 1.5 非媒体纯 UI 页面判定（桌面/系统设置/电话短信/输入法/微信聊天列表等）
+        val (isNonMediaPage, nonMediaReason) = evaluateNonMediaPage(pkg, currentActivityClass, mediaElements)
+        if (isNonMediaPage) {
+            // 立刻清空 30Hz DOM 红框流，杜绝任何视觉框残留在非媒体 UI 上
+            _liveBoxesFlow.value = Pair(now, emptyList())
+            if (!prev.isNonMediaUiPage || pkg != prev.foregroundPackage) {
+                switchToken += 1L
+                switchReason = "进入${nonMediaReason}"
+                lastInteractionTriggerMs = now
+            }
+            if (!prev.isNonMediaUiPage || pkg != prev.foregroundPackage || nonMediaReason != prev.nonMediaReason) {
+                _snapshot.value = A11yContextSnapshot(
+                    connected = true,
+                    foregroundPackage = pkg,
+                    foregroundAppLabel = appLabel,
+                    windowClassName = currentActivityClass,
+                    isNonMediaUiPage = true,
+                    nonMediaReason = nonMediaReason,
+                    videoSwitchToken = switchToken,
+                    lastSwitchReason = switchReason,
+                    extractedScreenText = "",
+                    primaryMediaBoundsNorm = null,
+                    mediaElements = emptyList(),
+                    updatedAtMs = now,
+                )
+            }
+            return
+        }
+
+        // 从非媒体屏蔽页切回有效媒体页时立即触发重置信号
+        if (prev.isNonMediaUiPage) {
+            triggeredSwitch = true
+            switchReason = "切入媒体页"
+            lastInteractionTriggerMs = now
+        }
+
         // 立刻推送最新 DOM 几何坐标给高频红框追踪器（不等 AI 推理周期，手指划动框立刻跟着走！）
         _liveBoxesFlow.value = Pair(now, mediaElements)
 
@@ -195,12 +372,15 @@ class SilverEyeAccessibilityService : AccessibilityService() {
         }
 
         val h = merged.hashCode()
-        if (triggeredSwitch || h != lastTextHash || pkg != prev.foregroundPackage) {
+        if (triggeredSwitch || h != lastTextHash || pkg != prev.foregroundPackage || prev.isNonMediaUiPage) {
             lastTextHash = h
             _snapshot.value = A11yContextSnapshot(
                 connected = true,
                 foregroundPackage = pkg,
                 foregroundAppLabel = appLabel,
+                windowClassName = currentActivityClass,
+                isNonMediaUiPage = false,
+                nonMediaReason = "",
                 videoSwitchToken = switchToken,
                 lastSwitchReason = switchReason,
                 extractedScreenText = merged,

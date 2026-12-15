@@ -307,9 +307,23 @@ object SignalDsp {
         return out
     }
 
+    // 声学底噪与人声有效能量门控常量（杜绝环境底噪被 RMS -20 dBFS 强行放大误判成有效音频）
+    private const val MIN_VOICE_PEAK_ABS = 0.008f      // ~ -42 dBFS（16-bit 峰值 >= 262）
+    private const val MIN_VOICE_P85_RMS = 0.0025f      // ~ -52 dBFS 活跃帧能量下限
+    private const val MIN_VOICE_FRAME_THRESH = 0.0018f // VAD 单帧激活绝对底线
+    private const val MIN_TRIMMED_RMS = 0.0022f        // 归一化前最低 RMS（最大有效增益 <= 45x）
+    private const val MIN_VOICE_BAND_RATIO = 0.35f     // 125Hz~3800Hz 人声主频带能量占比下限
+    private const val MAX_VOICE_FLATNESS = 0.48f       // 人声带 Wiener 频谱平坦度上限（白噪理论值 ~0.561）
+
+    private data class SpectralVoiceStats(
+        val bandwidthHz: Float,
+        val voiceBandRatio: Float,
+        val spectralFlatness: Float,
+    )
+
     /**
-     * 完整复现 Python _extract_audio_windows_and_quality：
-     * VAD 去静音 + <0.8s 真跳过 + RMS -20dBFS 归一 + 5 维 q_a + 最多 maxWindows 段 [3, 80, 300]。
+     * 完整复现 Python _extract_audio_windows_and_quality，并增加底噪绝对峰值与频谱人声能量门控：
+     * 绝对峰值/RMS 门控 + VAD 去静音 + <0.8s 真跳过 + 人声频带/平坦度校验 + RMS -20dBFS 归一 + 5 维 q_a + 最多 maxWindows 段 [3, 80, 300]。
      */
     fun prepareAudioForSilverEye(rawPcm16k: FloatArray, maxWindows: Int = 4): VadPreparedAudio {
         val rawDur = rawPcm16k.size.toFloat() / TARGET_SR
@@ -318,8 +332,8 @@ object SignalDsp {
             val a = abs(v)
             if (a > peakAbs) peakAbs = a
         }
-        if (rawPcm16k.size < (0.8f * TARGET_SR).toInt() || peakAbs < 1e-4f) {
-            return VadPreparedAudio(hasVoice = false, reason = "静音或音频过短（<0.8秒），声学分支真跳过", rawDurSec = rawDur)
+        if (rawPcm16k.size < (0.8f * TARGET_SR).toInt() || peakAbs < MIN_VOICE_PEAK_ABS) {
+            return VadPreparedAudio(hasVoice = false, reason = "静音/环境底噪过低或音频过短（<0.8秒），声学分支真跳过", rawDurSec = rawDur)
         }
 
         val rmsFrames = computeFrameRms(rawPcm16k)
@@ -328,7 +342,12 @@ object SignalDsp {
         }
         val nFloor = percentile(rmsFrames, 15f) + 1e-7f
         val sLevel = percentile(rmsFrames, 85f) + 1e-7f
-        val thresh = max(max(nFloor * 2.3f, sLevel * 0.12f), 1e-4f)
+        if (sLevel < MIN_VOICE_P85_RMS) {
+            return VadPreparedAudio(hasVoice = false, reason = "仅检测到环境底噪（活跃能量过低），声学与 ASR 真跳过", rawDurSec = rawDur)
+        }
+        // 防止密语速口播或带持续 BGM 的短视频因窗口内无静音谷导致 nFloor*2.3 超过 sLevel 误杀整段人声；
+        // 恒定白噪/低频嗡鸣则交由后续绝对能量门控与人声频带/平坦度门控精准拦截。
+        val thresh = max(min(nFloor * 2.3f, sLevel * 0.65f), max(sLevel * 0.12f, MIN_VOICE_FRAME_THRESH))
 
         var firstAct = -1
         var lastAct = -1
@@ -355,7 +374,7 @@ object SignalDsp {
         val nfT = percentile(rmsT, 15f) + 1e-7f
         val slT = percentile(rmsT, 85f) + 1e-7f
         val snrDb = (20.0 * log10((slT / nfT).toDouble())).toFloat().coerceIn(-5f, 50f)
-        val actThT = max(max(nfT * 2.2f, slT * 0.12f), 1e-4f)
+        val actThT = max(min(nfT * 2.2f, slT * 0.65f), max(slT * 0.12f, MIN_VOICE_FRAME_THRESH))
         var actCount = 0
         for (v in rmsT) if (v >= actThT) actCount++
         val speechRatio = actCount.toFloat() / rmsT.size
@@ -371,11 +390,38 @@ object SignalDsp {
             )
         }
 
-        // RMS 响度归一至 -20 dBFS (0.1)
+        // 归一化前检查有效片段绝对 RMS：绝不把纯底噪强行放大数十倍到 -20 dBFS！
         var sqSum = 0.0
         for (v in trimmed) sqSum += v.toDouble() * v.toDouble()
-        val curRms = sqrt(sqSum / trimmed.size).toFloat() + 1e-8f
-        val gain = 0.1f / curRms
+        val curRms = sqrt(sqSum / trimmed.size).toFloat()
+        if (curRms < MIN_TRIMMED_RMS) {
+            return VadPreparedAudio(
+                hasVoice = false,
+                reason = "音频绝对能量低于人声底噪门限，声学与 ASR 真跳过",
+                rawDurSec = rawDur,
+                speechDurSec = speechDurSec,
+                speechRatio = speechRatio,
+                snrDb = snrDb,
+            )
+        }
+
+        // 频谱人声能量占比（125Hz~3800Hz）+ Wiener 频谱平坦度门控：拦截低频嗡鸣与宽带白噪底噪
+        val statLen = min(trimmed.size, TARGET_SR * 8)
+        val specStats = estimateSpectralVoiceStats(trimmed, statLen)
+        if (specStats.voiceBandRatio < MIN_VOICE_BAND_RATIO || specStats.spectralFlatness > MAX_VOICE_FLATNESS) {
+            return VadPreparedAudio(
+                hasVoice = false,
+                reason = "频谱不符合人声特征（环境底噪/非人声），声学与 ASR 真跳过",
+                rawDurSec = rawDur,
+                speechDurSec = speechDurSec,
+                speechRatio = speechRatio,
+                snrDb = snrDb,
+                specBandwidthHz = specStats.bandwidthHz,
+            )
+        }
+
+        // RMS 响度归一至 -20 dBFS (0.1)
+        val gain = 0.1f / (curRms + 1e-8f)
         var maxV = 0f
         for (i in trimmed.indices) {
             val nv = trimmed[i] * gain
@@ -388,13 +434,12 @@ object SignalDsp {
             for (i in trimmed.indices) trimmed[i] *= sc
         }
 
-        val statLen = min(trimmed.size, TARGET_SR * 8)
         var zc = 0
         for (i in 1 until statLen) {
             if ((trimmed[i] >= 0f && trimmed[i - 1] < 0f) || (trimmed[i] < 0f && trimmed[i - 1] >= 0f)) zc++
         }
         val zcr = zc.toFloat() / max(1, statLen)
-        val specBw = estimateSpectralBandwidth(trimmed, statLen)
+        val specBw = specStats.bandwidthHz
 
         val qVec = floatArrayOf(
             (min(6f, max(0f, speechDurSec)) / 6f).coerceIn(0f, 2f),
@@ -431,7 +476,13 @@ object SignalDsp {
         )
     }
 
-    private fun estimateSpectralBandwidth(wav: FloatArray, len: Int): Float {
+    /**
+     * 单遍 512 点 FFT 同步估算：
+     * 1. 频谱带宽（供 5 维 q_a 使用，数值与原版一致）；
+     * 2. 125Hz~3800Hz 人声核心频带功率占比（剔除低频空调/桌振嗡鸣与高频电流嘶声）；
+     * 3. 人声带 Wiener 频谱平坦度（剔除无谐波结构的麦克风热底噪与宽带白噪）。
+     */
+    private fun estimateSpectralVoiceStats(wav: FloatArray, len: Int): SpectralVoiceStats {
         val hop = 512
         val nFrames = max(1, (len - N_FFT) / hop)
         val re = FloatArray(N_FFT)
@@ -439,13 +490,20 @@ object SignalDsp {
         val nBins = N_FFT / 2 + 1
         val mags = FloatArray(nBins)
         val win = hannWindow512
-        val freqStep = TARGET_SR.toFloat() / N_FFT.toFloat()
+        val freqStep = TARGET_SR.toFloat() / N_FFT.toFloat() // 31.25 Hz / bin
+        val voiceBinLo = 4   // 125 Hz
+        val voiceBinHi = 122 // 3812.5 Hz
+        val voiceBinCount = (voiceBinHi - voiceBinLo + 1).toDouble()
+
         var bwAcc = 0.0
+        var vbRatioAcc = 0.0
+        var flatnessAcc = 0.0
         var validFrames = 0
         val step = max(1, nFrames / 24)
         var f = 0
         while (f < nFrames) {
             val st = f * hop
+            if (st + N_FFT > len) break
             for (i in 0 until N_FFT) {
                 re[i] = wav[st + i] * win[i]
                 im[i] = 0f
@@ -453,13 +511,24 @@ object SignalDsp {
             fftRadix2(re, im)
             var magSum = 0f
             var centNum = 0f
+            var totalPow = 0.0
+            var voicePow = 0.0
+            var voiceLogPowSum = 0.0
             for (k in 0 until nBins) {
-                val m = sqrt(re[k] * re[k] + im[k] * im[k])
+                val pwr = re[k] * re[k] + im[k] * im[k]
+                val m = sqrt(pwr)
                 mags[k] = m
                 magSum += m
                 centNum += m * (k * freqStep)
+                if (k >= 1) {
+                    totalPow += pwr
+                }
+                if (k in voiceBinLo..voiceBinHi) {
+                    voicePow += pwr
+                    voiceLogPowSum += ln(max(1e-12, pwr.toDouble()))
+                }
             }
-            if (magSum > 1e-8f) {
+            if (magSum > 1e-8f && totalPow > 1e-12) {
                 val cent = centNum / magSum
                 var varSum = 0f
                 for (k in 0 until nBins) {
@@ -467,11 +536,23 @@ object SignalDsp {
                     varSum += mags[k] * df * df
                 }
                 bwAcc += sqrt((varSum / magSum).toDouble())
+                vbRatioAcc += (voicePow / totalPow)
+                val arithMean = voicePow / voiceBinCount
+                val geomMean = kotlin.math.exp(voiceLogPowSum / voiceBinCount)
+                flatnessAcc += (geomMean / (arithMean + 1e-12))
                 validFrames++
             }
             f += step
         }
-        return if (validFrames > 0) (bwAcc / validFrames).toFloat() else 2000f
+        return if (validFrames > 0) {
+            SpectralVoiceStats(
+                bandwidthHz = (bwAcc / validFrames).toFloat(),
+                voiceBandRatio = (vbRatioAcc / validFrames).toFloat(),
+                spectralFlatness = (flatnessAcc / validFrames).toFloat(),
+            )
+        } else {
+            SpectralVoiceStats(bandwidthHz = 2000f, voiceBandRatio = 0f, spectralFlatness = 1f)
+        }
     }
 
     /**

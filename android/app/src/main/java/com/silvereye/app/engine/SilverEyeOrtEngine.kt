@@ -236,15 +236,19 @@ class SilverEyeOrtEngine(private val context: Context) {
             }
         }
 
-        // 双擎均为空时，无缝回退全屏投影裁边单主体
+        // 双擎均为空时，尝试全屏方差/梯度裁边兜底；若整屏无有效纹理媒体则真跳过，绝不强送纯色区！
         if (croppedList.isEmpty()) {
             val fallback = VisionQuality.extractFallbackRoiWithBounds(frame)
-            val fbElem = MediaElementBox(
-                fallback.normLeft, fallback.normTop, fallback.normRight, fallback.normBottom,
-                ((fallback.normRight - fallback.normLeft) * (fallback.normBottom - fallback.normTop)).coerceIn(0.05f, 1f),
-                1.0f, "Fallback", "fb_main",
-            )
-            croppedList.add(Triple(fallback, fbElem, "画面"))
+            if (fallback != null) {
+                val fbElem = MediaElementBox(
+                    fallback.normLeft, fallback.normTop, fallback.normRight, fallback.normBottom,
+                    ((fallback.normRight - fallback.normLeft) * (fallback.normBottom - fallback.normTop)).coerceIn(0.05f, 1f),
+                    1.0f, "Fallback", "fb_main",
+                )
+                croppedList.add(Triple(fallback, fbElem, "画面"))
+            } else {
+                return VisionResult(false, FloatArray(192), 0f, 0f, 0f, false, emptyList(), "当前画面无有效纹理媒体区域，视觉分支真跳过")
+            }
         }
 
         val feats = mutableListOf<FloatArray>()

@@ -19,6 +19,7 @@ import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
 import android.media.ImageReader
@@ -102,6 +103,9 @@ class FloatingGuardService : Service() {
     private val audioRingBuf = FloatArray(16000 * 3)
     private var audioRingWritePos = 0
     private var audioRingFilled = 0
+    @Volatile private var audioRouteResetToken: Long = 0L
+    @Volatile private var isInNonMediaStandby: Boolean = false
+    @Volatile private var standbyReason: String = ""
 
     private var windowManager: WindowManager? = null
     private var devOverlayView: DevElementOverlayView? = null
@@ -280,13 +284,18 @@ class FloatingGuardService : Service() {
     }
 
     /**
-     * 后台独立持续拾音协程：优先走系统 AudioPlaybackCapture 内录写入 3s 环形缓冲；
-     * 若连续静音（如部分 App 禁止内录）且允许麦克风兜底，则平滑切换至麦克风拾音。
+     * 后台独立持续拾音协程（v3.0 防锁死重构版）：
+     * 1. 始终以系统无损 AudioPlaybackCapture 内录为主通道；
+     * 2. 严格通过 AudioManager.isMusicActive 区分「当前无媒体播放（纯静音页）」与「有媒体播放但 App 禁止内录」：
+     *    仅当 isMusicActive == true 且非屏蔽页、且内录连续 3.5 秒静音时，才临时启用麦克风兜底；
+     * 3. 一旦切页（audioRouteResetToken 变更）、进入非媒体屏蔽页或 isMusicActive 变为 false，
+     *    立即退出麦克风兜底、清空环形缓冲并自动恢复 AudioPlaybackCapture 主通道，彻底根治永久锁死麦克风 Bug。
      */
     @SuppressLint("MissingPermission")
     private fun startContinuousAudioCapture() {
         audioCaptureJob?.cancel()
         val app = application as SilverEyeApplication
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         audioCaptureJob = scope.launch(Dispatchers.IO) {
             val sr = 16000
             val minBuf = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -295,6 +304,17 @@ class FloatingGuardService : Service() {
             var useMic = false
 
             while (isActive) {
+                // 非媒体待机页或无媒体播放时，若此前处于临时麦克风兜底态则立刻回退至内录主通道
+                if (useMic && (isInNonMediaStandby || !audioManager.isMusicActive || !app.settingsRepo.state.value.preferMicFallbackWhenCaptureMuted)) {
+                    useMic = false
+                    clearAudioRing()
+                }
+                if (isInNonMediaStandby) {
+                    delay(350L)
+                    continue
+                }
+
+                val capturedResetToken = audioRouteResetToken
                 val proj = mediaProjection
                 val allowMic = app.settingsRepo.state.value.preferMicFallbackWhenCaptureMuted
                 val rec: AudioRecord? = runCatching {
@@ -314,7 +334,7 @@ class FloatingGuardService : Service() {
                             .setBufferSizeInBytes(bufBytes)
                             .setAudioPlaybackCaptureConfig(cfg)
                             .build()
-                    } else if (allowMic) {
+                    } else if (useMic && allowMic && audioManager.isMusicActive) {
                         AudioRecord(
                             MediaRecorder.AudioSource.MIC,
                             sr,
@@ -329,32 +349,62 @@ class FloatingGuardService : Service() {
 
                 if (rec == null || rec.state != AudioRecord.STATE_INITIALIZED) {
                     runCatching { rec?.release() }
-                    if (!useMic && allowMic) {
+                    if (!useMic && allowMic && audioManager.isMusicActive && !isInNonMediaStandby) {
                         useMic = true
                     } else {
-                        delay(800L)
+                        useMic = false
+                        delay(600L)
                     }
                     continue
                 }
 
                 var silentBlocks = 0
+                var micNoMusicBlocks = 0
                 try {
                     rec.startRecording()
                     while (isActive) {
+                        // 临时麦克风兜底态实时监控：一旦切页、进入非媒体待机页或媒体停播，立刻释放麦克风并恢复系统无损内录！
+                        if (useMic) {
+                            val musicNow = audioManager.isMusicActive
+                            if (!musicNow) micNoMusicBlocks++ else micNoMusicBlocks = 0
+                            val routeChanged = audioRouteResetToken != capturedResetToken
+                            val micDisallowed = !app.settingsRepo.state.value.preferMicFallbackWhenCaptureMuted
+                            if (routeChanged || isInNonMediaStandby || micDisallowed || micNoMusicBlocks >= 3) {
+                                useMic = false
+                                clearAudioRing()
+                                break
+                            }
+                        } else if (isInNonMediaStandby) {
+                            silentBlocks = 0
+                            delay(250L)
+                            continue
+                        }
+
                         val n = rec.read(chunk, 0, chunk.size)
                         if (n <= 0) break
-                        appendAudioToRing(chunk, n)
+
+                        if (!isInNonMediaStandby) {
+                            appendAudioToRing(chunk, n)
+                        }
                         var pk = 0
                         for (i in 0 until n) {
                             val a = abs(chunk[i].toInt())
                             if (a > pk) pk = a
                         }
                         if (pk < 64) {
-                            silentBlocks++
-                            // 内录连续 3.5 秒全静音且用户允许麦克风兜底时自动切麦克风
-                            if (!useMic && silentBlocks >= 35 && app.settingsRepo.state.value.preferMicFallbackWhenCaptureMuted) {
-                                useMic = true
-                                break
+                            if (!useMic) {
+                                // 关键判别：仅在系统明确处于媒体播放中（isMusicActive == true）且内录全静音时累加计数；
+                                // 微信/桌面/图文静音页时 isMusicActive == false，绝不触发麦克风切换！
+                                if (audioManager.isMusicActive && !isInNonMediaStandby) {
+                                    silentBlocks++
+                                    if (silentBlocks >= 35 && app.settingsRepo.state.value.preferMicFallbackWhenCaptureMuted) {
+                                        useMic = true
+                                        clearAudioRing()
+                                        break
+                                    }
+                                } else {
+                                    silentBlocks = 0
+                                }
                             }
                         } else {
                             silentBlocks = 0
@@ -365,7 +415,7 @@ class FloatingGuardService : Service() {
                     runCatching { rec.stop() }
                     runCatching { rec.release() }
                 }
-                delay(200L)
+                delay(180L)
             }
         }
     }
@@ -419,9 +469,14 @@ class FloatingGuardService : Service() {
         val app = application as SilverEyeApplication
         settingsWatchJob = scope.launch {
             app.settingsRepo.state.collect { st ->
+                val isDev = st.appMode == AppMode.DEVELOPER
                 val rep = _latestLiveReport.value
                 withContext(Dispatchers.Main) {
-                    renderOverlayForState(rep, st.appMode == AppMode.DEVELOPER)
+                    if (isInNonMediaStandby) {
+                        renderStandbyOverlay(standbyReason.ifBlank { "非媒体页" }, isDev)
+                    } else {
+                        renderOverlayForState(rep, isDev)
+                    }
                 }
             }
         }
@@ -441,6 +496,12 @@ class FloatingGuardService : Service() {
             SilverEyeAccessibilityService.liveBoxesFlow.collect { (_, domBoxes) ->
                 val isDev = app.settingsRepo.state.value.appMode == AppMode.DEVELOPER
                 if (!isDev) return@collect
+                if (isInNonMediaStandby || SilverEyeAccessibilityService.snapshot.value.isNonMediaUiPage) {
+                    withContext(Dispatchers.Main) {
+                        devOverlayView?.clearBoxes()
+                    }
+                    return@collect
+                }
                 val updatedAlerts = app.coordinator.elementTracker.onDomBoxesUpdated(domBoxes)
                 val thHigh = app.coordinator.ortEngine.calibration.th_m3_v
                 withContext(Dispatchers.Main) {
@@ -454,7 +515,7 @@ class FloatingGuardService : Service() {
             while (isActive) {
                 delay(45L)
                 val isDev = app.settingsRepo.state.value.appMode == AppMode.DEVELOPER
-                if (!isDev) continue
+                if (!isDev || isInNonMediaStandby) continue
                 if (app.coordinator.elementTracker.getAlertBoxes().isEmpty()) continue
                 val bmp = acquireLatestScreenBitmap(allowReuseMs = 180L) ?: continue
                 val shiftedAlerts = try {
@@ -490,10 +551,37 @@ class FloatingGuardService : Service() {
                 val tier = settings.effectiveTier
                 val a11y = SilverEyeAccessibilityService.snapshot.value
 
-                // 1. 感知点击、滑动、切页、或屏幕信息实质变更 -> 瞬间清除防抖与音画旧状态，从头重新采样！
+                // 0. 非媒体纯 UI 页面自动屏蔽（系统桌面/设置/电话短信/输入法/微信聊天主列表等）：零视觉推理、零红框、进入静默待机
+                if (a11y.isNonMediaUiPage) {
+                    val reasonLabel = a11y.nonMediaReason.ifBlank { "非媒体页" }
+                    val enteringStandby = !isInNonMediaStandby || a11y.videoSwitchToken != lastObservedSwitchToken
+                    isInNonMediaStandby = true
+                    standbyReason = reasonLabel
+                    if (enteringStandby) {
+                        lastObservedSwitchToken = a11y.videoSwitchToken
+                        currentVideoKey += 1L
+                        audioRouteResetToken += 1L
+                        app.coordinator.resetLiveContext()
+                        clearAudioRing()
+                        lastSceneSignature = null
+                    }
+                    withContext(Dispatchers.Main) {
+                        renderStandbyOverlay(reasonLabel, isDev)
+                    }
+                    delay(450L)
+                    continue
+                }
+
+                if (isInNonMediaStandby) {
+                    isInNonMediaStandby = false
+                    standbyReason = ""
+                }
+
+                // 1. 感知点击、滑动、切页、或屏幕信息实质变更 -> 瞬间清除防抖与音画旧状态，并触发音频路由重置恢复系统内录！
                 if (a11y.videoSwitchToken != lastObservedSwitchToken) {
                     lastObservedSwitchToken = a11y.videoSwitchToken
                     currentVideoKey += 1L
+                    audioRouteResetToken += 1L
                     app.coordinator.resetLiveContext()
                     clearAudioRing()
                     val reason = a11y.lastSwitchReason.ifBlank { "切屏" }
@@ -512,6 +600,7 @@ class FloatingGuardService : Service() {
                     val isMultiFeed = a11y.mediaElements.size >= 2
                     if (!isMultiFeed && lastSceneSignature != null && sceneDiff > 0.25f) {
                         currentVideoKey += 1L
+                        audioRouteResetToken += 1L
                         app.coordinator.resetLiveContext()
                         clearAudioRing()
                         withContext(Dispatchers.Main) {
@@ -558,6 +647,29 @@ class FloatingGuardService : Service() {
                 delay(intervalMs)
             }
         }
+    }
+
+    /** 命中非媒体纯 UI 页面时的静默待机态渲染：清空全部红框，胶囊柔和提示已暂停。 */
+    private fun renderStandbyOverlay(reason: String, isDev: Boolean) {
+        if (rootContainer == null) return
+        devOverlayView?.clearBoxes()
+        devOverlayView?.visibility = View.GONE
+        if (!isDev && isExpanded) toggleExpanded(false)
+        setMiniStatus(
+            dotHex = "#847E73",
+            label = if (isDev) "待机 · $reason · 画-- 音--" else "静默待机 · $reason",
+            darkStyle = isDev,
+        )
+        panelHeaderTitle?.text = if (isDev) "SilverEye · 非媒体页待机" else "🛡 银龄慧眼 · 静默待机"
+        panelBodyPrimary?.apply {
+            text = "当前处于「$reason」非内容消费页面，已自动暂停画面与音频检测（零红框打扰），切回短视频、视频号或图文大图后将自动恢复实时守护。"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (isDev) 12f else 14f)
+            typeface = if (isDev) Typeface.MONOSPACE else Typeface.DEFAULT
+        }
+        panelBodyMetrics?.visibility = View.GONE
+        panelBodyTexts?.visibility = View.GONE
+        panelBtnSpeak?.visibility = View.GONE
+        applyExpandedCardStyle(VerdictLevel.INSUFFICIENT, isDev = isDev)
     }
 
     private fun renderOverlayForState(report: FullDetectionReport?, isDev: Boolean) {

@@ -266,7 +266,79 @@ object VisionQuality {
     )
 
     /**
-     * 针对单个无障碍 DOM 媒体元素裁剪出纯净子图，并剥离控件内部可能存在的纯白/纯黑留白边，
+     * 快速判定给定图块是否为纯色/缓渐变/极低纹理空白块（48x48 单遍扫描，< 0.2ms）：
+     * - 同时检测灰度标准差、一阶 RGB 最大通道梯度边缘占比与 32-bin 灰度信息熵；
+     * - 彻底拦截深墨绿 #2E3028、纯黑加载屏、纯灰底、纯白空白卡、纯色渐变区，杜绝送入 vision_branch.onnx 误报。
+     */
+    fun isLowTextureSolidBitmap(bitmap: Bitmap): Boolean {
+        val w = bitmap.width
+        val h = bitmap.height
+        if (w < 16 || h < 16) return true
+        val sw = min(48, w)
+        val sh = min(48, h)
+        val tiny = if (w == sw && h == sh) bitmap else Bitmap.createScaledBitmap(bitmap, sw, sh, false)
+        val n = sw * sh
+        val px = IntArray(n)
+        tiny.getPixels(px, 0, sw, 0, 0, sw, sh)
+        if (tiny !== bitmap) tiny.recycle()
+
+        val hist = IntArray(32)
+        var sum = 0.0
+        var sqSum = 0.0
+        var edgeCnt = 0
+
+        for (y in 0 until sh) {
+            val row = y * sw
+            for (x in 0 until sw) {
+                val idx = row + x
+                val c = px[idx]
+                val r = (c shr 16) and 0xFF
+                val g = (c shr 8) and 0xFF
+                val b = c and 0xFF
+                val luma = (r * 77 + g * 150 + b * 29) shr 8
+                sum += luma
+                sqSum += luma * luma
+                hist[(luma shr 3).coerceIn(0, 31)]++
+
+                var maxDiff = 0
+                if (x > 0) {
+                    val cl = px[idx - 1]
+                    val dr = abs(r - ((cl shr 16) and 0xFF))
+                    val dg = abs(g - ((cl shr 8) and 0xFF))
+                    val db = abs(b - (cl and 0xFF))
+                    maxDiff = max(maxDiff, max(dr, max(dg, db)))
+                }
+                if (y > 0) {
+                    val cu = px[idx - sw]
+                    val dr = abs(r - ((cu shr 16) and 0xFF))
+                    val dg = abs(g - ((cu shr 8) and 0xFF))
+                    val db = abs(b - (cu and 0xFF))
+                    maxDiff = max(maxDiff, max(dr, max(dg, db)))
+                }
+                if (maxDiff >= 10) edgeCnt++
+            }
+        }
+
+        val mean = sum / n
+        val std = sqrt(max(0.0, sqSum / n - mean * mean)).toFloat()
+        val edgeRatio = edgeCnt.toFloat() / n.toFloat()
+
+        var entropy = 0.0
+        val invLn2 = 1.0 / ln(2.0)
+        val nD = n.toDouble()
+        for (cnt in hist) {
+            if (cnt > 0) {
+                val p = cnt.toDouble() / nD
+                entropy -= p * ln(p) * invLn2
+            }
+        }
+
+        return (std < 8.5f && edgeRatio < 0.03f) || (std < 12.0f && entropy < 1.35)
+    }
+
+    /**
+     * 针对单个无障碍 DOM / 视觉媒体元素裁剪出纯净子图，基于局部方差与一阶梯度剥离任意纯色/低纹理留白边
+     * （统一解决纯白、纯黑、深墨绿 #2E3028、灰边与渐变留白），若整体为纯色低纹理块则直接丢弃返回 null；
      * 同时返回精确换算回全屏坐标系的归一化框（红框严丝合缝贴紧画面本身）。
      */
     fun cropElementWithRefinedBounds(frame: Bitmap, elem: MediaElementBox): CroppedRoi? {
@@ -282,8 +354,13 @@ object VisionQuality {
         if (cw < 80 || ch < 80) return null
 
         val rawCrop = runCatching { Bitmap.createBitmap(frame, x0, y0, cw, ch) }.getOrNull() ?: return null
-        // 对控件内部也做一次轻量去纯白/纯黑边精修（解决小红书全宽 ImageView 左右自带白边问题）
-        val trimRect = computeTrimMarginsRect(rawCrop, skipTopBotPct = 0.0f)
+        // 基于行/列局部方差与一阶梯度能量剥离控件内部任意纯色/低纹理边
+        val trimOutcome = computeTrimMarginsOutcome(rawCrop, skipTopBotPct = 0.0f)
+        if (trimOutcome.isSolidBlank) {
+            rawCrop.recycle()
+            return null
+        }
+        val trimRect = trimOutcome.rect
         val bx0: Int
         val by0: Int
         val bx1: Int
@@ -301,6 +378,7 @@ object VisionQuality {
         // 裁切给模型时微内缩 2.5%：避开卡片圆角阴影与开发者外缘红框像素，杜绝下一帧自激干扰！
         val bw = bx1 - bx0
         val bh = by1 - by0
+        if (bw < 64 || bh < 64) return null
         val insetX = (bw * 0.025f).roundToInt().coerceAtMost(12)
         val insetY = (bh * 0.025f).roundToInt().coerceAtMost(12)
         val sx0 = (bx0 + insetX).coerceIn(0, w - 2)
@@ -308,6 +386,13 @@ object VisionQuality {
         val swFinal = (bw - insetX * 2).coerceAtLeast(32).coerceAtMost(w - sx0)
         val shFinal = (bh - insetY * 2).coerceAtLeast(32).coerceAtMost(h - sy0)
         val finalBmp = runCatching { Bitmap.createBitmap(frame, sx0, sy0, swFinal, shFinal) }.getOrNull() ?: return null
+
+        // 二次纯色/低纹理块门控：若裁切后主体仍为纯色空白块，直接丢弃不送 vision_branch.onnx
+        if (isLowTextureSolidBitmap(finalBmp)) {
+            finalBmp.recycle()
+            return null
+        }
+
         // 对外返回精准外框坐标（用于开发者红框严丝合缝贴紧画面边缘）
         return CroppedRoi(
             bitmap = finalBmp,
@@ -318,104 +403,245 @@ object VisionQuality {
         )
     }
 
-        // 若无障碍未拿到有效元素时的兜底：全屏投影裁出主体画幅并返回精确归一化坐标。
-    fun extractFallbackRoiWithBounds(frame: Bitmap): CroppedRoi {
+    /**
+     * 若无障碍与多连通块均未拿到有效元素时的兜底：
+     * 通过局部方差/梯度投影自动剥离上下/左右任意纯色留白边，若整屏皆为低纹理纯色区则返回 null（真跳过）。
+     */
+    fun extractFallbackRoiWithBounds(frame: Bitmap): CroppedRoi? {
         val w = frame.width
         val h = frame.height
-        val rect = computeTrimMarginsRect(frame, skipTopBotPct = 0.06f)
+        val outcome = computeTrimMarginsOutcome(frame, skipTopBotPct = 0.06f)
+        if (outcome.isSolidBlank) return null
+        val rect = outcome.rect
         if (rect != null) {
             val (x0, y0, x1, y1) = rect
             val cropped = runCatching { Bitmap.createBitmap(frame, x0, y0, x1 - x0, y1 - y0) }.getOrNull()
             if (cropped != null) {
+                if (isLowTextureSolidBitmap(cropped)) {
+                    cropped.recycle()
+                    return null
+                }
                 return CroppedRoi(cropped, x0.toFloat() / w, y0.toFloat() / h, x1.toFloat() / w, y1.toFloat() / h)
             }
         }
+        if (isLowTextureSolidBitmap(frame)) return null
         return CroppedRoi(frame, 0.01f, 0.05f, 0.99f, 0.95f)
     }
 
-    private fun computeTrimMarginsRect(src: Bitmap, skipTopBotPct: Float): IntArray? {
+    private data class TrimOutcome(
+        val rect: IntArray? = null,
+        val isSolidBlank: Boolean = false,
+    )
+
+    /**
+     * 基于行/列像素灰度局部标准差与一阶梯度能量剥离任意纯色/渐变/低纹理留白边（64x128 缩图，< 0.8ms）：
+     * - 判定标准：行/列灰度标准差 < 6.5 且一阶梯度边缘像素占比 < 2.5%（梯度 >= 10）即视为纯色/低纹理边；
+     * - 连续 >= 3 行的纯色低纹理带视为隔离带（精准穿透横屏视频上下黑边/灰边/深墨绿边内夹杂的零星顶栏/底栏小字），
+     *   挑选「高度 × 纹理能量」最高的主视觉内容带后，再由外向内紧致剥离四边纯色留白；
+     * - 若整帧无任何达标内容带，标记 isSolidBlank = true 告知上游直接丢弃。
+     */
+    private fun computeTrimMarginsOutcome(src: Bitmap, skipTopBotPct: Float): TrimOutcome {
         val w = src.width
         val h = src.height
-        if (w < 140 || h < 140) return null
+        if (w < 120 || h < 120) return TrimOutcome()
 
         val sw = 64
         val sh = 128
         val tiny = Bitmap.createScaledBitmap(src, sw, sh, false)
-        val px = IntArray(sw * sh)
+        val n = sw * sh
+        val px = IntArray(n)
         tiny.getPixels(px, 0, sw, 0, 0, sw, sh)
         tiny.recycle()
 
-        val isFg = BooleanArray(sw * sh)
-        val rowFg = FloatArray(sh)
+        val luma = FloatArray(n)
+        val isEdge = BooleanArray(n)
+        val rowStd = FloatArray(sh)
+        val rowEdgeRatio = FloatArray(sh)
+        val isSolidRow = BooleanArray(sh)
+
         for (y in 0 until sh) {
             val rowOff = y * sw
-            var cnt = 0
+            var sum = 0f
+            var sqSum = 0f
+            var edgeCnt = 0
             for (x in 0 until sw) {
-                val c = px[rowOff + x]
+                val idx = rowOff + x
+                val c = px[idx]
                 val r = (c shr 16) and 0xFF
                 val g = (c shr 8) and 0xFF
                 val b = c and 0xFF
-                val isWhiteBg = r > 235 && g > 235 && b > 235
-                val isBlackBg = r < 14 && g < 14 && b < 14
-                if (!isWhiteBg && !isBlackBg) {
-                    isFg[rowOff + x] = true
-                    cnt++
+                val yVal = 0.299f * r + 0.587f * g + 0.114f * b
+                luma[idx] = yVal
+                sum += yVal
+                sqSum += yVal * yVal
+
+                var maxDiff = 0
+                if (x > 0) {
+                    val cl = px[idx - 1]
+                    maxDiff = max(
+                        maxDiff,
+                        max(
+                            abs(r - ((cl shr 16) and 0xFF)),
+                            max(abs(g - ((cl shr 8) and 0xFF)), abs(b - (cl and 0xFF))),
+                        ),
+                    )
+                }
+                if (y > 0) {
+                    val cu = px[idx - sw]
+                    maxDiff = max(
+                        maxDiff,
+                        max(
+                            abs(r - ((cu shr 16) and 0xFF)),
+                            max(abs(g - ((cu shr 8) and 0xFF)), abs(b - (cu and 0xFF))),
+                        ),
+                    )
+                }
+                if (maxDiff >= 10) {
+                    isEdge[idx] = true
+                    edgeCnt++
                 }
             }
-            rowFg[y] = cnt.toFloat() / sw.toFloat()
+            val mean = sum / sw
+            val std = sqrt(max(0f, sqSum / sw - mean * mean))
+            val eRatio = edgeCnt.toFloat() / sw
+            rowStd[y] = std
+            rowEdgeRatio[y] = eRatio
+            isSolidRow[y] = std < 6.5f && eRatio < 0.025f
         }
 
-        val topIgn = (sh * skipTopBotPct).toInt()
-        val botIgn = (sh * (1f - skipTopBotPct)).toInt()
-        var bestS = 0
-        var bestE = 0
-        var curS = -1
-        for (y in topIgn until botIgn) {
-            if (rowFg[y] >= 0.28f) {
-                if (curS == -1) curS = y
-                if (y - curS + 1 > bestE - bestS) {
-                    bestS = curS
-                    bestE = y + 1
+        val topIgn = (sh * skipTopBotPct).toInt().coerceIn(0, sh - 1)
+        val botIgn = (sh * (1f - skipTopBotPct)).toInt().coerceIn(topIgn + 1, sh)
+
+        // 仅将首尾纯色边或连续 >= 3 行的纯色带作为水平隔离带，绝不拦腰误切全屏实拍视频
+        val isSeparator = BooleanArray(sh)
+        var y = topIgn
+        while (y < botIgn) {
+            if (isSolidRow[y]) {
+                var y2 = y
+                while (y2 < botIgn && isSolidRow[y2]) y2++
+                if ((y2 - y) >= 3 || y == topIgn || y2 == botIgn) {
+                    for (k in y until y2) isSeparator[k] = true
                 }
+                y = y2
             } else {
-                curS = -1
+                y++
             }
         }
-        if (bestE - bestS < (sh * 0.22f).toInt()) return null
 
-        val bandH = (bestE - bestS).toFloat()
-        var firstX = -1
-        var lastX = -1
-        for (x in 0 until sw) {
-            var cnt = 0
-            for (y in bestS until bestE) {
-                if (isFg[y * sw + x]) cnt++
-            }
-            if (cnt / bandH >= 0.25f) {
-                if (firstX == -1) firstX = x
-                lastX = x
+        val minBandRows = (sh * 0.14f).toInt().coerceAtLeast(8)
+        var bestS = -1
+        var bestE = -1
+        var bestScore = -1f
+        y = topIgn
+        while (y < botIgn) {
+            if (!isSeparator[y]) {
+                var y2 = y
+                var edgeSum = 0f
+                var stdSum = 0f
+                while (y2 < botIgn && !isSeparator[y2]) {
+                    edgeSum += rowEdgeRatio[y2]
+                    stdSum += rowStd[y2]
+                    y2++
+                }
+                val bandH = y2 - y
+                if (bandH >= minBandRows) {
+                    val avgEdge = edgeSum / bandH
+                    val avgStd = stdSum / bandH
+                    val score = bandH.toFloat() * (avgEdge + avgStd / 80f)
+                    if (score > bestScore) {
+                        bestScore = score
+                        bestS = y
+                        bestE = y2
+                    }
+                }
+                y = y2
+            } else {
+                y++
             }
         }
-        if (firstX == -1 || (lastX - firstX + 1) < (sw * 0.25f).toInt()) return null
+        if (bestS == -1 || bestE <= bestS) {
+            return TrimOutcome(rect = null, isSolidBlank = true)
+        }
+
+        // 上下再紧致收缩 1~2 行纯色边缘
+        while (bestS < bestE && isSolidRow[bestS]) bestS++
+        while (bestE > bestS && isSolidRow[bestE - 1]) bestE--
+        if (bestE - bestS < minBandRows) {
+            return TrimOutcome(rect = null, isSolidBlank = true)
+        }
+
+        // 在主视觉内容带内按列计算局部标准差与梯度边缘占比，由外向内剥离左右任意纯色边
+        val bandH = bestE - bestS
+        val isSolidCol = BooleanArray(sw)
+        for (x in 0 until sw) {
+            var sum = 0f
+            var sqSum = 0f
+            var edgeCnt = 0
+            for (ry in bestS until bestE) {
+                val idx = ry * sw + x
+                val v = luma[idx]
+                sum += v
+                sqSum += v * v
+                if (isEdge[idx]) edgeCnt++
+            }
+            val mean = sum / bandH
+            val std = sqrt(max(0f, sqSum / bandH - mean * mean))
+            val eRatio = edgeCnt.toFloat() / bandH
+            isSolidCol[x] = std < 6.5f && eRatio < 0.025f
+        }
+
+        var firstX = 0
+        var lastX = sw
+        while (firstX < lastX && isSolidCol[firstX]) firstX++
+        while (lastX > firstX && isSolidCol[lastX - 1]) lastX--
+        if (lastX - firstX < (sw * 0.22f).toInt()) {
+            return TrimOutcome(rect = null, isSolidBlank = true)
+        }
+
+        // 核查保留区域整体纹理密度（纯色/极低纹理整块直接拒检）
+        var pSum = 0f
+        var pSq = 0f
+        var pEdge = 0
+        val pCount = (bestE - bestS) * (lastX - firstX)
+        for (ry in bestS until bestE) {
+            val rowOff = ry * sw
+            for (rx in firstX until lastX) {
+                val idx = rowOff + rx
+                val v = luma[idx]
+                pSum += v
+                pSq += v * v
+                if (isEdge[idx]) pEdge++
+            }
+        }
+        val pMean = pSum / max(1, pCount)
+        val pStd = sqrt(max(0f, pSq / max(1, pCount) - pMean * pMean))
+        val pEdgeRatio = pEdge.toFloat() / max(1, pCount)
+        if (pStd < 8.5f && pEdgeRatio < 0.03f) {
+            return TrimOutcome(rect = null, isSolidBlank = true)
+        }
 
         val x0 = (firstX * w / sw).coerceIn(0, w - 1)
-        val x1 = ((lastX + 1) * w / sw).coerceIn(x0 + 1, w)
+        val x1 = (lastX * w / sw).coerceIn(x0 + 1, w)
         val y0 = (bestS * h / sh).coerceIn(0, h - 1)
         val y1 = (bestE * h / sh).coerceIn(y0 + 1, h)
         val cw = x1 - x0
         val ch = y1 - y0
         val areaRatio = (cw.toFloat() * ch.toFloat()) / (w.toFloat() * h.toFloat())
-        if (cw < 100 || ch < 100 || areaRatio < 0.14f || areaRatio > 0.93f) {
-            return null
+        if (cw < 80 || ch < 80 || areaRatio < 0.10f) {
+            return TrimOutcome(rect = null, isSolidBlank = true)
         }
-        return intArrayOf(x0, y0, x1, y1)
+        // 本身几乎无纯色边（占比 > 97%）时无需二次裁切拷贝
+        if (areaRatio > 0.97f) {
+            return TrimOutcome(rect = null, isSolidBlank = false)
+        }
+        return TrimOutcome(rect = intArrayOf(x0, y0, x1, y1), isSolidBlank = false)
     }
 
     /**
      * 自动定位并裁剪屏幕中的核心图片/视频主体区域（ROI Auto-Crop，< 0.8ms）：
-     * 1. 优先使用无障碍服务获取的最大媒体视图坐标（并二次剥离容器内左右纯白/纯黑留白边）；
-     * 2. 无障碍未获取到时，采用 64x128 极速非纯白/纯黑行列投影自动剥离状态栏、白底正文与留白边框；
-     * 3. 若本身已是全屏沉浸视频（面积占比 > 92%），零拷贝直接返回原图，绝不误伤全屏短视频。
+     * 1. 优先使用无障碍服务获取的最大媒体视图坐标（并基于局部方差/梯度二次剥离容器内任意纯色留白边）；
+     * 2. 无障碍未获取到时，采用 64x128 局部方差/一阶梯度投影自动剥离状态栏、白底/黑底/深墨绿底留白边框；
+     * 3. 若本身已是全屏沉浸视频（面积占比 > 97%），零拷贝直接返回原图，绝不误伤全屏短视频。
      */
     fun extractMediaRoiBitmap(bitmap: Bitmap, a11yNormBounds: FloatArray? = null): Bitmap {
         val w = bitmap.width
@@ -431,104 +657,30 @@ object VisionQuality {
             val cw = x1 - x0
             val ch = y1 - y0
             val ratio = (cw.toFloat() * ch.toFloat()) / (w.toFloat() * h.toFloat())
-            if (cw >= 160 && ch >= 160 && ratio in 0.14f..0.92f) {
+            if (cw >= 160 && ch >= 160 && ratio in 0.14f..0.94f) {
                 candidate = runCatching { Bitmap.createBitmap(bitmap, x0, y0, cw, ch) }.getOrDefault(bitmap)
             }
         }
 
-        val refined = autoTrimUiMargins(candidate)
+        val outcome = computeTrimMarginsOutcome(candidate, skipTopBotPct = if (candidate === bitmap) 0.06f else 0.0f)
+        val rect = outcome.rect
+        val refined = if (rect != null) {
+            runCatching { Bitmap.createBitmap(candidate, rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1]) }.getOrDefault(candidate)
+        } else {
+            candidate
+        }
         if (refined !== candidate && candidate !== bitmap) {
             candidate.recycle()
         }
         return refined
     }
 
-    /** 64x128 极速行列投影自动裁边：精准剥离小红书/微信/微博图文页的纯白底正文、顶栏与左右白边。 */
-    private fun autoTrimUiMargins(src: Bitmap): Bitmap {
-        val w = src.width
-        val h = src.height
-        if (w < 200 || h < 200) return src
-
-        val sw = 64
-        val sh = 128
-        val tiny = Bitmap.createScaledBitmap(src, sw, sh, false)
-        val px = IntArray(sw * sh)
-        tiny.getPixels(px, 0, sw, 0, 0, sw, sh)
-        tiny.recycle()
-
-        val isFg = BooleanArray(sw * sh)
-        val rowFg = FloatArray(sh)
-        for (y in 0 until sh) {
-            val rowOff = y * sw
-            var cnt = 0
-            for (x in 0 until sw) {
-                val c = px[rowOff + x]
-                val r = (c shr 16) and 0xFF
-                val g = (c shr 8) and 0xFF
-                val b = c and 0xFF
-                val isWhiteBg = r > 235 && g > 235 && b > 235
-                val isBlackBg = r < 14 && g < 14 && b < 14
-                if (!isWhiteBg && !isBlackBg) {
-                    isFg[rowOff + x] = true
-                    cnt++
-                }
-            }
-            rowFg[y] = cnt.toFloat() / sw.toFloat()
-        }
-
-        // 跳过极顶部状态栏（6%）与极底部小白条（6%），定位垂直方向最长连续图像内容段
-        val topIgn = (sh * 0.06f).toInt()
-        val botIgn = (sh * 0.94f).toInt()
-        var bestS = 0
-        var bestE = 0
-        var curS = -1
-        for (y in topIgn until botIgn) {
-            if (rowFg[y] >= 0.28f) {
-                if (curS == -1) curS = y
-                if (y - curS + 1 > bestE - bestS) {
-                    bestS = curS
-                    bestE = y + 1
-                }
-            } else {
-                curS = -1
-            }
-        }
-        if (bestE - bestS < (sh * 0.22f).toInt()) return src
-
-        // 在垂直媒体段内扫描水平非背景列，剥离左右留白边框
-        val bandH = (bestE - bestS).toFloat()
-        var firstX = -1
-        var lastX = -1
-        for (x in 0 until sw) {
-            var cnt = 0
-            for (y in bestS until bestE) {
-                if (isFg[y * sw + x]) cnt++
-            }
-            if (cnt / bandH >= 0.25f) {
-                if (firstX == -1) firstX = x
-                lastX = x
-            }
-        }
-        if (firstX == -1 || (lastX - firstX + 1) < (sw * 0.25f).toInt()) return src
-
-        val x0 = (firstX * w / sw).coerceIn(0, w - 1)
-        val x1 = ((lastX + 1) * w / sw).coerceIn(x0 + 1, w)
-        val y0 = (bestS * h / sh).coerceIn(0, h - 1)
-        val y1 = (bestE * h / sh).coerceIn(y0 + 1, h)
-        val cw = x1 - x0
-        val ch = y1 - y0
-        val areaRatio = (cw.toFloat() * ch.toFloat()) / (w.toFloat() * h.toFloat())
-        if (cw < 160 || ch < 160 || areaRatio < 0.14f || areaRatio > 0.92f) {
-            return src
-        }
-        return runCatching { Bitmap.createBitmap(src, x0, y0, cw, ch) }.getOrDefault(src)
-    }
-
     /**
-     * 纯视觉多连通块切割引擎（< 1.5ms，专门攻克小红书双列瀑布流、朋友圈九宫格、微信多图等自定义自绘页面）：
-     * 1. 在 72x144 缩略图上自动剥离纯白亮色/纯黑暗色/浅灰信息流背景缝隙，执行 1 像素桥梁断连劈开紧邻卡片；
-     * 2. 4-邻域 BFS 找全部独立连通块，并通过实心填充率（fillRatio >= 0.52）精准滤除白底黑字正文段落与小图标；
-     * 3. 按显著度排序输出最多 maxBlocks 个独立 MediaElementBox（与无障碍 DOM 结果无缝合并去重）。
+     * 纯视觉多连通块切割引擎（v3.0 自适应任意背景色 + 纹理熵过滤，< 1.8ms）：
+     * 1. 在 72x144 缩略图上统计局部一阶梯度平滑像素的 4-bit RGB 直方图，自动捕获页面 Top-3 主导平滑背景色
+     *    （统一剥离小红书深墨绿 #2E3028、暗夜黑、浅灰/纯白信息流背景缝隙），再执行 1 像素桥梁断连劈开紧邻卡片；
+     * 2. 4-邻域 BFS 找全部独立连通块，结合实心填充率（fillRatio >= 0.52）精准滤除纯色底文字段落与小图标；
+     * 3. 逐块校验内部灰度标准差、一阶梯度边缘占比与灰度信息熵，彻底丢弃纯色/低纹理空白块，杜绝误报。
      */
     fun detectVisualMediaBlocks(frame: Bitmap, maxBlocks: Int = 8): List<MediaElementBox> {
         val w = frame.width
@@ -538,34 +690,125 @@ object VisionQuality {
         val sw = 72
         val sh = 144
         val tiny = Bitmap.createScaledBitmap(frame, sw, sh, false)
-        val px = IntArray(sw * sh)
+        val n = sw * sh
+        val px = IntArray(n)
         tiny.getPixels(px, 0, sw, 0, 0, sw, sh)
         tiny.recycle()
 
-        val fg = BooleanArray(sw * sh)
         val topIgn = (sh * 0.06f).toInt()
         val botIgn = (sh * 0.94f).toInt()
+
+        val luma = FloatArray(n)
+        val localGrad = IntArray(n)
+        val rArr = IntArray(n)
+        val gArr = IntArray(n)
+        val bArr = IntArray(n)
+
+        for (i in 0 until n) {
+            val c = px[i]
+            val r = (c shr 16) and 0xFF
+            val g = (c shr 8) and 0xFF
+            val b = c and 0xFF
+            rArr[i] = r; gArr[i] = g; bArr[i] = b
+            luma[i] = 0.299f * r + 0.587f * g + 0.114f * b
+        }
+
+        // 计算 4-邻域最大 RGB 一阶梯度，并统计低梯度平滑像素的 4096 阶 RGB 量化桶以自动识别任意纯色背景
+        val bucketCount = IntArray(4096)
+        val bucketSumR = IntArray(4096)
+        val bucketSumG = IntArray(4096)
+        val bucketSumB = IntArray(4096)
+        var regionTotal = 0
+
         for (y in topIgn until botIgn) {
             val rowOff = y * sw
             for (x in 0 until sw) {
-                val c = px[rowOff + x]
-                val r = (c shr 16) and 0xFF
-                val g = (c shr 8) and 0xFF
-                val b = c and 0xFF
+                val idx = rowOff + x
+                val r = rArr[idx]; val g = gArr[idx]; val b = bArr[idx]
+                var maxD = 0
+                if (x > 0) {
+                    val ni = idx - 1
+                    maxD = max(maxD, max(abs(r - rArr[ni]), max(abs(g - gArr[ni]), abs(b - bArr[ni]))))
+                }
+                if (x + 1 < sw) {
+                    val ni = idx + 1
+                    maxD = max(maxD, max(abs(r - rArr[ni]), max(abs(g - gArr[ni]), abs(b - bArr[ni]))))
+                }
+                if (y > 0) {
+                    val ni = idx - sw
+                    maxD = max(maxD, max(abs(r - rArr[ni]), max(abs(g - gArr[ni]), abs(b - bArr[ni]))))
+                }
+                if (y + 1 < sh) {
+                    val ni = idx + sw
+                    maxD = max(maxD, max(abs(r - rArr[ni]), max(abs(g - gArr[ni]), abs(b - bArr[ni]))))
+                }
+                localGrad[idx] = maxD
+                regionTotal++
+                if (maxD <= 10) {
+                    val bin = ((r shr 4) shl 8) or ((g shr 4) shl 4) or (b shr 4)
+                    bucketCount[bin]++
+                    bucketSumR[bin] += r
+                    bucketSumG[bin] += g
+                    bucketSumB[bin] += b
+                }
+            }
+        }
+
+        // 选出占比 >= 8% 的 Top-3 平滑主导背景色（如深墨绿 #2E3028、浅灰白、暗夜黑）
+        val minBgPx = (regionTotal * 0.08f).toInt().coerceAtLeast(1)
+        val bgR = IntArray(3)
+        val bgG = IntArray(3)
+        val bgB = IntArray(3)
+        var bgNum = 0
+        val pickedBins = IntArray(3) { -1 }
+        for (slot in 0 until 3) {
+            var bestBin = -1
+            var bestCnt = minBgPx - 1
+            for (bin in 0 until 4096) {
+                val c = bucketCount[bin]
+                if (c > bestCnt && bin != pickedBins[0] && bin != pickedBins[1] && bin != pickedBins[2]) {
+                    bestCnt = c
+                    bestBin = bin
+                }
+            }
+            if (bestBin < 0) break
+            pickedBins[slot] = bestBin
+            bgR[bgNum] = bucketSumR[bestBin] / bestCnt
+            bgG[bgNum] = bucketSumG[bestBin] / bestCnt
+            bgB[bgNum] = bucketSumB[bestBin] / bestCnt
+            bgNum++
+        }
+
+        val fg = BooleanArray(n)
+        for (y in topIgn until botIgn) {
+            val rowOff = y * sw
+            for (x in 0 until sw) {
+                val idx = rowOff + x
+                val r = rArr[idx]; val g = gArr[idx]; val b = bArr[idx]
                 val maxC = max(r, max(g, b))
                 val minC = min(r, min(g, b))
                 val isNearGray = (maxC - minC) <= 12
-                // 识别纯白/浅灰底色（小红书/微信/微博）及纯黑暗夜底色（抖音/深色模式）
-                val isLightBg = isNearGray && minC >= 228
-                val isDarkBg = isNearGray && maxC <= 20
-                if (!isLightBg && !isDarkBg) {
-                    fg[rowOff + x] = true
+                // 兼容经典纯白/浅灰底与纯黑暗夜底缝隙
+                var isBg = isNearGray && (minC >= 228 || maxC <= 18)
+                if (!isBg && localGrad[idx] <= 18) {
+                    for (k in 0 until bgNum) {
+                        val dr = abs(r - bgR[k])
+                        val dg = abs(g - bgG[k])
+                        val db = abs(b - bgB[k])
+                        if (dr <= 18 && dg <= 18 && db <= 18) {
+                            isBg = true
+                            break
+                        }
+                    }
+                }
+                if (!isBg) {
+                    fg[idx] = true
                 }
             }
         }
 
         // 1 像素轻量断连：若像素左右均为背景或上下均为背景，则切断细阴影/细分割线，彻底劈开双列与九宫格卡片
-        val clean = BooleanArray(sw * sh)
+        val clean = BooleanArray(n)
         for (y in topIgn + 1 until botIgn - 1) {
             val row = y * sw
             for (x in 1 until sw - 1) {
@@ -579,10 +822,12 @@ object VisionQuality {
             }
         }
 
-        val visited = BooleanArray(sw * sh)
-        val queue = IntArray(sw * sh)
-        val totalGrid = (sw * sh).toFloat()
+        val visited = BooleanArray(n)
+        val queue = IntArray(n)
+        val totalGrid = n.toFloat()
         val blocks = mutableListOf<MediaElementBox>()
+        val blockHist = IntArray(32)
+        val invLn2 = 1.0 / ln(2.0)
 
         for (i in clean.indices) {
             if (!clean[i] || visited[i]) continue
@@ -633,8 +878,39 @@ object VisionQuality {
             val normH = bh.toFloat() / sh
             val aspect = max(bw * w / sw, bh * h / sh).toFloat() / max(1, min(bw * w / sw, bh * h / sh)).toFloat()
 
-            // 严选实心视觉图片块（fillRatio >= 0.52 强力过滤掉纯白底黑字的文字段落区！）
+            // 严选实心视觉图片块（fillRatio >= 0.52 滤除文字段落），再做块内方差/梯度/熵门控剔除纯色空白块
             if (normW >= 0.16f && normH >= 0.085f && areaRatio in 0.028f..0.93f && aspect <= 3.5f && fillRatio >= 0.52f) {
+                blockHist.fill(0)
+                var sumL = 0f
+                var sqL = 0f
+                var edgeCnt = 0
+                val boxPx = bw * bh
+                for (by in minY..maxY) {
+                    val rowOff = by * sw
+                    for (bx in minX..maxX) {
+                        val idx = rowOff + bx
+                        val lv = luma[idx]
+                        sumL += lv
+                        sqL += lv * lv
+                        blockHist[(lv.toInt() shr 3).coerceIn(0, 31)]++
+                        if (localGrad[idx] >= 10) edgeCnt++
+                    }
+                }
+                val bMean = sumL / max(1, boxPx)
+                val bStd = sqrt(max(0f, sqL / max(1, boxPx) - bMean * bMean))
+                val bEdge = edgeCnt.toFloat() / max(1, boxPx)
+                var bEntropy = 0.0
+                val bPxD = max(1, boxPx).toDouble()
+                for (hc in blockHist) {
+                    if (hc > 0) {
+                        val p = hc.toDouble() / bPxD
+                        bEntropy -= p * ln(p) * invLn2
+                    }
+                }
+                if ((bStd < 9.0f && bEdge < 0.04f) || (bStd < 12.0f && bEntropy < 1.35)) {
+                    continue
+                }
+
                 val nl = (minX.toFloat() / sw).coerceIn(0f, 1f)
                 val nt = (minY.toFloat() / sh).coerceIn(0f, 1f)
                 val nr = ((maxX + 1).toFloat() / sw).coerceIn(0f, 1f)
