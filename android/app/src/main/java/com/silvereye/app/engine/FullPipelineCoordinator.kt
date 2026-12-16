@@ -127,7 +127,11 @@ class FullPipelineCoordinator(
                 // 3. VAD + SilverEye 声学推理
                 val tAud0 = System.currentTimeMillis()
                 val prepAudio = if (decodedAudio != null) {
-                    SignalDsp.prepareAudioForSilverEye(decodedAudio.pcm16k, maxWindows = tier.maxAudioWindows)
+                    SignalDsp.prepareAudioForSilverEye(
+                        decodedAudio.pcm16k,
+                        maxWindows = tier.maxAudioWindows,
+                        computeMelSpecs = !ortEngine.isAudioWaveformV3,
+                    )
                 } else {
                     SignalDsp.VadPreparedAudio(hasVoice = false, reason = "视频无音轨，声学与 ASR 真跳过")
                 }
@@ -247,7 +251,11 @@ class FullPipelineCoordinator(
 
                 val tAud0 = System.currentTimeMillis()
                 val prep = if (decoded != null) {
-                    SignalDsp.prepareAudioForSilverEye(decoded.pcm16k, maxWindows = tier.maxAudioWindows)
+                    SignalDsp.prepareAudioForSilverEye(
+                        decoded.pcm16k,
+                        maxWindows = tier.maxAudioWindows,
+                        computeMelSpecs = !ortEngine.isAudioWaveformV3,
+                    )
                 } else {
                     SignalDsp.VadPreparedAudio(hasVoice = false, reason = "音频解码失败")
                 }
@@ -397,7 +405,7 @@ class FullPipelineCoordinator(
             // 3. 快通道：声学稀疏 DSP + SilverEye Audio ONNX（~12ms）
             val tAud0 = System.currentTimeMillis()
             val prep = if (pcm16k != null && pcm16k.isNotEmpty()) {
-                SignalDsp.prepareAudioForSilverEye(pcm16k, maxWindows = 1)
+                SignalDsp.prepareAudioForSilverEye(pcm16k, maxWindows = 1, computeMelSpecs = !ortEngine.isAudioWaveformV3)
             } else {
                 SignalDsp.VadPreparedAudio(hasVoice = false, reason = "跨应用音轨受限或无声音")
             }

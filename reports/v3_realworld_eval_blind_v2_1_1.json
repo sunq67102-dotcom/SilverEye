@@ -1,0 +1,324 @@
+{
+  "tag": "blind_v2_1_1",
+  "timestamp": "2026-12-16 18:28:23",
+  "split": "blind_test",
+  "calibration_source": "calibration_v2.json",
+  "vision": {
+    "model": "v3_baseline/vision_branch.onnx",
+    "model_mb": 3.81,
+    "cpu_latency_ms": 40.63,
+    "thresholds": {
+      "alert": 0.8673,
+      "watch": 0.7935,
+      "temperature": 1.043
+    },
+    "clean_source": {
+      "n": 2500,
+      "auc": 0.5963,
+      "real_fpr_alert": 0.0024,
+      "real_fpr_watch": 0.0104,
+      "fake_tpr_alert": 0.016,
+      "fake_tpr_50": 0.1088
+    },
+    "by_source": {
+      "Tiny-GenImage": {
+        "n": 2500,
+        "mean_prob": 0.1254,
+        "real_fpr_alert": 0.0024,
+        "real_fpr_watch": 0.0104,
+        "fake_tpr_alert": 0.016,
+        "fake_tpr_50": 0.1088
+      }
+    },
+    "by_effect_d03": {},
+    "social_degrade_stress": {
+      "original": {
+        "auc": 0.6069,
+        "real_fpr_alert": 0.0,
+        "real_fpr_watch": 0.0,
+        "fake_tpr_alert": 0.0333,
+        "fake_tpr_50": 0.1167
+      },
+      "jpeg_q35": {
+        "auc": 0.6267,
+        "real_fpr_alert": 0.0,
+        "real_fpr_watch": 0.0,
+        "fake_tpr_alert": 0.0333,
+        "fake_tpr_50": 0.1167
+      },
+      "downscale_360p": {
+        "auc": 0.5936,
+        "real_fpr_alert": 0.0,
+        "real_fpr_watch": 0.0,
+        "fake_tpr_alert": 0.0333,
+        "fake_tpr_50": 0.1167
+      },
+      "letterbox_screenshot": {
+        "auc": 0.5964,
+        "real_fpr_alert": 0.0,
+        "real_fpr_watch": 0.0,
+        "fake_tpr_alert": 0.0333,
+        "fake_tpr_50": 0.0833
+      }
+    },
+    "phone_screenshots_10": {
+      "full_frame_median": 0.7123,
+      "full_frame_ge_watch": 3,
+      "trimmed_roi_median": 0.6559,
+      "trimmed_roi_ge_watch": 2
+    },
+    "reddit_social_regression": {
+      "n": 200,
+      "auc": 0.9652,
+      "real_fpr_alert": 0.027,
+      "fake_tpr_alert": 0.4417
+    },
+    "d03_effect_acc": null,
+    "strength_acc": null,
+    "edit_detection_capability": "N/A (旧版不具备美颜/磨皮/滤镜加工类型与强度识别头)"
+  },
+  "audio": {
+    "model": "v3_baseline/audio_branch.onnx",
+    "model_mb": 4.44,
+    "cpu_latency_ms": 30.79,
+    "thresholds": {
+      "alert": 0.8066,
+      "watch": 0.3328,
+      "temperature": 0.6998
+    },
+    "clean_source": {
+      "n": 2500,
+      "vad_reject_rate": 0.0212,
+      "auc": 0.0112,
+      "real_fpr_alert": 0.7494,
+      "real_fpr_watch": 0.853,
+      "fake_tpr_alert": 0.0096,
+      "fake_tpr_50": 0.0128
+    },
+    "by_source": {
+      "AISHELL-1": {
+        "n": 1250,
+        "vad_reject_rate": 0.0424,
+        "mean_prob": 0.812,
+        "real_fpr_alert": 0.7494,
+        "real_fpr_watch": 0.853
+      },
+      "espeak": {
+        "n": 417,
+        "vad_reject_rate": 0.0,
+        "mean_prob": 0.0173,
+        "fake_tpr_alert": 0.0,
+        "fake_tpr_50": 0.0
+      },
+      "kokoro": {
+        "n": 417,
+        "vad_reject_rate": 0.0,
+        "mean_prob": 0.0553,
+        "fake_tpr_alert": 0.0288,
+        "fake_tpr_50": 0.0384
+      },
+      "sapi": {
+        "n": 416,
+        "vad_reject_rate": 0.0,
+        "mean_prob": 0.0031,
+        "fake_tpr_alert": 0.0,
+        "fake_tpr_50": 0.0
+      }
+    },
+    "by_effect_d06": {},
+    "codec_transmission_stress": {
+      "original": {
+        "vad_reject_rate": 0.0125,
+        "auc": 0.0064,
+        "real_fpr_alert": 0.7949,
+        "real_fpr_watch": 0.8974,
+        "fake_tpr_alert": 0.0,
+        "fake_tpr_50": 0.0
+      },
+      "aac_32k_wechat": {
+        "vad_reject_rate": 0.0,
+        "auc": 0.0106,
+        "real_fpr_alert": 0.825,
+        "real_fpr_watch": 0.975,
+        "fake_tpr_alert": 0.05,
+        "fake_tpr_50": 0.05
+      },
+      "phone_8k_narrowband": {
+        "vad_reject_rate": 0.0,
+        "auc": 0.2375,
+        "real_fpr_alert": 0.0,
+        "real_fpr_watch": 0.0,
+        "fake_tpr_alert": 0.0,
+        "fake_tpr_50": 0.0
+      }
+    },
+    "d06_effect_acc": null,
+    "strength_acc": null,
+    "edit_detection_capability": "N/A (旧版不具备变调/降噪/BGM 加工类型与强度识别头)"
+  },
+  "text": {
+    "model": "v3_baseline/text_branch.onnx",
+    "model_mb": 2.42,
+    "cpu_latency_ms": 2.7,
+    "overall": {
+      "n": 3647,
+      "risk_auc": 0.8356,
+      "app_rule_recall": 0.3894,
+      "app_rule_precision": 0.9791,
+      "app_rule_f1": 0.5572,
+      "app_rule_fpr": 0.0093,
+      "raw_0_5_recall": 0.5055,
+      "raw_0_5_fpr": 0.0226,
+      "scene_acc": 0.496,
+      "fraud_type_acc": "N/A (旧版不支持 7 类风险细分)",
+      "ai_text_acc": 0.878,
+      "normal_medical_false_ai_rate": 0.0859,
+      "normal_news_false_ai_rate": 0.2205
+    },
+    "by_source": {
+      "chifraud_t2023": {
+        "n": 498,
+        "pos_n": 498,
+        "tpr_app_rule": 0.4598,
+        "tpr_50": 0.6506
+      },
+      "chifraud_train": {
+        "n": 629,
+        "pos_n": 629,
+        "tpr_app_rule": 0.6852,
+        "tpr_50": 0.8172
+      },
+      "chinese_spam": {
+        "n": 167,
+        "neg_n": 92,
+        "fpr_app_rule": 0.0109,
+        "fpr_50": 0.0652,
+        "pos_n": 75,
+        "tpr_app_rule": 0.4133,
+        "tpr_50": 0.6533
+      },
+      "chnsenticorp": {
+        "n": 38,
+        "neg_n": 38,
+        "fpr_app_rule": 0.0,
+        "fpr_50": 0.0
+      },
+      "douyin_style": {
+        "n": 102,
+        "neg_n": 102,
+        "fpr_app_rule": 0.0,
+        "fpr_50": 0.0
+      },
+      "hardneg_thucnews": {
+        "n": 83,
+        "neg_n": 83,
+        "fpr_app_rule": 0.0,
+        "fpr_50": 0.0
+      },
+      "hardneg_toutiao": {
+        "n": 56,
+        "neg_n": 56,
+        "fpr_app_rule": 0.0357,
+        "fpr_50": 0.0536
+      },
+      "hc3_chinese": {
+        "n": 75,
+        "neg_n": 75,
+        "fpr_app_rule": 0.0,
+        "fpr_50": 0.0
+      },
+      "leon202508_phone": {
+        "n": 185,
+        "neg_n": 83,
+        "fpr_app_rule": 0.0361,
+        "fpr_50": 0.0964,
+        "pos_n": 102,
+        "tpr_app_rule": 0.098,
+        "tpr_50": 0.1569
+      },
+      "medical_cn": {
+        "n": 163,
+        "neg_n": 163,
+        "fpr_app_rule": 0.0,
+        "fpr_50": 0.0
+      },
+      "quanshiyun_alpaca": {
+        "n": 597,
+        "neg_n": 309,
+        "fpr_app_rule": 0.0,
+        "fpr_50": 0.0065,
+        "pos_n": 288,
+        "tpr_app_rule": 0.0208,
+        "tpr_50": 0.0278
+      },
+      "quanshiyun_csv": {
+        "n": 161,
+        "pos_n": 161,
+        "tpr_app_rule": 0.1242,
+        "tpr_50": 0.1739
+      },
+      "quanshiyun_csv_solo": {
+        "n": 159,
+        "pos_n": 159,
+        "tpr_app_rule": 0.1195,
+        "tpr_50": 0.1761
+      },
+      "thucnews": {
+        "n": 381,
+        "neg_n": 381,
+        "fpr_app_rule": 0.0,
+        "fpr_50": 0.0
+      },
+      "toutiao": {
+        "n": 335,
+        "neg_n": 335,
+        "fpr_app_rule": 0.0179,
+        "fpr_50": 0.0448
+      },
+      "vanila434_elder": {
+        "n": 8,
+        "neg_n": 4,
+        "fpr_app_rule": 0.5,
+        "fpr_50": 0.75,
+        "pos_n": 4,
+        "tpr_app_rule": 0.5,
+        "tpr_50": 0.75
+      },
+      "vanila434_elder_holdout": {
+        "n": 10,
+        "neg_n": 5,
+        "fpr_app_rule": 0.4,
+        "fpr_50": 0.4,
+        "pos_n": 5,
+        "tpr_app_rule": 0.0,
+        "tpr_50": 0.2
+      }
+    },
+    "probes_40": {
+      "scam_hit": "2/22",
+      "scam_recall": 0.0909,
+      "hard_neg_fp": "0/18",
+      "hard_neg_fpr": 0.0,
+      "probe_scene_acc": 0.4,
+      "long_tail_hook_hit": false,
+      "long_tail_hook_prob": 0.0009
+    },
+    "dirty_probes_40": {
+      "scam_hit": "0/22",
+      "scam_recall": 0.0,
+      "hard_neg_fp": "0/18",
+      "hard_neg_fpr": 0.0
+    }
+  },
+  "isolation": {
+    "fusion_model_mb": 0.4,
+    "text_to_vision_max_shift": 0.0007069,
+    "text_to_audio_max_shift": 0.0013705,
+    "text_to_joint_max_shift": 0.016778,
+    "strict_text_isolation_pass": false,
+    "missing_audio_vision_delta": 0.0,
+    "missing_vision_audio_delta": 0.0,
+    "missing_modality_passthrough_pass": true
+  },
+  "elapsed_sec": 237.5
+}

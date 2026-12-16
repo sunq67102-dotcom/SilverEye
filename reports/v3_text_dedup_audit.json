@@ -1,0 +1,196 @@
+{
+  "generated_at": "2026-12-16 00:32:40",
+  "output_parquet": "D:\\SilverEye-Workspace\\03_splits_v3\\text_splits_v3.parquet",
+  "parquet_sha256": "ed675fe93a7299137f3c271b91bfb57881c265e0c3d796d84eb6b1d5b3611c91",
+  "total_rows": 41693,
+  "split_counts": {
+    "train": 33159,
+    "blind_test": 3647,
+    "val": 2445,
+    "calib": 2442
+  },
+  "risk_by_split": {
+    "blind_test": {
+      "1": 1921,
+      "0": 1726
+    },
+    "calib": {
+      "0": 1648,
+      "1": 794
+    },
+    "train": {
+      "0": 23318,
+      "1": 9841
+    },
+    "val": {
+      "0": 1648,
+      "1": 797
+    }
+  },
+  "fraud_type_counts": {
+    "-1": 1248,
+    "0": 28340,
+    "1": 1496,
+    "2": 4211,
+    "3": 417,
+    "4": 2121,
+    "5": 500,
+    "6": 3360
+  },
+  "scene_counts": {
+    "-1": 17896,
+    "0": 3923,
+    "1": 6685,
+    "2": 2883,
+    "3": 5360,
+    "4": 4946
+  },
+  "ai_text_counts": {
+    "-1": 21493,
+    "0": 18400,
+    "1": 1800
+  },
+  "source_by_split": {
+    "chifraud_t2023": {
+      "blind_test": 498
+    },
+    "chifraud_train": {
+      "blind_test": 629,
+      "calib": 104,
+      "train": 1163,
+      "val": 104
+    },
+    "chinese_spam": {
+      "blind_test": 167,
+      "calib": 169,
+      "train": 3495,
+      "val": 169
+    },
+    "chnsenticorp": {
+      "blind_test": 38,
+      "calib": 39,
+      "train": 1684,
+      "val": 39
+    },
+    "douyin_style": {
+      "blind_test": 102,
+      "calib": 103,
+      "train": 1152,
+      "val": 103
+    },
+    "hardneg_thucnews": {
+      "blind_test": 83,
+      "calib": 84,
+      "train": 949,
+      "val": 84
+    },
+    "hardneg_toutiao": {
+      "blind_test": 56,
+      "calib": 57,
+      "train": 630,
+      "val": 57
+    },
+    "hc3_chinese": {
+      "blind_test": 75,
+      "calib": 76,
+      "train": 3373,
+      "val": 76
+    },
+    "leon202508_phone": {
+      "blind_test": 185
+    },
+    "medical_cn": {
+      "blind_test": 163,
+      "calib": 164,
+      "train": 1909,
+      "val": 164
+    },
+    "quanshiyun_alpaca": {
+      "blind_test": 597,
+      "calib": 598,
+      "train": 7208,
+      "val": 597
+    },
+    "quanshiyun_csv": {
+      "blind_test": 161,
+      "calib": 162,
+      "train": 1606,
+      "val": 164
+    },
+    "quanshiyun_csv_solo": {
+      "blind_test": 159,
+      "calib": 160,
+      "train": 1601,
+      "val": 161
+    },
+    "thucnews": {
+      "blind_test": 381,
+      "calib": 382,
+      "train": 4455,
+      "val": 382
+    },
+    "toutiao": {
+      "blind_test": 335,
+      "calib": 336,
+      "train": 3793,
+      "val": 336
+    },
+    "vanila434_elder": {
+      "blind_test": 8,
+      "calib": 8,
+      "train": 132,
+      "val": 9
+    },
+    "vanila434_elder_holdout": {
+      "blind_test": 10,
+      "train": 9
+    }
+  },
+  "char_len_stats": {
+    "risk_0": {
+      "count": 28340,
+      "mean": 115.9,
+      "p25": 48.0,
+      "p50": 86.0,
+      "p75": 172.0,
+      "p95": 319.0
+    },
+    "risk_1": {
+      "count": 13353,
+      "mean": 179.9,
+      "p25": 69.0,
+      "p50": 123.0,
+      "p75": 276.0,
+      "p95": 446.0
+    }
+  },
+  "split_meta": {
+    "total_blocks": 33241,
+    "old_train_locked_blocks": 3913,
+    "forced_blind_blocks": 507,
+    "forced_blind_downgraded_for_old_train_overlap": 9
+  },
+  "dedup_meta": {
+    "l2_tfidf_edges": 16664,
+    "l3_sem_edges": 11459,
+    "l3_model": "minirbt-h256",
+    "l3_thresh": 0.9,
+    "unique_clusters": 35554
+  },
+  "leakage_audit": {
+    "cross_split_overlap": {
+      "text_hash": {},
+      "group_id": {},
+      "cluster_id": {},
+      "block_id": {}
+    },
+    "old_train_in_val_calib_blind": 0,
+    "blind_vs_train_sem_max_cos": 0.8999,
+    "blind_vs_train_sem_p99_cos": 0.8896,
+    "blind_vs_train_sem_ge_thresh": 0,
+    "adversarial_probe_overlap": 0,
+    "adversarial_probe_count": 40,
+    "all_assertions_passed": true
+  },
+  "elapsed_sec": 120.7
+}

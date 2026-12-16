@@ -1,0 +1,597 @@
+{
+  "generated_at_utc": "2026-12-15T13:02:53.741855+00:00",
+  "schema_version": "silvereye_v3_splits_audit_v1",
+  "notes": [
+    "所有样本路径均为相对工程根目录路径，且已逐条验证文件存在性、真实 SHA-256 与可解码性。",
+    "跨 train/val/calib/regression/blind_test 的 sha256、block、cluster_id、group_id、text_hash、parent_id（及视觉 video_id/人物 id）交集均为 0。",
+    "所有旧版训练样本（old_split==\"train\"）及其连通组均锁定在 train 侧（regression 集合中含旧版 Reddit 回归样本，仅用于回归，不作全新盲测）。",
+    "视觉 D01/D02/D03/D07/D08 全部统一为 .jpg (Q=95)，音频 D04/D05/D06/D08 全部统一为 16kHz 单声道 .flac 且 100% 严格 >= 0.8s，零容器格式与短时长捷径。",
+    "视觉换脸样本已同时覆盖 CelebDF（train）与独立演员库 FaceForensics-DFD（train/val/calib 独立演员分配），无跨集人物重叠。",
+    "音频 D08 满额对称（1,250 Real : 1,250 Fake = 2,500），覆盖 SAPI 拼接机械 + eSpeak 参数机械 + Kokoro 多音色现代中文神经 TTS 三大独立家族。",
+    "视觉 D03 中的中心椭圆+肤色软掩码磨皮与形变为受控模拟处理（参数中如实标注 region），不能直接等同于真实商业软件美颜档位。"
+  ],
+  "modalities": {
+    "vision": {
+      "output_parquet": "03_splits_v3/vision_splits_v3.parquet",
+      "output_sha256": "efa4e250b918968562fe63c0781829dfecb6177ef9fa96163ba4bd163af37bdf",
+      "total_rows": 33500,
+      "source_rows": 23500,
+      "edit_rows": 10000,
+      "dedup_stats": {
+        "candidates": 58471,
+        "exact_removed": 12,
+        "near_removed": 21507
+      },
+      "alloc_meta": {
+        "mode": "vision",
+        "d08_target_per_class": 1250,
+        "d08_actual_per_class": 1250,
+        "d08_shortfall_per_class": 0,
+        "d08_available_by_label": {
+          "0": 1981,
+          "1": 1421
+        },
+        "old_train_blocks_locked_to_train": 3235,
+        "d07_d08_block_overlap": 0
+      },
+      "rows_by_dataset": {
+        "D01": 10000,
+        "D02": 10000,
+        "D03": 10000,
+        "D07": 1000,
+        "D08": 2500
+      },
+      "rows_by_split": {
+        "blind_test": 2500,
+        "calib": 2296,
+        "regression": 1000,
+        "train": 25457,
+        "val": 2247
+      },
+      "source_balance_by_split": {
+        "train": {
+          "0": 8500,
+          "1": 8500
+        },
+        "val": {
+          "0": 750,
+          "1": 750
+        },
+        "calib": {
+          "0": 750,
+          "1": 750
+        },
+        "blind_test": {
+          "0": 1250,
+          "1": 1250
+        },
+        "regression": {
+          "-1": 1,
+          "0": 182,
+          "1": 817
+        }
+      },
+      "source_counts_by_dataset_and_source": {
+        "D01::FFHQ": 3620,
+        "D01::LFW": 4561,
+        "D01::OpenFakeTiny": 1819,
+        "D02::FaceForensics-DFD": 243,
+        "D02::OpenFakeTiny": 1452,
+        "D02::SFHQ": 4619,
+        "D02::StyleGAN": 3184,
+        "D02::with_id_celeb-df": 502,
+        "D07::OpenFakeTiny-Reddit": 990,
+        "D07::phone_regression": 10,
+        "D08::Tiny-GenImage": 2500
+      },
+      "edit_balance_by_effect": {
+        "background_blur": {
+          "by_label": {
+            "0": 500,
+            "1": 500
+          },
+          "by_split": {
+            "calib": 90,
+            "train": 832,
+            "val": 78
+          }
+        },
+        "caption_compression": {
+          "by_label": {
+            "0": 500,
+            "1": 500
+          },
+          "by_split": {
+            "calib": 76,
+            "train": 842,
+            "val": 82
+          }
+        },
+        "face_warp": {
+          "by_label": {
+            "0": 500,
+            "1": 500
+          },
+          "by_split": {
+            "calib": 95,
+            "train": 820,
+            "val": 85
+          }
+        },
+        "filter": {
+          "by_label": {
+            "0": 500,
+            "1": 500
+          },
+          "by_split": {
+            "calib": 32,
+            "train": 940,
+            "val": 28
+          }
+        },
+        "sharpen": {
+          "by_label": {
+            "0": 500,
+            "1": 500
+          },
+          "by_split": {
+            "calib": 56,
+            "train": 869,
+            "val": 75
+          }
+        },
+        "skin_smoothing_heavy": {
+          "by_label": {
+            "0": 500,
+            "1": 500
+          },
+          "by_split": {
+            "calib": 95,
+            "train": 824,
+            "val": 81
+          }
+        },
+        "skin_smoothing_light": {
+          "by_label": {
+            "0": 500,
+            "1": 500
+          },
+          "by_split": {
+            "calib": 87,
+            "train": 833,
+            "val": 80
+          }
+        },
+        "skin_smoothing_medium": {
+          "by_label": {
+            "0": 500,
+            "1": 500
+          },
+          "by_split": {
+            "calib": 90,
+            "train": 832,
+            "val": 78
+          }
+        },
+        "sticker": {
+          "by_label": {
+            "0": 500,
+            "1": 500
+          },
+          "by_split": {
+            "calib": 89,
+            "train": 838,
+            "val": 73
+          }
+        },
+        "visual_mix": {
+          "by_label": {
+            "0": 500,
+            "1": 500
+          },
+          "by_split": {
+            "calib": 86,
+            "train": 827,
+            "val": 87
+          }
+        }
+      },
+      "d08_families": [
+        "ADM",
+        "BigGAN",
+        "GLIDE",
+        "VQDM",
+        "Wukong",
+        "real"
+      ],
+      "tvc_families": [
+        "amanatsu-illustrious-v11-sdxl",
+        "anima-preview",
+        "anima-preview2",
+        "animagine-xl-3.0",
+        "animagine-xl-3.1",
+        "animagine-xl-4.0",
+        "aurora-20-1-25",
+        "chroma",
+        "cyberrealistic-pony-v14.0",
+        "cyberrealistic-pony-v14.1",
+        "cyberrealistic-pony-v15.0",
+        "cyberrealistic-pony-v16.0",
+        "cyberrealistic-pony-v17.0",
+        "cyberrealistic-xl-v9.0",
+        "dalle-3",
+        "diving-illustrious-real-asian-v50-sdxl",
+        "ernie‑image",
+        "face_manipulated",
+        "face_swap_dfd",
+        "face_swap_lipsync",
+        "frames-23-1-25",
+        "gpt-image-1",
+        "gpt-image-1.5",
+        "grok-2-image-1212",
+        "halfmoon-4-4-25",
+        "hidream-i1-full",
+        "ideogram-2.0",
+        "ideogram-3.0",
+        "illustrious",
+        "imagen-3.0-002",
+        "imagen-4.0",
+        "janku-v5-nsfw-trained-noobai-rou-wei-illustrious-xl-v50-sdxl",
+        "kolors-v1.0",
+        "lip_drive",
+        "lumina-17-2-25",
+        "midjourney-6",
+        "midjourney-7",
+        "midjourney-v1-z-image-turbo-v1.0",
+        "mystic",
+        "nano-banana",
+        "nano-banana-2",
+        "nano-banana-pro",
+        "novaanimexl_ilv140",
+        "obsession-illustriousxl-v10-sdxl",
+        "one-obsession-17-red-sdxl",
+        "playground-v2.5-1024px-aesthetic",
+        "prefect-illustrious-xl-v3-sdxl",
+        "qwen-image",
+        "real",
+        "realistic_vision_v5.1_novae",
+        "recraft-v2",
+        "recraft-v3",
+        "sd-1.5",
+        "sd-1.5-dreamshaper",
+        "sd-1.5-epicdream",
+        "sd-2.1",
+        "sd-3.5",
+        "sd-turbo",
+        "sd-xl-v1.0-vae-fix",
+        "sdxl",
+        "sdxl-1.0",
+        "sdxl-epic-realism",
+        "sdxl-juggernaut",
+        "sdxl-realvis-v5",
+        "sdxl-touchofrealism",
+        "sdxl-turbo",
+        "seedream-v4.0",
+        "seedream-v4.5",
+        "seedream-v5.0",
+        "stable-diffusion-v1-4",
+        "stable-diffusion-v1-5",
+        "stable-diffusion-xl-base-1.0",
+        "studio-ghibli-wan2.1-t2v-14b-v1.0",
+        "stylegan",
+        "synthetic_portrait",
+        "tiny-random-sana",
+        "veo-3",
+        "wai-nsfw-illustrious-v80-sdxl",
+        "z-image-base",
+        "z-image-turbo"
+      ],
+      "old_split_by_new_split": {
+        "new->blind_test": 2500,
+        "new->calib": 2229,
+        "new->regression": 10,
+        "new->train": 20874,
+        "new->val": 2167,
+        "blind_test->calib": 28,
+        "blind_test->regression": 90,
+        "blind_test->train": 389,
+        "blind_test->val": 32,
+        "calib->calib": 17,
+        "calib->regression": 68,
+        "calib->train": 351,
+        "calib->val": 19,
+        "train->regression": 718,
+        "train->train": 3441,
+        "val->calib": 22,
+        "val->regression": 114,
+        "val->train": 402,
+        "val->val": 29
+      },
+      "cross_split_overlaps": {
+        "sha256": {},
+        "block": {},
+        "cluster_id": {},
+        "group_id": {},
+        "text_hash": {},
+        "parent_id": {},
+        "video_id": {},
+        "celeb_person_id": {}
+      },
+      "old_train_in_val_calib_blind": 0,
+      "unknown_field_coverage": {
+        "empty_group_id": 0,
+        "unresolved_group_id": 0,
+        "unresolved_group_ratio": 0.0,
+        "empty_text_hash": 33500,
+        "empty_text_hash_ratio": 1.0,
+        "strength_unknown": 23500,
+        "strength_not_scaled": 7000,
+        "empty_video_id": 32382
+      },
+      "file_ext_distribution": {
+        "D01:.jpg": 10000,
+        "D02:.jpg": 10000,
+        "D03:.jpg": 10000,
+        "D07:.jpg": 1000,
+        "D08:.jpg": 2500
+      },
+      "short_tempo_audio_under_0_8s": 0,
+      "unresolved_speaker_voiceprint_audit": {},
+      "integrity_verified_files": 33500,
+      "integrity_failures": 0
+    },
+    "audio": {
+      "output_parquet": "03_splits_v3/audio_splits_v3.parquet",
+      "output_sha256": "97952f0ce87eddd4de449665aec299254a880708c6c0f9ee00a4dcefd7ac83e5",
+      "total_rows": 32500,
+      "source_rows": 22500,
+      "edit_rows": 10000,
+      "dedup_stats": {
+        "candidates": 28185,
+        "exact_removed": 0,
+        "near_removed": 221
+      },
+      "alloc_meta": {
+        "mode": "audio",
+        "d08_target_per_class": 1250,
+        "d08_actual_per_class": 1250,
+        "d08_shortfall_per_class": 0,
+        "d08_available_by_label": {
+          "0": 1365,
+          "1": 1692
+        },
+        "old_train_blocks_locked_to_train": 303,
+        "d07_d08_block_overlap": 0
+      },
+      "rows_by_dataset": {
+        "D04": 10000,
+        "D05": 10000,
+        "D06": 10000,
+        "D08": 2500
+      },
+      "rows_by_split": {
+        "blind_test": 2500,
+        "calib": 3026,
+        "train": 24011,
+        "val": 2963
+      },
+      "source_balance_by_split": {
+        "train": {
+          "0": 8000,
+          "1": 8000
+        },
+        "val": {
+          "0": 1000,
+          "1": 1000
+        },
+        "calib": {
+          "0": 1000,
+          "1": 1000
+        },
+        "blind_test": {
+          "0": 1250,
+          "1": 1250
+        }
+      },
+      "source_counts_by_dataset_and_source": {
+        "D04::AISHELL-1": 3148,
+        "D04::CFAD-aishell3": 1383,
+        "D04::CFAD-magicconversa": 1488,
+        "D04::CFAD-magicread": 664,
+        "D04::CFAD-selfrecording": 1412,
+        "D04::CFAD-thchs30": 1212,
+        "D04::InTheWild": 693,
+        "D05::CFAD": 7810,
+        "D05::InTheWild": 690,
+        "D05::VITS-fanchen-C": 1500,
+        "D08::AISHELL-1": 1250,
+        "D08::espeak": 417,
+        "D08::kokoro": 417,
+        "D08::sapi": 416
+      },
+      "edit_balance_by_effect": {
+        "audio_mix": {
+          "by_label": {
+            "0": 500,
+            "1": 500
+          },
+          "by_split": {
+            "calib": 99,
+            "train": 808,
+            "val": 93
+          }
+        },
+        "denoise_heavy": {
+          "by_label": {
+            "0": 500,
+            "1": 500
+          },
+          "by_split": {
+            "calib": 101,
+            "train": 801,
+            "val": 98
+          }
+        },
+        "denoise_light": {
+          "by_label": {
+            "0": 500,
+            "1": 500
+          },
+          "by_split": {
+            "calib": 104,
+            "train": 815,
+            "val": 81
+          }
+        },
+        "music": {
+          "by_label": {
+            "0": 500,
+            "1": 500
+          },
+          "by_split": {
+            "calib": 100,
+            "train": 793,
+            "val": 107
+          }
+        },
+        "pitch_down": {
+          "by_label": {
+            "0": 500,
+            "1": 500
+          },
+          "by_split": {
+            "calib": 107,
+            "train": 803,
+            "val": 90
+          }
+        },
+        "pitch_up": {
+          "by_label": {
+            "0": 500,
+            "1": 500
+          },
+          "by_split": {
+            "calib": 99,
+            "train": 795,
+            "val": 106
+          }
+        },
+        "reverb": {
+          "by_label": {
+            "0": 500,
+            "1": 500
+          },
+          "by_split": {
+            "calib": 111,
+            "train": 792,
+            "val": 97
+          }
+        },
+        "speech_enhance": {
+          "by_label": {
+            "0": 500,
+            "1": 500
+          },
+          "by_split": {
+            "calib": 97,
+            "train": 803,
+            "val": 100
+          }
+        },
+        "tempo": {
+          "by_label": {
+            "0": 500,
+            "1": 500
+          },
+          "by_split": {
+            "calib": 109,
+            "train": 802,
+            "val": 89
+          }
+        },
+        "timbre_eq": {
+          "by_label": {
+            "0": 500,
+            "1": 500
+          },
+          "by_split": {
+            "calib": 99,
+            "train": 799,
+            "val": 102
+          }
+        }
+      },
+      "d08_families": [
+        "espeak",
+        "human",
+        "kokoro",
+        "sapi"
+      ],
+      "tvc_families": [
+        "fasthifigan",
+        "gl",
+        "hifigan",
+        "human",
+        "in_the_wild_tts",
+        "lpcnet",
+        "mbmelgan",
+        "pwg",
+        "straight",
+        "stylegan",
+        "vits",
+        "wavenet"
+      ],
+      "old_split_by_new_split": {
+        "new->blind_test": 2500,
+        "new->calib": 1375,
+        "new->train": 6084,
+        "new->val": 1351,
+        "blind_test->calib": 1348,
+        "blind_test->train": 539,
+        "blind_test->val": 94,
+        "calib->calib": 223,
+        "calib->train": 2579,
+        "calib->val": 84,
+        "train->train": 14234,
+        "val->calib": 80,
+        "val->train": 575,
+        "val->val": 1434
+      },
+      "cross_split_overlaps": {
+        "sha256": {},
+        "block": {},
+        "cluster_id": {},
+        "group_id": {},
+        "text_hash": {},
+        "parent_id": {}
+      },
+      "old_train_in_val_calib_blind": 0,
+      "unknown_field_coverage": {
+        "empty_group_id": 0,
+        "unresolved_group_id": 2110,
+        "unresolved_group_ratio": 0.064923,
+        "empty_text_hash": 23051,
+        "empty_text_hash_ratio": 0.709262,
+        "strength_unknown": 22500,
+        "strength_not_scaled": 8000
+      },
+      "file_ext_distribution": {
+        "D04:.flac": 10000,
+        "D05:.flac": 10000,
+        "D06:.flac": 10000,
+        "D08:.flac": 2500
+      },
+      "short_tempo_audio_under_0_8s": 0,
+      "unresolved_speaker_voiceprint_audit": {
+        "unresolved_source_rows": 1412,
+        "eval_source_rows_checked": 6500,
+        "max_cross_split_cosine": 0.5667,
+        "p99_cross_split_cosine": 0.5264,
+        "p95_cross_split_cosine": 0.4686,
+        "pairs_above_0_85": 0
+      },
+      "integrity_verified_files": 32500,
+      "integrity_failures": 0
+    }
+  }
+}

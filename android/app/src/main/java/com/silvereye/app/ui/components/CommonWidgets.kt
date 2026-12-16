@@ -190,7 +190,7 @@ fun DetectionReportCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     PartStatusBadge(
-                        title = "画面",
+                        title = report.vision?.takeIf { it.available && it.effectId > 0 && it.effectConf >= 0.55f }?.let { "画面·${it.effectName.take(4)}" } ?: "画面",
                         available = v.hasVision,
                         alert = v.visionAlert,
                         prob = v.visionProbGated,
@@ -198,7 +198,7 @@ fun DetectionReportCard(
                         modifier = Modifier.weight(1f),
                     )
                     PartStatusBadge(
-                        title = "声音",
+                        title = report.audio?.takeIf { it.available && it.effectId > 0 && it.effectConf >= 0.55f }?.let { "声音·${it.effectName.take(4)}" } ?: "声音",
                         available = v.hasAudio,
                         alert = v.audioAlert,
                         prob = v.audioProbGated,
@@ -206,7 +206,7 @@ fun DetectionReportCard(
                         modifier = Modifier.weight(1f),
                     )
                     PartStatusBadge(
-                        title = report.text?.sceneName ?: "文案",
+                        title = if (report.text?.riskFlagged == true) (report.text.fraudTypeName.take(6)) else (report.text?.sceneName ?: "文案"),
                         available = report.text != null,
                         alert = report.text?.riskFlagged == true,
                         prob = report.text?.riskProb,
@@ -397,12 +397,19 @@ fun OcrAsrTextDebugCard(report: FullDetectionReport) {
             if (report.text != null) {
                 val t = report.text
                 val aiStr = t.aiTextProb?.let { "${"%.1f".format(it * 100f)}%" } ?: (t.aiTextNote ?: "--")
+                val ftStr = if (t.riskFlagged) " | 套路: ${t.fraudTypeName}(${(t.fraudTypeConf * 100).toInt()}%)" else ""
                 Text(
-                    "来源: ${t.sourceSummary} | 风险分: ${"%.1f".format(t.riskProb * 100f)}% | AI文案: $aiStr",
+                    "来源: ${t.sourceSummary} | 风险分: ${"%.1f".format(t.riskProb * 100f)}%$ftStr | AI文案: $aiStr",
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
                     color = SilverEyeColors.InkMuted,
                 )
+            }
+            val vEff = report.vision?.takeIf { it.available }?.let { "视觉加工: ${it.effectName}(${(it.effectConf * 100).toInt()}%) ${it.strengthName}" }
+            val aEff = report.audio?.takeIf { it.available }?.let { "声学加工: ${it.effectName}(${(it.effectConf * 100).toInt()}%) ${it.strengthName}" }
+            val effLine = listOfNotNull(vEff, aEff).joinToString("  |  ")
+            if (effLine.isNotBlank()) {
+                Text(effLine, fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = SilverEyeColors.TerracottaDeep)
             }
         }
     }

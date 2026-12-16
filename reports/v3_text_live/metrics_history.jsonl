@@ -1,0 +1,5 @@
+{"stage": "text", "time": "2026-12-16 16:06:06", "epoch": 1, "train_loss": 2.2708, "risk_auc": 0.9824, "composite": 0.881}
+{"stage": "text", "time": "2026-12-16 16:08:12", "epoch": 2, "train_loss": 1.322, "risk_auc": 0.9895, "composite": 0.8932}
+{"stage": "text", "time": "2026-12-16 16:10:15", "epoch": 3, "train_loss": 1.1195, "risk_auc": 0.991, "composite": 0.9064}
+{"stage": "text", "time": "2026-12-16 16:12:19", "epoch": 4, "train_loss": 1.0066, "risk_auc": 0.9912, "composite": 0.916}
+{"stage": "text", "time": "2026-12-16 16:14:30", "epoch": 5, "train_loss": 0.9486, "risk_auc": 0.9908, "composite": 0.9132}

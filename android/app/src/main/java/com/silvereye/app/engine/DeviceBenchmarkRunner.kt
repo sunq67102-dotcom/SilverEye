@@ -63,7 +63,9 @@ object DeviceBenchmarkRunner {
         VisionQuality.prepareVisionInput(testBmp, 224) // warmup
         val tPrepVis = avgMs(6) { VisionQuality.prepareVisionInput(testBmp, 224) }
         val tSig = avgMs(6) { VisionQuality.computeFrameSignature(testBmp) }
-        val tAudioDsp = avgMs(5) { SignalDsp.prepareAudioForSilverEye(pcm3s, maxWindows = 1) }
+        val tAudioDsp = avgMs(5) {
+            SignalDsp.prepareAudioForSilverEye(pcm3s, maxWindows = 1, computeMelSpecs = !core.isAudioWaveformV3)
+        }
         val tLfr = avgMs(5) { SignalDsp.extractParaformerLfrFeatures(pcm3s, FloatArray(560), FloatArray(560) { 1f }) }
         log("PREPROC_OPT: VisionPrepare(q_v+CHW)=${fmt(tPrepVis)}ms | frameSig=${fmt(tSig)}ms | AudioDSP(3s)=${fmt(tAudioDsp)}ms | ParaformerFBank(3s)=${fmt(tLfr)}ms")
 
@@ -93,13 +95,16 @@ object DeviceBenchmarkRunner {
             log("AUX_ASYNC_PATH: PP-OCRv4(448px)=${fmt(tOcrFull)}ms | Paraformer-ASR(3s全含FBank)=${fmt(tAsrFull)}ms")
         }
 
-        // 3. 构造标准张量
+        // 3. 构造标准张量（同时兼容 v2 与 v3 签名）
         val imgData = VisionQuality.bitmapToChwTensor(testBmp, 224)
         val qvData = floatArrayOf(0.5f, 0.3f, 0.5f, 0.2f, 0.8f)
         val specData = FloatArray(3 * 80 * 300) { 0.1f }
         val qaData = floatArrayOf(0.5f, 0.8f, 0.5f, 0.3f, 0.2f)
-        val idsData = LongArray(192) { 1L }
-        val srcData = longArrayOf(2L)
+        val wavData = FloatArray(48000) { i -> pcm3s[i % pcm3s.size] }
+        val idsDataV2 = LongArray(192) { 1L }
+        val srcDataV2 = longArrayOf(2L)
+        val idsDataV3 = LongArray(256) { if (it < 32) 101L else 0L }
+        val maskDataV3 = LongArray(256) { if (it < 32) 1L else 0L }
         val ocrDet576 = FloatArray(3 * 576 * 256) { 0.1f }
         val ocrDet448 = FloatArray(3 * 448 * 224) { 0.1f }
         val ocrRecData = FloatArray(3 * 48 * 256) { 0.1f }
@@ -109,7 +114,7 @@ object DeviceBenchmarkRunner {
         val vInt8 = core.copyAssetToFile("models/silvereye/vision_branch.onnx")
         val aInt8 = core.copyAssetToFile("models/silvereye/audio_branch.onnx")
         val tInt8 = core.copyAssetToFile("models/silvereye/text_branch.onnx")
-        val fInt8 = core.copyAssetToFile("models/silvereye/fusion_gate.onnx")
+        val fInt8 = runCatching { core.copyAssetToFile("models/silvereye/fusion_gate.onnx") }.getOrNull()
         val ocrDet = core.copyAssetToFile("models/ocr/ch_PP-OCRv4_det_infer.onnx")
         val ocrRec = core.copyAssetToFile("models/ocr/ch_PP-OCRv4_rec_infer.onnx")
         val asrInt8 = core.copyAssetToFile("models/asr/paraformer_zh_small_int8.onnx")
@@ -180,47 +185,74 @@ object DeviceBenchmarkRunner {
         }
 
         benchModel("vision_INT8_dyn", vInt8, 6) {
-            mapOf(
-                "img" to OnnxTensor.createTensor(env, FloatBuffer.wrap(imgData), longArrayOf(1, 3, 224, 224)),
-                "q_v" to OnnxTensor.createTensor(env, FloatBuffer.wrap(qvData), longArrayOf(1, 5)),
-            )
+            if (core.isVisionV3) {
+                mapOf("img" to OnnxTensor.createTensor(env, FloatBuffer.wrap(imgData), longArrayOf(1, 3, 224, 224)))
+            } else {
+                mapOf(
+                    "img" to OnnxTensor.createTensor(env, FloatBuffer.wrap(imgData), longArrayOf(1, 3, 224, 224)),
+                    "q_v" to OnnxTensor.createTensor(env, FloatBuffer.wrap(qvData), longArrayOf(1, 5)),
+                )
+            }
         }
         benchModel("vision_FP16w", vFp16, 6) {
-            mapOf(
-                "img" to OnnxTensor.createTensor(env, FloatBuffer.wrap(imgData), longArrayOf(1, 3, 224, 224)),
-                "q_v" to OnnxTensor.createTensor(env, FloatBuffer.wrap(qvData), longArrayOf(1, 5)),
-            )
+            if (core.isVisionV3) {
+                mapOf("img" to OnnxTensor.createTensor(env, FloatBuffer.wrap(imgData), longArrayOf(1, 3, 224, 224)))
+            } else {
+                mapOf(
+                    "img" to OnnxTensor.createTensor(env, FloatBuffer.wrap(imgData), longArrayOf(1, 3, 224, 224)),
+                    "q_v" to OnnxTensor.createTensor(env, FloatBuffer.wrap(qvData), longArrayOf(1, 5)),
+                )
+            }
         }
         benchModel("audio_INT8_dyn", aInt8, 6) {
-            mapOf(
-                "spec" to OnnxTensor.createTensor(env, FloatBuffer.wrap(specData), longArrayOf(1, 3, 80, 300)),
-                "q_a" to OnnxTensor.createTensor(env, FloatBuffer.wrap(qaData), longArrayOf(1, 5)),
-            )
+            if (core.isAudioWaveformV3) {
+                mapOf("wav" to OnnxTensor.createTensor(env, FloatBuffer.wrap(wavData), longArrayOf(1, 48000)))
+            } else {
+                mapOf(
+                    "spec" to OnnxTensor.createTensor(env, FloatBuffer.wrap(specData), longArrayOf(1, 3, 80, 300)),
+                    "q_a" to OnnxTensor.createTensor(env, FloatBuffer.wrap(qaData), longArrayOf(1, 5)),
+                )
+            }
         }
         benchModel("audio_FP16w", aFp16, 6) {
-            mapOf(
-                "spec" to OnnxTensor.createTensor(env, FloatBuffer.wrap(specData), longArrayOf(1, 3, 80, 300)),
-                "q_a" to OnnxTensor.createTensor(env, FloatBuffer.wrap(qaData), longArrayOf(1, 5)),
-            )
+            if (core.isAudioWaveformV3) {
+                mapOf("wav" to OnnxTensor.createTensor(env, FloatBuffer.wrap(wavData), longArrayOf(1, 48000)))
+            } else {
+                mapOf(
+                    "spec" to OnnxTensor.createTensor(env, FloatBuffer.wrap(specData), longArrayOf(1, 3, 80, 300)),
+                    "q_a" to OnnxTensor.createTensor(env, FloatBuffer.wrap(qaData), longArrayOf(1, 5)),
+                )
+            }
         }
         benchModel("text_INT8", tInt8, 6) {
-            mapOf(
-                "input_ids" to OnnxTensor.createTensor(env, LongBuffer.wrap(idsData), longArrayOf(1, 192)),
-                "source_type" to OnnxTensor.createTensor(env, LongBuffer.wrap(srcData), longArrayOf(1)),
-            )
+            if (core.isTextV3) {
+                mapOf(
+                    "input_ids" to OnnxTensor.createTensor(env, LongBuffer.wrap(idsDataV3), longArrayOf(1, 256)),
+                    "attention_mask" to OnnxTensor.createTensor(env, LongBuffer.wrap(maskDataV3), longArrayOf(1, 256)),
+                )
+            } else {
+                mapOf(
+                    "input_ids" to OnnxTensor.createTensor(env, LongBuffer.wrap(idsDataV2), longArrayOf(1, 192)),
+                    "source_type" to OnnxTensor.createTensor(env, LongBuffer.wrap(srcDataV2), longArrayOf(1)),
+                )
+            }
         }
-        benchModel("fusion", fInt8, 6) {
-            mapOf(
-                "f_v" to OnnxTensor.createTensor(env, FloatBuffer.wrap(FloatArray(192)), longArrayOf(1, 192)),
-                "f_a" to OnnxTensor.createTensor(env, FloatBuffer.wrap(FloatArray(192)), longArrayOf(1, 192)),
-                "f_t" to OnnxTensor.createTensor(env, FloatBuffer.wrap(FloatArray(192)), longArrayOf(1, 192)),
-                "logit_v" to OnnxTensor.createTensor(env, FloatBuffer.wrap(floatArrayOf(0f)), longArrayOf(1)),
-                "logit_a" to OnnxTensor.createTensor(env, FloatBuffer.wrap(floatArrayOf(0f)), longArrayOf(1)),
-                "avail_v" to OnnxTensor.createTensor(env, FloatBuffer.wrap(floatArrayOf(1f)), longArrayOf(1)),
-                "avail_a" to OnnxTensor.createTensor(env, FloatBuffer.wrap(floatArrayOf(1f)), longArrayOf(1)),
-                "has_v" to OnnxTensor.createTensor(env, FloatBuffer.wrap(floatArrayOf(1f)), longArrayOf(1)),
-                "has_a" to OnnxTensor.createTensor(env, FloatBuffer.wrap(floatArrayOf(1f)), longArrayOf(1)),
-            )
+        if (fInt8 != null && !core.isV3Isolated) {
+            benchModel("fusion", fInt8, 6) {
+                mapOf(
+                    "f_v" to OnnxTensor.createTensor(env, FloatBuffer.wrap(FloatArray(192)), longArrayOf(1, 192)),
+                    "f_a" to OnnxTensor.createTensor(env, FloatBuffer.wrap(FloatArray(192)), longArrayOf(1, 192)),
+                    "f_t" to OnnxTensor.createTensor(env, FloatBuffer.wrap(FloatArray(192)), longArrayOf(1, 192)),
+                    "logit_v" to OnnxTensor.createTensor(env, FloatBuffer.wrap(floatArrayOf(0f)), longArrayOf(1)),
+                    "logit_a" to OnnxTensor.createTensor(env, FloatBuffer.wrap(floatArrayOf(0f)), longArrayOf(1)),
+                    "avail_v" to OnnxTensor.createTensor(env, FloatBuffer.wrap(floatArrayOf(1f)), longArrayOf(1)),
+                    "avail_a" to OnnxTensor.createTensor(env, FloatBuffer.wrap(floatArrayOf(1f)), longArrayOf(1)),
+                    "has_v" to OnnxTensor.createTensor(env, FloatBuffer.wrap(floatArrayOf(1f)), longArrayOf(1)),
+                    "has_a" to OnnxTensor.createTensor(env, FloatBuffer.wrap(floatArrayOf(1f)), longArrayOf(1)),
+                )
+            }
+        } else {
+            log("MODEL [fusion]: SKIPPED (v3 双轨物理硬隔离，已彻底移除 fusion_gate.onnx)")
         }
         benchModel("ocr_det_576x256", ocrDet, 4) {
             mapOf("x" to OnnxTensor.createTensor(env, FloatBuffer.wrap(ocrDet576), longArrayOf(1, 3, 576, 256)))

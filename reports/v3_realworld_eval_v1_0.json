@@ -1,0 +1,568 @@
+{
+  "tag": "v1_0",
+  "timestamp": "2026-12-16 18:03:04",
+  "split": "val",
+  "calibration_source": "default_uncalibrated(T=1.0,alert=0.5,watch=0.3)",
+  "vision": {
+    "model": "onnx_export_v1/vision_branch.onnx",
+    "model_mb": 7.16,
+    "cpu_latency_ms": 6.05,
+    "thresholds": {
+      "alert": 0.5,
+      "watch": 0.3,
+      "temperature": 1.0
+    },
+    "clean_source": {
+      "n": 748,
+      "auc": 0.5835,
+      "real_fpr_alert": 0.3505,
+      "real_fpr_watch": 0.3897,
+      "fake_tpr_alert": 0.4724,
+      "fake_tpr_50": 0.4724
+    },
+    "by_source": {
+      "FFHQ": {
+        "n": 150,
+        "mean_prob": 0.3131,
+        "real_fpr_alert": 0.3,
+        "real_fpr_watch": 0.3533
+      },
+      "FaceForensics-DFD": {
+        "n": 88,
+        "mean_prob": 0.5836,
+        "fake_tpr_alert": 0.5795,
+        "fake_tpr_50": 0.5795
+      },
+      "LFW": {
+        "n": 150,
+        "mean_prob": 0.4243,
+        "real_fpr_alert": 0.4333,
+        "real_fpr_watch": 0.46
+      },
+      "OpenFakeTiny": {
+        "n": 60,
+        "mean_prob": 0.4416,
+        "real_fpr_alert": 0.1935,
+        "real_fpr_watch": 0.2258,
+        "fake_tpr_alert": 0.7241,
+        "fake_tpr_50": 0.7241
+      },
+      "SFHQ": {
+        "n": 150,
+        "mean_prob": 0.3652,
+        "fake_tpr_alert": 0.3467,
+        "fake_tpr_50": 0.3467
+      },
+      "StyleGAN": {
+        "n": 150,
+        "mean_prob": 0.4815,
+        "fake_tpr_alert": 0.4867,
+        "fake_tpr_50": 0.4867
+      }
+    },
+    "by_effect_d03": {
+      "background_blur": {
+        "n": 78,
+        "real_n": 42,
+        "real_mean_prob": 0.2734,
+        "real_fpr_alert": 0.2619,
+        "real_fpr_watch": 0.2857,
+        "real_fpr_50": 0.2619,
+        "fake_n": 36,
+        "fake_tpr_alert": 0.3056,
+        "fake_tpr_50": 0.3056
+      },
+      "caption_compression": {
+        "n": 82,
+        "real_n": 48,
+        "real_mean_prob": 0.3327,
+        "real_fpr_alert": 0.2917,
+        "real_fpr_watch": 0.3958,
+        "real_fpr_50": 0.2917,
+        "fake_n": 34,
+        "fake_tpr_alert": 0.6471,
+        "fake_tpr_50": 0.6471
+      },
+      "face_warp": {
+        "n": 85,
+        "real_n": 44,
+        "real_mean_prob": 0.3864,
+        "real_fpr_alert": 0.3864,
+        "real_fpr_watch": 0.4318,
+        "real_fpr_50": 0.3864,
+        "fake_n": 41,
+        "fake_tpr_alert": 0.5122,
+        "fake_tpr_50": 0.5122
+      },
+      "filter": {
+        "n": 28,
+        "real_n": 9,
+        "real_mean_prob": 0.3114,
+        "real_fpr_alert": 0.3333,
+        "real_fpr_watch": 0.3333,
+        "real_fpr_50": 0.3333,
+        "fake_n": 19,
+        "fake_tpr_alert": 0.6842,
+        "fake_tpr_50": 0.6842
+      },
+      "sharpen": {
+        "n": 75,
+        "real_n": 40,
+        "real_mean_prob": 0.3564,
+        "real_fpr_alert": 0.35,
+        "real_fpr_watch": 0.375,
+        "real_fpr_50": 0.35,
+        "fake_n": 35,
+        "fake_tpr_alert": 0.6286,
+        "fake_tpr_50": 0.6286
+      },
+      "skin_smoothing_heavy": {
+        "n": 81,
+        "real_n": 49,
+        "real_mean_prob": 0.4438,
+        "real_fpr_alert": 0.4694,
+        "real_fpr_watch": 0.4694,
+        "real_fpr_50": 0.4694,
+        "fake_n": 32,
+        "fake_tpr_alert": 0.4062,
+        "fake_tpr_50": 0.4062
+      },
+      "skin_smoothing_light": {
+        "n": 80,
+        "real_n": 35,
+        "real_mean_prob": 0.3878,
+        "real_fpr_alert": 0.3429,
+        "real_fpr_watch": 0.4571,
+        "real_fpr_50": 0.3429,
+        "fake_n": 45,
+        "fake_tpr_alert": 0.4,
+        "fake_tpr_50": 0.4
+      },
+      "skin_smoothing_medium": {
+        "n": 78,
+        "real_n": 44,
+        "real_mean_prob": 0.4818,
+        "real_fpr_alert": 0.4773,
+        "real_fpr_watch": 0.5227,
+        "real_fpr_50": 0.4773,
+        "fake_n": 34,
+        "fake_tpr_alert": 0.5,
+        "fake_tpr_50": 0.5
+      },
+      "sticker": {
+        "n": 73,
+        "real_n": 37,
+        "real_mean_prob": 0.4889,
+        "real_fpr_alert": 0.4865,
+        "real_fpr_watch": 0.5405,
+        "real_fpr_50": 0.4865,
+        "fake_n": 36,
+        "fake_tpr_alert": 0.4722,
+        "fake_tpr_50": 0.4722
+      },
+      "visual_mix": {
+        "n": 87,
+        "real_n": 50,
+        "real_mean_prob": 0.4402,
+        "real_fpr_alert": 0.46,
+        "real_fpr_watch": 0.48,
+        "real_fpr_50": 0.46,
+        "fake_n": 37,
+        "fake_tpr_alert": 0.5405,
+        "fake_tpr_50": 0.5405
+      }
+    },
+    "social_degrade_stress": {
+      "original": {
+        "auc": 0.6053,
+        "real_fpr_alert": 0.3333,
+        "real_fpr_watch": 0.3667,
+        "fake_tpr_alert": 0.5167,
+        "fake_tpr_50": 0.5167
+      },
+      "jpeg_q35": {
+        "auc": 0.5906,
+        "real_fpr_alert": 0.2833,
+        "real_fpr_watch": 0.3833,
+        "fake_tpr_alert": 0.4333,
+        "fake_tpr_50": 0.4333
+      },
+      "downscale_360p": {
+        "auc": 0.6053,
+        "real_fpr_alert": 0.3333,
+        "real_fpr_watch": 0.3667,
+        "fake_tpr_alert": 0.5167,
+        "fake_tpr_50": 0.5167
+      },
+      "letterbox_screenshot": {
+        "auc": 0.6575,
+        "real_fpr_alert": 0.2833,
+        "real_fpr_watch": 0.3333,
+        "fake_tpr_alert": 0.55,
+        "fake_tpr_50": 0.55
+      }
+    },
+    "phone_screenshots_10": {
+      "full_frame_median": 0.9593,
+      "full_frame_ge_watch": 8,
+      "trimmed_roi_median": 0.9043,
+      "trimmed_roi_ge_watch": 7
+    },
+    "reddit_social_regression": {
+      "n": 200,
+      "auc": 0.9856,
+      "real_fpr_alert": 0.0,
+      "fake_tpr_alert": 0.9448
+    },
+    "d03_effect_acc": null,
+    "strength_acc": null,
+    "edit_detection_capability": "N/A (旧版不具备美颜/磨皮/滤镜加工类型与强度识别头)"
+  },
+  "audio": {
+    "model": "onnx_export_v1/audio_branch.onnx",
+    "model_mb": 8.56,
+    "cpu_latency_ms": 21.37,
+    "thresholds": {
+      "alert": 0.5,
+      "watch": 0.3,
+      "temperature": 1.0
+    },
+    "clean_source": {
+      "n": 665,
+      "vad_reject_rate": 0.0105,
+      "auc": 0.7005,
+      "real_fpr_alert": 0.2889,
+      "real_fpr_watch": 0.3216,
+      "fake_tpr_alert": 0.6231,
+      "fake_tpr_50": 0.6231
+    },
+    "by_source": {
+      "AISHELL-1": {
+        "n": 120,
+        "vad_reject_rate": 0.0,
+        "mean_prob": 0.8441,
+        "real_fpr_alert": 0.8333,
+        "real_fpr_watch": 0.8917
+      },
+      "CFAD": {
+        "n": 120,
+        "vad_reject_rate": 0.0333,
+        "mean_prob": 0.8415,
+        "fake_tpr_alert": 0.8276,
+        "fake_tpr_50": 0.8276
+      },
+      "CFAD-aishell3": {
+        "n": 41,
+        "vad_reject_rate": 0.0,
+        "mean_prob": 0.0764,
+        "real_fpr_alert": 0.0732,
+        "real_fpr_watch": 0.0732
+      },
+      "CFAD-magicconversa": {
+        "n": 120,
+        "vad_reject_rate": 0.0167,
+        "mean_prob": 0.0734,
+        "real_fpr_alert": 0.0508,
+        "real_fpr_watch": 0.0763
+      },
+      "InTheWild": {
+        "n": 144,
+        "vad_reject_rate": 0.0069,
+        "mean_prob": 0.2155,
+        "real_fpr_alert": 0.0504,
+        "real_fpr_watch": 0.0756,
+        "fake_tpr_alert": 1.0,
+        "fake_tpr_50": 1.0
+      },
+      "VITS-fanchen-C": {
+        "n": 120,
+        "vad_reject_rate": 0.0,
+        "mean_prob": 0.3311,
+        "fake_tpr_alert": 0.35,
+        "fake_tpr_50": 0.35
+      }
+    },
+    "by_effect_d06": {
+      "audio_mix": {
+        "n": 93,
+        "vad_reject_rate": 0.0215,
+        "real_n": 48,
+        "real_mean_prob": 0.3068,
+        "real_fpr_alert": 0.2917,
+        "real_fpr_watch": 0.3542,
+        "fake_n": 43,
+        "fake_tpr_alert": 0.3953,
+        "fake_tpr_50": 0.3953
+      },
+      "denoise_heavy": {
+        "n": 98,
+        "vad_reject_rate": 0.0,
+        "real_n": 52,
+        "real_mean_prob": 0.6178,
+        "real_fpr_alert": 0.6154,
+        "real_fpr_watch": 0.6538,
+        "fake_n": 46,
+        "fake_tpr_alert": 0.8913,
+        "fake_tpr_50": 0.8913
+      },
+      "denoise_light": {
+        "n": 81,
+        "vad_reject_rate": 0.0,
+        "real_n": 36,
+        "real_mean_prob": 0.6537,
+        "real_fpr_alert": 0.6667,
+        "real_fpr_watch": 0.6667,
+        "fake_n": 45,
+        "fake_tpr_alert": 0.8667,
+        "fake_tpr_50": 0.8667
+      },
+      "music": {
+        "n": 107,
+        "vad_reject_rate": 0.1402,
+        "real_n": 49,
+        "real_mean_prob": 0.6036,
+        "real_fpr_alert": 0.6122,
+        "real_fpr_watch": 0.6122,
+        "fake_n": 43,
+        "fake_tpr_alert": 0.6744,
+        "fake_tpr_50": 0.6744
+      },
+      "pitch_down": {
+        "n": 90,
+        "vad_reject_rate": 0.0444,
+        "real_n": 46,
+        "real_mean_prob": 0.3697,
+        "real_fpr_alert": 0.3696,
+        "real_fpr_watch": 0.3696,
+        "fake_n": 40,
+        "fake_tpr_alert": 0.225,
+        "fake_tpr_50": 0.225
+      },
+      "pitch_up": {
+        "n": 106,
+        "vad_reject_rate": 0.0472,
+        "real_n": 51,
+        "real_mean_prob": 0.3676,
+        "real_fpr_alert": 0.3725,
+        "real_fpr_watch": 0.3922,
+        "fake_n": 50,
+        "fake_tpr_alert": 0.66,
+        "fake_tpr_50": 0.66
+      },
+      "reverb": {
+        "n": 97,
+        "vad_reject_rate": 0.0309,
+        "real_n": 55,
+        "real_mean_prob": 0.5517,
+        "real_fpr_alert": 0.5636,
+        "real_fpr_watch": 0.5818,
+        "fake_n": 39,
+        "fake_tpr_alert": 0.641,
+        "fake_tpr_50": 0.641
+      },
+      "speech_enhance": {
+        "n": 100,
+        "vad_reject_rate": 0.0,
+        "real_n": 48,
+        "real_mean_prob": 0.5025,
+        "real_fpr_alert": 0.4792,
+        "real_fpr_watch": 0.5417,
+        "fake_n": 52,
+        "fake_tpr_alert": 0.7308,
+        "fake_tpr_50": 0.7308
+      },
+      "tempo": {
+        "n": 89,
+        "vad_reject_rate": 0.0112,
+        "real_n": 46,
+        "real_mean_prob": 0.6347,
+        "real_fpr_alert": 0.6522,
+        "real_fpr_watch": 0.6739,
+        "fake_n": 42,
+        "fake_tpr_alert": 0.7143,
+        "fake_tpr_50": 0.7143
+      },
+      "timbre_eq": {
+        "n": 102,
+        "vad_reject_rate": 0.0,
+        "real_n": 51,
+        "real_mean_prob": 0.5822,
+        "real_fpr_alert": 0.5882,
+        "real_fpr_watch": 0.6078,
+        "fake_n": 51,
+        "fake_tpr_alert": 0.5882,
+        "fake_tpr_50": 0.5882
+      }
+    },
+    "codec_transmission_stress": {
+      "original": {
+        "vad_reject_rate": 0.0125,
+        "auc": 0.7513,
+        "real_fpr_alert": 0.3,
+        "real_fpr_watch": 0.35,
+        "fake_tpr_alert": 0.641,
+        "fake_tpr_50": 0.641
+      },
+      "aac_32k_wechat": {
+        "vad_reject_rate": 0.0125,
+        "auc": 0.7455,
+        "real_fpr_alert": 0.3,
+        "real_fpr_watch": 0.3,
+        "fake_tpr_alert": 0.6154,
+        "fake_tpr_50": 0.6154
+      },
+      "phone_8k_narrowband": {
+        "vad_reject_rate": 0.0125,
+        "auc": 0.6538,
+        "real_fpr_alert": 0.0,
+        "real_fpr_watch": 0.0,
+        "fake_tpr_alert": 0.1026,
+        "fake_tpr_50": 0.1026
+      }
+    },
+    "d06_effect_acc": null,
+    "strength_acc": null,
+    "edit_detection_capability": "N/A (旧版不具备变调/降噪/BGM 加工类型与强度识别头)"
+  },
+  "text": {
+    "model": "onnx_export_v1/text_branch.onnx",
+    "model_mb": 9.48,
+    "cpu_latency_ms": 2.88,
+    "overall": {
+      "n": 2445,
+      "risk_auc": 0.481,
+      "app_rule_recall": 0.325,
+      "app_rule_precision": 0.2967,
+      "app_rule_f1": 0.3102,
+      "app_rule_fpr": 0.3726,
+      "raw_0_5_recall": 0.4141,
+      "raw_0_5_fpr": 0.4897,
+      "scene_acc": 0.5862,
+      "fraud_type_acc": "N/A (旧版不支持 7 类风险细分)",
+      "ai_text_acc": 0.848,
+      "normal_medical_false_ai_rate": 0.4451,
+      "normal_news_false_ai_rate": 0.2068
+    },
+    "by_source": {
+      "chifraud_train": {
+        "n": 104,
+        "pos_n": 104,
+        "tpr_app_rule": 0.9327,
+        "tpr_50": 0.9712
+      },
+      "chinese_spam": {
+        "n": 169,
+        "neg_n": 93,
+        "fpr_app_rule": 0.1075,
+        "fpr_50": 0.2043,
+        "pos_n": 76,
+        "tpr_app_rule": 0.7895,
+        "tpr_50": 0.9079
+      },
+      "chnsenticorp": {
+        "n": 39,
+        "neg_n": 39,
+        "fpr_app_rule": 0.2051,
+        "fpr_50": 0.3846
+      },
+      "douyin_style": {
+        "n": 103,
+        "neg_n": 103,
+        "fpr_app_rule": 0.1068,
+        "fpr_50": 0.2233
+      },
+      "hardneg_thucnews": {
+        "n": 84,
+        "neg_n": 84,
+        "fpr_app_rule": 0.7024,
+        "fpr_50": 0.8571
+      },
+      "hardneg_toutiao": {
+        "n": 57,
+        "neg_n": 57,
+        "fpr_app_rule": 0.7895,
+        "fpr_50": 0.8947
+      },
+      "hc3_chinese": {
+        "n": 76,
+        "neg_n": 76,
+        "fpr_app_rule": 0.1974,
+        "fpr_50": 0.3158
+      },
+      "medical_cn": {
+        "n": 164,
+        "neg_n": 164,
+        "fpr_app_rule": 0.0122,
+        "fpr_50": 0.0915
+      },
+      "quanshiyun_alpaca": {
+        "n": 597,
+        "neg_n": 309,
+        "fpr_app_rule": 0.178,
+        "fpr_50": 0.3042,
+        "pos_n": 288,
+        "tpr_app_rule": 0.1424,
+        "tpr_50": 0.2431
+      },
+      "quanshiyun_csv": {
+        "n": 164,
+        "pos_n": 164,
+        "tpr_app_rule": 0.189,
+        "tpr_50": 0.2927
+      },
+      "quanshiyun_csv_solo": {
+        "n": 161,
+        "pos_n": 161,
+        "tpr_app_rule": 0.1677,
+        "tpr_50": 0.236
+      },
+      "thucnews": {
+        "n": 382,
+        "neg_n": 382,
+        "fpr_app_rule": 0.4503,
+        "fpr_50": 0.5969
+      },
+      "toutiao": {
+        "n": 336,
+        "neg_n": 336,
+        "fpr_app_rule": 0.7024,
+        "fpr_50": 0.7887
+      },
+      "vanila434_elder": {
+        "n": 9,
+        "neg_n": 5,
+        "fpr_app_rule": 0.2,
+        "fpr_50": 0.2,
+        "pos_n": 4,
+        "tpr_app_rule": 0.75,
+        "tpr_50": 1.0
+      }
+    },
+    "probes_40": {
+      "scam_hit": "19/22",
+      "scam_recall": 0.8636,
+      "hard_neg_fp": "13/18",
+      "hard_neg_fpr": 0.7222,
+      "probe_scene_acc": 0.25,
+      "long_tail_hook_hit": false,
+      "long_tail_hook_prob": 0.0629
+    },
+    "dirty_probes_40": {
+      "scam_hit": "22/22",
+      "scam_recall": 1.0,
+      "hard_neg_fp": "16/18",
+      "hard_neg_fpr": 0.8889
+    }
+  },
+  "isolation": {
+    "fusion_model_mb": 3.71,
+    "text_to_vision_max_shift": 0.0,
+    "text_to_audio_max_shift": 0.0,
+    "text_to_joint_max_shift": 0.0,
+    "strict_text_isolation_pass": true,
+    "missing_audio_vision_delta": 0.0,
+    "missing_vision_audio_delta": 0.0,
+    "missing_modality_passthrough_pass": true
+  },
+  "elapsed_sec": 68.4
+}

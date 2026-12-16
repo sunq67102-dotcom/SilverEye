@@ -76,6 +76,12 @@ import java.util.Locale
 
 class MainActivity : ComponentActivity() {
 
+    companion object {
+        /** 标记银龄慧眼自身主界面是否处于前台，供悬浮守护服务在未开无障碍时也自动待机，绝不自扫自报警。 */
+        @Volatile
+        var isSelfAppForeground: Boolean = false
+    }
+
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private val pendingShareUri = mutableStateOf<Pair<Uri, String>?>(null)
@@ -112,6 +118,16 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        isSelfAppForeground = true
+    }
+
+    override fun onPause() {
+        super.onPause()
+        isSelfAppForeground = false
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -303,7 +319,7 @@ private fun SilverEyeRootApp(
                             maxLines = 1,
                         )
                         Text(
-                            text = if (isDev) "BASE v2.1 · DEV" else "离线 AI 视频防伪守护",
+                            text = if (isDev) "BASE v3-lite · DEV" else "离线 AI 视频防伪守护",
                             fontSize = 11.sp,
                             fontFamily = if (isDev) FontFamily.Monospace else FontFamily.SansSerif,
                             color = if (isDev) SilverEyeColors.TerracottaDeep else SilverEyeColors.InkMuted,

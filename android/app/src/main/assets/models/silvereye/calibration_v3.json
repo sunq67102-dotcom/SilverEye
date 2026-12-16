@@ -1,0 +1,16 @@
+{
+  "modelVersion": "SilverEye-Base v3-lite",
+  "T_vs": 1.75,
+  "T_as": 1.75,
+  "T_vg": 1.75,
+  "T_ag": 1.75,
+  "T_j": 1.0,
+  "th_m1_avg": 0.7589,
+  "th_m2_v": 0.72,
+  "th_m2_a": 0.7977,
+  "th_m3_v": 0.72,
+  "th_m3_a": 0.7977,
+  "th_m3_v_watch": 0.48,
+  "th_m3_a_watch": 0.6315,
+  "th_text_risk": 0.78
+}

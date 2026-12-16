@@ -61,6 +61,11 @@ data class VisionResult(
     val frames: List<VisionFrameDetail>,
     val skipReason: String? = null,
     val pageElements: List<PageElementScore> = emptyList(),
+    // v3 多任务加工解耦输出（10 类美颜/后期 + 轻/中/重强度）
+    val effectId: Int = 0,
+    val effectName: String = "无明显后期",
+    val effectConf: Float = 0f,
+    val strengthName: String = "",
 )
 
 data class AudioWindowDetail(
@@ -81,6 +86,11 @@ data class AudioResult(
     val specBandwidthHz: Float,
     val windows: List<AudioWindowDetail>,
     val skipReason: String? = null,
+    // v3 多任务声学加工解耦输出（10 类变声/降噪/BGM + 轻/重强度）
+    val effectId: Int = 0,
+    val effectName: String = "无明显后期",
+    val effectConf: Float = 0f,
+    val strengthName: String = "",
 )
 
 data class OcrResult(
@@ -117,6 +127,10 @@ data class TextResult(
     val aiTextNote: String?,
     val riskProb: Float,
     val riskFlagged: Boolean,
+    // v3 新增：7 类涉老高危诈骗套路精准细分
+    val fraudTypeId: Int = 0,
+    val fraudTypeName: String = "正常安全",
+    val fraudTypeConf: Float = 0f,
 )
 
 data class FusionVerdict(
@@ -141,6 +155,13 @@ data class FusionVerdict(
     val m3GatedAlert: Boolean,
     val visionAlert: Boolean,
     val audioAlert: Boolean,
+    // v3 扩展：音画后期温和提示 + 独立话术风险轨结论（严守零串扰）
+    val visionEffectNote: String? = null,
+    val audioEffectNote: String? = null,
+    val textRiskFlagged: Boolean = false,
+    val textFraudTypeName: String? = null,
+    val textRiskProb: Float? = null,
+    val isV3Isolated: Boolean = false,
 )
 
 data class PerfTelemetry(
@@ -175,7 +196,7 @@ data class FullDetectionReport(
 )
 
 data class CalibrationConfig(
-    val modelVersion: String = "SilverEye-Base v2",
+    val modelVersion: String = "SilverEye-Base v3-lite",
     val T_vs: Float = 1.25f,
     val T_as: Float = 1.25f,
     val T_vg: Float = 1.25f,
@@ -188,4 +209,5 @@ data class CalibrationConfig(
     val th_m3_a: Float = 0.85f,
     val th_m3_v_watch: Float = 0.58f,
     val th_m3_a_watch: Float = 0.58f,
+    val th_text_risk: Float = 0.60f,
 )

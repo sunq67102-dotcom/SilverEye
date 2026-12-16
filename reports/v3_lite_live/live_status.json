@@ -1,0 +1,247 @@
+{
+  "status": "done",
+  "stage": "audio",
+  "stage_label": "v3-lite 视觉+声学本地蒸馏训练已全部完成",
+  "epoch": 16,
+  "epoch_total": 16,
+  "step": 375,
+  "step_total": 375,
+  "overall_progress": 1.0,
+  "current_loss": 2.9428,
+  "current_lr": 0.0,
+  "iter_speed": "368.5 wav/s",
+  "elapsed_sec": 2232.5,
+  "eta_sec": 0.0,
+  "resume_note": "全新训练",
+  "public_url": "",
+  "config": {
+    "运行名": "v3-lite (本地 RTX 3050 教师蒸馏完整版)",
+    "训练阶段": "vision -> audio (文本 MiniRBT 已就绪)",
+    "设备 / 精度": "NVIDIA GeForce RTX 3050 (torch.bfloat16)",
+    "视觉学生 <- 教师": "convnext_atto+NPR (3.7M) <- ConvNeXt-Small (49.8M)",
+    "声学学生 <- 教师": "AudioLite-DualSpec-SE (2.0M) <- WavLM-Base-Plus (95M)",
+    "隔离原则": "三模态架构级无 f_t 绝对物理隔离"
+  },
+  "history": {
+    "vision": [
+      {
+        "epoch": 1,
+        "train_loss": 4.4522,
+        "val_auc": 0.9871
+      },
+      {
+        "epoch": 2,
+        "train_loss": 3.1784,
+        "val_auc": 0.987
+      },
+      {
+        "epoch": 3,
+        "train_loss": 2.6933,
+        "val_auc": 0.9897
+      },
+      {
+        "epoch": 4,
+        "train_loss": 2.3163,
+        "val_auc": 0.9854
+      },
+      {
+        "epoch": 5,
+        "train_loss": 2.0325,
+        "val_auc": 0.9883
+      },
+      {
+        "epoch": 6,
+        "train_loss": 1.7882,
+        "val_auc": 0.9866
+      },
+      {
+        "epoch": 7,
+        "train_loss": 1.616,
+        "val_auc": 0.9903
+      },
+      {
+        "epoch": 8,
+        "train_loss": 1.4073,
+        "val_auc": 0.9844
+      },
+      {
+        "epoch": 9,
+        "train_loss": 1.3013,
+        "val_auc": 0.9898
+      },
+      {
+        "epoch": 10,
+        "train_loss": 1.1988,
+        "val_auc": 0.9859
+      },
+      {
+        "epoch": 11,
+        "train_loss": 1.136,
+        "val_auc": 0.9847
+      },
+      {
+        "epoch": 12,
+        "train_loss": 1.1035,
+        "val_auc": 0.9848
+      }
+    ],
+    "audio": [
+      {
+        "epoch": 1,
+        "train_loss": 5.6975,
+        "val_auc": 0.9187
+      },
+      {
+        "epoch": 2,
+        "train_loss": 4.6509,
+        "val_auc": 0.9165
+      },
+      {
+        "epoch": 3,
+        "train_loss": 4.2102,
+        "val_auc": 0.9442
+      },
+      {
+        "epoch": 4,
+        "train_loss": 3.9845,
+        "val_auc": 0.9596
+      },
+      {
+        "epoch": 5,
+        "train_loss": 3.7992,
+        "val_auc": 0.956
+      },
+      {
+        "epoch": 6,
+        "train_loss": 3.6577,
+        "val_auc": 0.9412
+      },
+      {
+        "epoch": 7,
+        "train_loss": 3.5429,
+        "val_auc": 0.9504
+      },
+      {
+        "epoch": 8,
+        "train_loss": 3.4403,
+        "val_auc": 0.9507
+      },
+      {
+        "epoch": 9,
+        "train_loss": 3.3326,
+        "val_auc": 0.9588
+      },
+      {
+        "epoch": 10,
+        "train_loss": 3.2271,
+        "val_auc": 0.946
+      },
+      {
+        "epoch": 11,
+        "train_loss": 3.1525,
+        "val_auc": 0.9509
+      },
+      {
+        "epoch": 12,
+        "train_loss": 3.0881,
+        "val_auc": 0.9531
+      },
+      {
+        "epoch": 13,
+        "train_loss": 3.0293,
+        "val_auc": 0.96
+      },
+      {
+        "epoch": 14,
+        "train_loss": 2.9729,
+        "val_auc": 0.9565
+      },
+      {
+        "epoch": 15,
+        "train_loss": 2.9417,
+        "val_auc": 0.9577
+      },
+      {
+        "epoch": 16,
+        "train_loss": 2.9428,
+        "val_auc": 0.9579
+      }
+    ],
+    "text": [],
+    "fusion": []
+  },
+  "benchmarks": {
+    "v3-lite 视觉 Val AUC / 误报": "0.9848 / 1.92%",
+    "v3-lite 视觉 INT8 体积 / 延迟": "3.81MB / 101.33ms",
+    "v3-lite 声学 Val AUC / 误报": "0.96 / 1.27%",
+    "v3-lite 声学体积 / 延迟": "FP32 13.75MB (8.51ms) | INT8 3.57MB"
+  },
+  "gpu": {
+    "name": "NVIDIA GeForce RTX 3050",
+    "mem_used_mb": 4433,
+    "mem_total_mb": 8192,
+    "util_pct": 10,
+    "temp_c": 57
+  },
+  "logs": [
+    "[18:44:28] [Vision KD] 离线提取 v3-pro 视觉教师特征与软标签 (n=25457)...",
+    "[18:45:08]   [Vision KD] 60/398 (38.7s)",
+    "[18:45:19]   [Vision KD] 120/398 (50.2s)",
+    "[18:45:31]   [Vision KD] 180/398 (61.5s)",
+    "[18:45:42]   [Vision KD] 240/398 (72.6s)",
+    "[18:45:53]   [Vision KD] 300/398 (83.7s)",
+    "[18:46:04]   [Vision KD] 360/398 (94.8s)",
+    "[18:46:14]   [Vision KD] 398/398 (104.9s)",
+    "[18:46:16] [Vision KD] 教师缓存落盘完毕 (11.5 MB, 耗时 106.7s)",
+    "[18:46:16] === [Stage 1/2 v3-lite 视觉蒸馏] backbone=convnext_atto.d2_in1k+NPR train=25457 val=2247 ===",
+    "[18:46:16]   v3-lite 视觉参数量: 3.55M",
+    "[18:47:51] [Vision-Lite Ep 1/12] loss=4.4522 | AUC=0.9871 (clean=0.9901) | 真人误报=11.32% AI检出=97.73% | D03加工准=40.6%",
+    "[18:48:48] [Vision-Lite Ep 2/12] loss=3.1784 | AUC=0.9870 (clean=0.9894) | 真人误报=3.14% AI检出=88.72% | D03加工准=48.1%",
+    "[18:49:46] [Vision-Lite Ep 3/12] loss=2.6933 | AUC=0.9897 (clean=0.9913) | 真人误报=6.62% AI检出=95.91% | D03加工准=57.2%",
+    "[18:50:48] [Vision-Lite Ep 4/12] loss=2.3163 | AUC=0.9854 (clean=0.9893) | 真人误报=1.13% AI检出=80.44% | D03加工准=56.4%",
+    "[18:51:52] [Vision-Lite Ep 5/12] loss=2.0325 | AUC=0.9883 (clean=0.9906) | 真人误报=2.18% AI检出=91.17% | D03加工准=64.3%",
+    "[18:52:51] [Vision-Lite Ep 6/12] loss=1.7882 | AUC=0.9866 (clean=0.9882) | 真人误报=4.36% AI检出=93.99% | D03加工准=66.3%",
+    "[18:53:49] [Vision-Lite Ep 7/12] loss=1.6160 | AUC=0.9903 (clean=0.9911) | 真人误报=2.35% AI检出=91.26% | D03加工准=67.2%",
+    "[18:54:48] [Vision-Lite Ep 8/12] loss=1.4073 | AUC=0.9844 (clean=0.9861) | 真人误报=3.22% AI检出=91.72% | D03加工准=73.0%",
+    "[18:55:50] [Vision-Lite Ep 9/12] loss=1.3013 | AUC=0.9898 (clean=0.9912) | 真人误报=3.22% AI检出=94.18% | D03加工准=74.4%",
+    "[18:56:48] [Vision-Lite Ep 10/12] loss=1.1988 | AUC=0.9859 (clean=0.9855) | 真人误报=2.35% AI检出=92.99% | D03加工准=76.4%",
+    "[18:57:51] [Vision-Lite Ep 11/12] loss=1.1360 | AUC=0.9847 (clean=0.9843) | 真人误报=2.18% AI检出=92.36% | D03加工准=75.9%",
+    "[18:59:01] [Vision-Lite Ep 12/12] loss=1.1035 | AUC=0.9848 (clean=0.9844) | 真人误报=2.09% AI检出=92.45% | D03加工准=76.2%",
+    "[18:59:22] [Vision-Lite Calib] T=1.75 alert=0.6702 watch=0.2 -> VAL AUC=0.9848 FPR=1.92% TPR=91.17%",
+    "[18:59:25] [Vision-Lite ONNX] {'fp32_mb': 14.28, 'int8_mb': 3.81, 'fp32_max_abs_diff': 5e-06, 'cpu_int8_latency_ms': 101.33}",
+    "[18:59:26] [Audio KD] 离线提取 v3-pro WavLM 教师特征与软标签 (n=24011)...",
+    "[19:00:09]   [Audio KD] 80/751 (42.0s)",
+    "[19:00:27]   [Audio KD] 160/751 (59.6s)",
+    "[19:00:44]   [Audio KD] 240/751 (77.1s)",
+    "[19:01:02]   [Audio KD] 320/751 (94.6s)",
+    "[19:01:19]   [Audio KD] 400/751 (112.4s)",
+    "[19:01:37]   [Audio KD] 480/751 (130.3s)",
+    "[19:01:55]   [Audio KD] 560/751 (148.3s)",
+    "[19:02:13]   [Audio KD] 640/751 (166.3s)",
+    "[19:02:31]   [Audio KD] 720/751 (184.1s)",
+    "[19:02:38]   [Audio KD] 751/751 (191.0s)",
+    "[19:02:40] [Audio KD] 教师缓存落盘完毕 (11.3 MB, 耗时 192.6s)",
+    "[19:02:40] === [Stage 2/2 v3-lite 声学蒸馏] backbone=SilverEyeAudioLiteV3 (WavLM蒸馏) train=24011 val=2963 ===",
+    "[19:02:40]   v3-lite 声学参数量: 3.43M",
+    "[19:04:17] [Audio-Lite Ep 1/16] loss=5.6975 | AUC=0.9187 (clean=0.9269) | 真人误报=0.20% AI检出=36.35% | D06加工准=0.0%",
+    "[19:05:23] [Audio-Lite Ep 2/16] loss=4.6509 | AUC=0.9165 (clean=0.9261) | 真人误报=6.30% AI检出=64.95% | D06加工准=9.6%",
+    "[19:06:31] [Audio-Lite Ep 3/16] loss=4.2102 | AUC=0.9442 (clean=0.9553) | 真人误报=8.38% AI检出=78.94% | D06加工准=29.8%",
+    "[19:07:39] [Audio-Lite Ep 4/16] loss=3.9845 | AUC=0.9596 (clean=0.9663) | 真人误报=7.58% AI检出=82.74% | D06加工准=32.7%",
+    "[19:08:46] [Audio-Lite Ep 5/16] loss=3.7992 | AUC=0.9560 (clean=0.9651) | 真人误报=3.82% AI检出=71.47% | D06加工准=34.9%",
+    "[19:09:50] [Audio-Lite Ep 6/16] loss=3.6577 | AUC=0.9412 (clean=0.9539) | 真人误报=2.82% AI检出=64.06% | D06加工准=32.3%",
+    "[19:10:55] [Audio-Lite Ep 7/16] loss=3.5429 | AUC=0.9504 (clean=0.9598) | 真人误报=9.46% AI检出=79.96% | D06加工准=41.9%",
+    "[19:12:00] [Audio-Lite Ep 8/16] loss=3.4403 | AUC=0.9507 (clean=0.9615) | 真人误报=2.68% AI检出=64.74% | D06加工准=39.9%",
+    "[19:13:04] [Audio-Lite Ep 9/16] loss=3.3326 | AUC=0.9588 (clean=0.9676) | 真人误报=4.96% AI检出=74.59% | D06加工准=39.6%",
+    "[19:14:09] [Audio-Lite Ep 10/16] loss=3.2271 | AUC=0.9460 (clean=0.9590) | 真人误报=3.89% AI检出=67.66% | D06加工准=42.1%",
+    "[19:15:15] [Audio-Lite Ep 11/16] loss=3.1525 | AUC=0.9509 (clean=0.9633) | 真人误报=4.90% AI检出=71.67% | D06加工准=45.3%",
+    "[19:16:19] [Audio-Lite Ep 12/16] loss=3.0881 | AUC=0.9531 (clean=0.9629) | 真人误报=7.24% AI检出=75.41% | D06加工准=50.0%",
+    "[19:17:24] [Audio-Lite Ep 13/16] loss=3.0293 | AUC=0.9600 (clean=0.9708) | 真人误报=4.56% AI检出=72.42% | D06加工准=50.3%",
+    "[19:18:28] [Audio-Lite Ep 14/16] loss=2.9729 | AUC=0.9565 (clean=0.9671) | 真人误报=6.17% AI检出=74.59% | D06加工准=49.2%",
+    "[19:19:35] [Audio-Lite Ep 15/16] loss=2.9417 | AUC=0.9577 (clean=0.9684) | 真人误报=5.57% AI检出=74.66% | D06加工准=51.9%",
+    "[19:20:46] [Audio-Lite Ep 16/16] loss=2.9428 | AUC=0.9579 (clean=0.9686) | 真人误报=5.77% AI检出=75.20% | D06加工准=50.5%",
+    "[19:21:39] [Audio-Lite Calib] T=1.75 alert=0.7977 watch=0.6315 -> VAL AUC=0.96 FPR=1.27% TPR=55.43%",
+    "[19:21:40] [Audio-Lite ONNX] {'fp32_mb': 13.75, 'int8_mb': 3.57, 'fp32_max_abs_diff': 2e-06, 'int8_logit_diff': 0.0032, 'cpu_fp32_latency_ms': 8.51, 'cpu_int8_latency_ms': 14.68}",
+    "[19:21:41] [ALL DONE] v3-lite 本地蒸馏总耗时 2232.4s -> D:\\SilverEye-Workspace\\reports\\v3_lite_train_summary.json"
+  ],
+  "updated_at": "2026-12-16 19:21:41"
+}

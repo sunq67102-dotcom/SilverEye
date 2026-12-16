@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SilverEye 五代同堂 · 终极 Blind Test 零样本盲测榜单</title>
+<style>
+  :root {
+    --bg: #0b1020; --card: #121a30; --border: #243052; --text: #e2e8f0;
+    --muted: #94a3b8; --accent: #38bdf8; --green: #10b981; --red: #f43f5e; --amber: #f59e0b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: radial-gradient(circle at top, #172042 0%, var(--bg) 55%); color: var(--text); min-height: 100vh; padding: 24px 20px 60px; }
+  .wrap { max-width: 1360px; margin: 0 auto; }
+  .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+  .title { font-size: 26px; font-weight: 800; margin: 0; background: linear-gradient(90deg, #38bdf8, #10b981); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .nav-switch { display: flex; gap: 8px; flex-wrap: wrap; }
+  .nav-btn { text-decoration: none; color: var(--muted); background: #0e1528; border: 1px solid var(--border); padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 700; transition: all .18s; }
+  .nav-btn:hover { border-color: var(--accent); color: #fff; }
+  .nav-btn.active { background: linear-gradient(135deg, rgba(16,185,129,.22), rgba(56,189,248,.22)); color: #fff; border-color: #10b981; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+  .tab { background: var(--card); color: var(--muted); border: 1px solid var(--border); padding: 10px 18px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 14px; transition: all .18s; }
+  .tab:hover { border-color: var(--accent); color: var(--text); }
+  .tab.active { background: linear-gradient(135deg, rgba(56,189,248,.18), rgba(16,185,129,.18)); color: #fff; border-color: var(--accent); box-shadow: 0 0 18px rgba(56,189,248,.22); }
+  .card { background: rgba(18,26,48,.92); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 20px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+  .card h2 { margin: 0 0 14px; font-size: 17px; color: #f8fafc; }
+  .bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+  .bar-box { background: #0e1528; border: 1px solid #1e2948; border-radius: 10px; padding: 14px; }
+  .bar-title { font-size: 13px; color: var(--muted); margin-bottom: 10px; font-weight: 600; }
+  .bar-row { display: grid; grid-template-columns: 74px 1fr 56px; align-items: center; gap: 10px; margin: 8px 0; font-size: 13px; }
+  .bar-track { background: #1a2442; height: 10px; border-radius: 99px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 99px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; white-space: nowrap; }
+  th, td { padding: 11px 12px; border-bottom: 1px solid #1e2948; text-align: right; }
+  th { color: var(--muted); font-weight: 600; background: #0e1528; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  tr:hover td { background: rgba(56,189,248,.05); }
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #fff; }
+  .good { color: #34d399; font-weight: 700; }
+  .bad { color: #fb7185; font-weight: 600; }
+  .empty { color: #475569; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div>
+      <h1 class="title">SilverEye 五代同堂 · 终极 Blind Test 零样本盲测榜单</h1>
+      <div class="sub">🔒 终极零样本盲测考卷：视觉整库未见 Tiny-GenImage (2,500) ｜ 声学整库未见 Kokoro / eSpeak / SAPI (2,500) ｜ 文本含未来黑产 t2023 + 真实诈骗电话 ASR (3,647) ｜ 生成时间：2026-12-16 19:26:17</div>
+    </div>
+    <div class="nav-switch">
+      <a class="nav-btn" href="/">📋 Val 验证榜单</a>
+      <a class="nav-btn active" href="/blind">🔒 终极 Blind Test 盲测榜</a>
+      <a class="nav-btn" href="/monitor">📈 云端训练曲线</a>
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('overall', this)">🏆 整机进化总榜</button>
+    <button class="tab" onclick="showTab('vision', this)">👁️ 视觉赛道榜</button>
+    <button class="tab" onclick="showTab('audio', this)">👂 声学赛道榜</button>
+    <button class="tab" onclick="showTab('text', this)">🧠 文本赛道榜</button>
+  </div>
+
+  <div id="panel-overall" class="panel active">
+    <div class="card"><h2>核心 AUC 五代阶梯跃迁</h2><div class="bars" id="overall-bars"></div></div>
+    <div class="card"><h2>五代整机能力总览</h2><div class="table-wrap"><table id="tbl-overall"></table></div></div>
+  </div>
+  <div id="panel-vision" class="panel">
+    <div class="card"><h2>视觉关键指标对比</h2><div class="bars" id="vision-bars"></div></div>
+    <div class="card"><h2>视觉真实场景明细榜</h2><div class="table-wrap"><table id="tbl-vision"></table></div></div>
+  </div>
+  <div id="panel-audio" class="panel">
+    <div class="card"><h2>声学关键指标对比</h2><div class="bars" id="audio-bars"></div></div>
+    <div class="card"><h2>声学真实场景明细榜</h2><div class="table-wrap"><table id="tbl-audio"></table></div></div>
+  </div>
+  <div id="panel-text" class="panel">
+    <div class="card"><h2>文本关键指标对比</h2><div class="bars" id="text-bars"></div></div>
+    <div class="card"><h2>文本真实场景与脏输入明细榜</h2><div class="table-wrap"><table id="tbl-text"></table></div></div>
+  </div>
+</div>
+<script>
+const DATA = {"vision": [{"key": "v1_0", "label": "v1.0", "desc": "早期初代", "color": "#64748b", "present": true, "auc_clean": 0.6143, "real_fpr": 0.1224, "fake_tpr": 0.1976, "fake_tpr_50": 0.1976, "dfd_tpr": null, "sfhq_tpr": null, "genimg_fpr": 0.1224, "genimg_tpr": 0.1976, "d03_fpr": null, "letterbox_fpr": 0.1667, "jpeg35_auc": 0.5997, "phone_roi_med": 0.9043, "d03_acc": null, "mb": 7.16, "ms": 10.42}, {"key": "v2_0", "label": "v2.0", "desc": "第二代基座", "color": "#8b5cf6", "present": true, "auc_clean": 0.5973, "real_fpr": 0.0376, "fake_tpr": 0.1152, "fake_tpr_50": 0.1152, "dfd_tpr": null, "sfhq_tpr": null, "genimg_fpr": 0.0376, "genimg_tpr": 0.1152, "d03_fpr": null, "letterbox_fpr": 0.0, "jpeg35_auc": 0.6236, "phone_roi_med": 0.6532, "d03_acc": null, "mb": 14.26, "ms": 15.76}, {"key": "v2_1_1", "label": "v2.1.1", "desc": "上线冻结基线", "color": "#f59e0b", "present": true, "auc_clean": 0.5963, "real_fpr": 0.0024, "fake_tpr": 0.016, "fake_tpr_50": 0.1088, "dfd_tpr": null, "sfhq_tpr": null, "genimg_fpr": 0.0024, "genimg_tpr": 0.016, "d03_fpr": null, "letterbox_fpr": 0.0, "jpeg35_auc": 0.6267, "phone_roi_med": 0.6559, "d03_acc": null, "mb": 3.81, "ms": 40.63}, {"key": "v3_lite", "label": "v3-lite", "desc": "端侧轻量全模态 (蒸馏)", "color": "#06b6d4", "present": true, "auc_clean": 0.5955, "real_fpr": 0.0256, "fake_tpr": 0.1144, "fake_tpr_50": 0.1272, "dfd_tpr": null, "sfhq_tpr": null, "genimg_fpr": 0.0256, "genimg_tpr": 0.1144, "d03_fpr": null, "letterbox_fpr": 0.0333, "jpeg35_auc": 0.5758, "phone_roi_med": 0.5992, "d03_acc": null, "mb": 3.81, "ms": 125.3}, {"key": "v3_pro", "label": "v3-pro", "desc": "云端满血方案 B", "color": "#10b981", "present": true, "auc_clean": 0.7455, "real_fpr": 0.0152, "fake_tpr": 0.1576, "fake_tpr_50": 0.1464, "dfd_tpr": null, "sfhq_tpr": null, "genimg_fpr": 0.0152, "genimg_tpr": 0.1576, "d03_fpr": null, "letterbox_fpr": 0.0, "jpeg35_auc": 0.6917, "phone_roi_med": 0.5647, "d03_acc": null, "mb": 50.6, "ms": 347.84}], "audio": [{"key": "v1_0", "label": "v1.0", "desc": "早期初代", "color": "#64748b", "present": true, "auc_clean": 0.1081, "real_fpr": 0.9691, "fake_tpr": 0.4808, "aishell_fpr": 0.9691, "vits_tpr": null, "kokoro_tpr": 0.5348, "espeak_tpr": 0.9065, "sapi_tpr": 0.0, "d06_fpr": null, "phone8k_tpr": 0.025, "aac32k_auc": 0.1188, "d06_acc": null, "mb": 8.56, "ms": 25.32}, {"key": "v2_0", "label": "v2.0", "desc": "第二代基座", "color": "#8b5cf6", "present": true, "auc_clean": 0.0057, "real_fpr": 0.9616, "fake_tpr": 0.0328, "aishell_fpr": 0.9616, "vits_tpr": null, "kokoro_tpr": 0.0983, "espeak_tpr": 0.0, "sapi_tpr": 0.0, "d06_fpr": null, "phone8k_tpr": 0.0, "aac32k_auc": 0.0044, "d06_acc": null, "mb": 17.37, "ms": 22.92}, {"key": "v2_1_1", "label": "v2.1.1", "desc": "上线冻结基线", "color": "#f59e0b", "present": true, "auc_clean": 0.0112, "real_fpr": 0.7494, "fake_tpr": 0.0096, "aishell_fpr": 0.7494, "vits_tpr": null, "kokoro_tpr": 0.0288, "espeak_tpr": 0.0, "sapi_tpr": 0.0, "d06_fpr": null, "phone8k_tpr": 0.0, "aac32k_auc": 0.0106, "d06_acc": null, "mb": 4.44, "ms": 30.79}, {"key": "v3_lite", "label": "v3-lite", "desc": "端侧轻量全模态 (蒸馏)", "color": "#06b6d4", "present": true, "auc_clean": 0.7926, "real_fpr": 0.0048, "fake_tpr": 0.184, "aishell_fpr": 0.0048, "vits_tpr": null, "kokoro_tpr": 0.0312, "espeak_tpr": 0.3741, "sapi_tpr": 0.1466, "d06_fpr": null, "phone8k_tpr": 0.05, "aac32k_auc": 0.8556, "d06_acc": null, "mb": 3.57, "ms": 14.7}, {"key": "v3_pro", "label": "v3-pro", "desc": "云端满血方案 B", "color": "#10b981", "present": true, "auc_clean": 0.9559, "real_fpr": 0.0008, "fake_tpr": 0.7008, "aishell_fpr": 0.0008, "vits_tpr": null, "kokoro_tpr": 0.3621, "espeak_tpr": 0.9233, "sapi_tpr": 0.8173, "d06_fpr": null, "phone8k_tpr": 0.325, "aac32k_auc": 0.9956, "d06_acc": null, "mb": 96.15, "ms": 1034.71}], "text": [{"key": "v1_0", "label": "v1.0", "desc": "早期初代", "color": "#64748b", "present": true, "risk_auc": 0.7198, "f1": 0.6747, "recall": 0.6674, "fpr": 0.3459, "scene_acc": 0.4098, "fraud_type_acc": null, "med_ai_fp": 0.4969, "chifraud23_tpr": 0.9438, "phone_asr_tpr": 0.1569, "phone_asr_fpr": 0.0723, "elder_ho_tpr": 0.2, "police_fpr": 0.5904, "probe_hit": "19/22", "probe_rec": 0.8636, "probe_fp": "13/18", "dirty_hit": "22/22", "dirty_fp": "16/18", "tail_hit": false, "mb": 9.48, "ms": 3.46}, {"key": "v2_0", "label": "v2.0", "desc": "第二代基座", "color": "#8b5cf6", "present": true, "risk_auc": 0.7444, "f1": 0.6826, "recall": 0.6314, "fpr": 0.2433, "scene_acc": 0.4447, "fraud_type_acc": null, "med_ai_fp": 0.1166, "chifraud23_tpr": 0.9478, "phone_asr_tpr": 0.0294, "phone_asr_fpr": 0.0361, "elder_ho_tpr": 0.2, "police_fpr": 0.4699, "probe_hit": "19/22", "probe_rec": 0.8636, "probe_fp": "10/18", "dirty_hit": "18/22", "dirty_fp": "16/18", "tail_hit": true, "mb": 9.48, "ms": 3.16}, {"key": "v2_1_1", "label": "v2.1.1", "desc": "上线冻结基线", "color": "#f59e0b", "present": true, "risk_auc": 0.8356, "f1": 0.5572, "recall": 0.3894, "fpr": 0.0093, "scene_acc": 0.496, "fraud_type_acc": null, "med_ai_fp": 0.0859, "chifraud23_tpr": 0.4598, "phone_asr_tpr": 0.098, "phone_asr_fpr": 0.0361, "elder_ho_tpr": 0.0, "police_fpr": 0.0, "probe_hit": "2/22", "probe_rec": 0.0909, "probe_fp": "0/18", "dirty_hit": "0/22", "dirty_fp": "0/18", "tail_hit": false, "mb": 2.42, "ms": 2.7}, {"key": "v3_lite", "label": "v3-lite", "desc": "端侧轻量全模态 (蒸馏)", "color": "#06b6d4", "present": true, "risk_auc": 0.9923, "f1": 0.9569, "recall": 0.9526, "fpr": 0.0429, "scene_acc": 0.8843, "fraud_type_acc": 0.8821, "med_ai_fp": 0.0, "chifraud23_tpr": 0.9739, "phone_asr_tpr": 0.6667, "phone_asr_fpr": 0.2289, "elder_ho_tpr": 0.6, "police_fpr": 0.0, "probe_hit": "14/22", "probe_rec": 0.6364, "probe_fp": "0/18", "dirty_hit": "12/22", "dirty_fp": "0/18", "tail_hit": true, "mb": 27.24, "ms": 18.4}, {"key": "v3_pro", "label": "v3-pro", "desc": "云端满血方案 B", "color": "#10b981", "present": true, "risk_auc": 0.9909, "f1": 0.9583, "recall": 0.9448, "fpr": 0.0301, "scene_acc": 0.9045, "fraud_type_acc": 0.8948, "med_ai_fp": 0.0, "chifraud23_tpr": 0.9679, "phone_asr_tpr": 0.6275, "phone_asr_fpr": 0.1807, "elder_ho_tpr": 0.6, "police_fpr": 0.0, "probe_hit": "17/22", "probe_rec": 0.7727, "probe_fp": "1/18", "dirty_hit": "21/22", "dirty_fp": "3/18", "tail_hit": true, "mb": 152.8, "ms": 61.57}], "overall": [{"key": "v1_0", "label": "v1.0", "desc": "早期初代", "color": "#64748b", "v_auc": 0.6143, "a_auc": 0.1081, "t_auc": 0.7198, "t_f1": 0.6747, "v_edit": null, "a_edit": null, "iso_pass": true, "tot_mb": 28.91}, {"key": "v2_0", "label": "v2.0", "desc": "第二代基座", "color": "#8b5cf6", "v_auc": 0.5973, "a_auc": 0.0057, "t_auc": 0.7444, "t_f1": 0.6826, "v_edit": null, "a_edit": null, "iso_pass": true, "tot_mb": 42.48}, {"key": "v2_1_1", "label": "v2.1.1", "desc": "上线冻结基线", "color": "#f59e0b", "v_auc": 0.5963, "a_auc": 0.0112, "t_auc": 0.8356, "t_f1": 0.5572, "v_edit": null, "a_edit": null, "iso_pass": false, "tot_mb": 11.07}, {"key": "v3_lite", "label": "v3-lite", "desc": "端侧轻量全模态 (蒸馏)", "color": "#06b6d4", "v_auc": 0.5955, "a_auc": 0.7926, "t_auc": 0.9923, "t_f1": 0.9569, "v_edit": null, "a_edit": null, "iso_pass": true, "tot_mb": 34.62}, {"key": "v3_pro", "label": "v3-pro", "desc": "云端满血方案 B", "color": "#10b981", "v_auc": 0.7455, "a_auc": 0.9559, "t_auc": 0.9909, "t_f1": 0.9583, "v_edit": null, "a_edit": null, "iso_pass": true, "tot_mb": 299.55}], "is_blind": true};
+const IS_BLIND = !!DATA.is_blind;
+function showTab(name, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+const fNum = (v, d=4) => (v === null || v === undefined) ? '<span class="empty">—</span>' : Number(v).toFixed(d);
+const fPct = (v, d=1) => (v === null || v === undefined) ? '<span class="empty">—</span>' : (Number(v)*100).toFixed(d) + '%';
+const badge = (r) => `<span class="badge" style="background:${r.color}">${r.label}</span>`;
+
+function renderBarBox(containerId, specs, rows) {
+  document.getElementById(containerId).innerHTML = specs.map(sp => {
+    const body = rows.map(r => {
+      const val = sp.get(r);
+      const pct = (val === null || val === undefined) ? 0 : Math.max(0, Math.min(100, val * 100));
+      const txt = (val === null || val === undefined) ? '—' : (sp.isPct ? pct.toFixed(1)+'%' : Number(val).toFixed(4));
+      return `<div class="bar-row"><div style="font-weight:700;color:${r.color}">${r.label}</div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${r.color}"></div></div><div style="text-align:right;font-variant-numeric:tabular-nums">${txt}</div></div>`;
+    }).join('');
+    return `<div class="bar-box"><div class="bar-title">${sp.title}</div>${body}</div>`;
+  }).join('');
+}
+
+renderBarBox('overall-bars', [
+  { title: IS_BLIND ? '👁️ 视觉未见生成家族盲测 AUC' : '👁️ 视觉干净源 AUC', get: r => r.v_auc, isPct: false },
+  { title: IS_BLIND ? '👂 声学未见 TTS 盲测 AUC' : '👂 声学干净源 AUC', get: r => r.a_auc, isPct: false },
+  { title: IS_BLIND ? '🧠 文本终极盲测 AUC' : '🧠 文本涉诈风险 AUC', get: r => r.t_auc, isPct: false },
+  { title: '🧠 文本手机报警 F1', get: r => r.t_f1, isPct: false },
+], DATA.overall);
+
+document.getElementById('tbl-overall').innerHTML = `
+  <thead><tr><th>版本</th><th>定位</th><th>视觉 AUC</th><th>声学 AUC</th><th>文本 AUC</th><th>文本 F1</th><th>文案物理隔离</th><th>总模型体积</th></tr></thead>
+  <tbody>${DATA.overall.map(r => {
+    const iso = r.iso_pass === null ? '<span class="empty">—</span>' : (r.iso_pass ? '<span class="good">PASS (零串扰)</span>' : '<span class="bad">FAIL</span>');
+    const mb = r.tot_mb !== null ? r.tot_mb.toFixed(2)+' MB' : '<span class="empty">—</span>';
+    return `<tr><td>${badge(r)}</td><td>${r.desc}</td><td>${fNum(r.v_auc)}</td><td>${fNum(r.a_auc)}</td><td>${fNum(r.t_auc)}</td><td>${fNum(r.t_f1)}</td><td>${iso}</td><td>${mb}</td></tr>`;
+  }).join('')}</tbody>`;
+
+if (IS_BLIND) {
+  renderBarBox('vision-bars', [
+    { title: '未见生成家族 Tiny-GenImage 总 AUC（越高越好）', get: r => r.present ? r.auc_clean : null, isPct: false },
+    { title: '未见生成图 AI 检出率（越高越好）', get: r => r.present ? r.fake_tpr : null, isPct: true },
+    { title: '未见真人图误报率（越低越好）', get: r => r.present ? r.real_fpr : null, isPct: true },
+  ], DATA.vision);
+  document.getElementById('tbl-vision').innerHTML = `
+    <thead><tr><th>版本</th><th>定位</th><th>盲测总 AUC</th><th>真人误报</th><th>AI 检出(报警)</th><th>AI 检出(@0.5)</th><th>JPEG Q35 AUC</th><th>截屏黑边误报</th><th>真机10图 ROI中位</th><th>体积 / 延迟</th></tr></thead>
+    <tbody>${DATA.vision.map(r => !r.present
+      ? `<tr><td>${badge(r)}</td><td>${r.desc}</td>${'<td class="empty">—</td>'.repeat(8)}</tr>`
+      : `<tr><td>${badge(r)}</td><td>${r.desc}</td><td class="${r.auc_clean>0.8?'good':''}">${fNum(r.auc_clean)}</td><td class="${r.real_fpr<0.05?'good':'bad'}">${fPct(r.real_fpr)}</td><td>${fPct(r.fake_tpr)}</td><td>${fPct(r.fake_tpr_50)}</td><td>${fNum(r.jpeg35_auc)}</td><td>${fPct(r.letterbox_fpr)}</td><td>${fNum(r.phone_roi_med,3)}</td><td>${r.mb} MB / ${r.ms} ms</td></tr>`
+    ).join('')}</tbody>`;
+
+  renderBarBox('audio-bars', [
+    { title: '未见 TTS 盲测总 AUC（越高越好）', get: r => r.present ? r.auc_clean : null, isPct: false },
+    { title: '未见现代中文 Kokoro v1.1-zh 检出率（越高越好）', get: r => r.present ? r.kokoro_tpr : null, isPct: true },
+    { title: '未知真人 AISHELL-1 误报率（越低越好）', get: r => r.present ? r.aishell_fpr : null, isPct: true },
+  ], DATA.audio);
+  document.getElementById('tbl-audio').innerHTML = `
+    <thead><tr><th>版本</th><th>定位</th><th>盲测总 AUC</th><th>AISHELL 误报</th><th>总 AI 检出</th><th>未见 Kokoro</th><th>未见 eSpeak</th><th>未见 SAPI</th><th>电话8k检出</th><th>微信32k AUC</th><th>体积 / 延迟</th></tr></thead>
+    <tbody>${DATA.audio.map(r => !r.present
+      ? `<tr><td>${badge(r)}</td><td>${r.desc}</td>${'<td class="empty">—</td>'.repeat(9)}</tr>`
+      : `<tr><td>${badge(r)}</td><td>${r.desc}</td><td class="${r.auc_clean>0.9?'good':''}">${fNum(r.auc_clean)}</td><td class="${r.aishell_fpr<0.05?'good':'bad'}">${fPct(r.aishell_fpr)}</td><td>${fPct(r.fake_tpr)}</td><td>${fPct(r.kokoro_tpr)}</td><td>${fPct(r.espeak_tpr)}</td><td>${fPct(r.sapi_tpr)}</td><td>${fPct(r.phone8k_tpr)}</td><td>${fNum(r.aac32k_auc)}</td><td>${r.mb} MB / ${r.ms} ms</td></tr>`
+    ).join('')}</tbody>`;
+
+  renderBarBox('text-bars', [
+    { title: '终极盲测 AUC (n=3,647)', get: r => r.present ? r.risk_auc : null, isPct: false },
+    { title: '2023 未来黑产 chifraud_t2023 检出率', get: r => r.present ? r.chifraud23_tpr : null, isPct: true },
+    { title: '真实中文诈骗电话 ASR 检出率', get: r => r.present ? r.phone_asr_tpr : null, isPct: true },
+  ], DATA.text);
+  document.getElementById('tbl-text').innerHTML = `
+    <thead><tr><th>版本</th><th>定位</th><th>盲测 AUC</th><th>报警 F1</th><th>召回 / 误报</th><th>未来黑产 t2023</th><th>真实诈骗电话 ASR(中/误)</th><th>公安反诈误报</th><th>医疗误判AI</th><th>40探针(中/误)</th><th>脏文本(中/误)</th><th>体积 / 延迟</th></tr></thead>
+    <tbody>${DATA.text.map(r => !r.present
+      ? `<tr><td>${badge(r)}</td><td>${r.desc}</td>${'<td class="empty">—</td>'.repeat(10)}</tr>`
+      : `<tr><td>${badge(r)}</td><td>${r.desc}</td><td class="${r.risk_auc>0.98?'good':''}">${fNum(r.risk_auc)}</td><td class="${r.f1>0.9?'good':''}">${fNum(r.f1)}</td><td>${fPct(r.recall)} / ${fPct(r.fpr)}</td><td>${fPct(r.chifraud23_tpr)}</td><td>${fPct(r.phone_asr_tpr)} / ${fPct(r.phone_asr_fpr)}</td><td class="${r.police_fpr<0.02?'good':'bad'}">${fPct(r.police_fpr)}</td><td>${fPct(r.med_ai_fp)}</td><td>${r.probe_hit} / ${r.probe_fp}</td><td>${r.dirty_hit||'—'} / ${r.dirty_fp||'—'}</td><td>${r.mb} MB / ${r.ms} ms</td></tr>`
+    ).join('')}</tbody>`;
+} else {
+  renderBarBox('vision-bars', [
+    { title: '干净源真伪 AUC（越高越好）', get: r => r.present ? r.auc_clean : null, isPct: false },
+    { title: '独立演员换脸 DFD 检出率（越高越好）', get: r => r.present ? r.dfd_tpr : null, isPct: true },
+    { title: '10 类美颜/后期真人平均误报（越低越好）', get: r => r.present ? r.d03_fpr : null, isPct: true },
+  ], DATA.vision);
+  document.getElementById('tbl-vision').innerHTML = `
+    <thead><tr><th>版本</th><th>定位</th><th>干净源 AUC</th><th>真人误报</th><th>AI 检出</th><th>DFD 换脸</th><th>SFHQ</th><th>10类加工平均误报</th><th>截屏黑边误报</th><th>真机10图 ROI中位</th><th>加工识别准</th><th>体积 / 延迟</th></tr></thead>
+    <tbody>${DATA.vision.map(r => !r.present
+      ? `<tr><td>${badge(r)}</td><td>${r.desc}</td>${'<td class="empty">—</td>'.repeat(10)}</tr>`
+      : `<tr><td>${badge(r)}</td><td>${r.desc}</td><td class="${r.auc_clean>0.95?'good':''}">${fNum(r.auc_clean)}</td><td class="${r.real_fpr<0.03?'good':'bad'}">${fPct(r.real_fpr)}</td><td>${fPct(r.fake_tpr)}</td><td>${fPct(r.dfd_tpr)}</td><td>${fPct(r.sfhq_tpr)}</td><td class="${r.d03_fpr<0.05?'good':'bad'}">${fPct(r.d03_fpr)}</td><td>${fPct(r.letterbox_fpr)}</td><td>${fNum(r.phone_roi_med,3)}</td><td>${r.d03_acc!==null?fPct(r.d03_acc):'<span class="bad">不支持</span>'}</td><td>${r.mb} MB / ${r.ms} ms</td></tr>`
+    ).join('')}</tbody>`;
+
+  renderBarBox('audio-bars', [
+    { title: '干净源真伪 AUC（越高越好）', get: r => r.present ? r.auc_clean : null, isPct: false },
+    { title: '现代中文 VITS 检出率（越高越好）', get: r => r.present ? r.vits_tpr : null, isPct: true },
+    { title: 'AISHELL 陌生真人误报（越低越好）', get: r => r.present ? r.aishell_fpr : null, isPct: true },
+  ], DATA.audio);
+  document.getElementById('tbl-audio').innerHTML = `
+    <thead><tr><th>版本</th><th>定位</th><th>干净源 AUC</th><th>真人误报</th><th>AI 检出</th><th>AISHELL 误报</th><th>VITS 检出</th><th>10类加工平均误报</th><th>电话8k检出</th><th>微信32k AUC</th><th>加工识别准</th><th>体积 / 延迟</th></tr></thead>
+    <tbody>${DATA.audio.map(r => !r.present
+      ? `<tr><td>${badge(r)}</td><td>${r.desc}</td>${'<td class="empty">—</td>'.repeat(10)}</tr>`
+      : `<tr><td>${badge(r)}</td><td>${r.desc}</td><td class="${r.auc_clean>0.95?'good':''}">${fNum(r.auc_clean)}</td><td class="${r.real_fpr<0.05?'good':'bad'}">${fPct(r.real_fpr)}</td><td>${fPct(r.fake_tpr)}</td><td class="${r.aishell_fpr<0.05?'good':'bad'}">${fPct(r.aishell_fpr)}</td><td>${fPct(r.vits_tpr)}</td><td class="${r.d06_fpr<0.06?'good':'bad'}">${fPct(r.d06_fpr)}</td><td>${fPct(r.phone8k_tpr)}</td><td>${fNum(r.aac32k_auc)}</td><td>${r.d06_acc!==null?fPct(r.d06_acc):'<span class="bad">不支持</span>'}</td><td>${r.mb} MB / ${r.ms} ms</td></tr>`
+    ).join('')}</tbody>`;
+
+  renderBarBox('text-bars', [
+    { title: '风险识别 AUC（越高越好）', get: r => r.present ? r.risk_auc : null, isPct: false },
+    { title: '手机报警规则 F1（越高越好）', get: r => r.present ? r.f1 : null, isPct: false },
+    { title: '40 涉老探针诈骗命中率（越高越好）', get: r => r.present ? r.probe_rec : null, isPct: true },
+  ], DATA.text);
+  document.getElementById('tbl-text').innerHTML = `
+    <thead><tr><th>版本</th><th>定位</th><th>风险 AUC</th><th>报警 F1</th><th>召回</th><th>正常误报</th><th>5类场景</th><th>7类套路</th><th>医疗误判AI</th><th>40探针(中/误)</th><th>脏文本(中/误)</th><th>藏尾钩</th><th>体积 / 延迟</th></tr></thead>
+    <tbody>${DATA.text.map(r => !r.present
+      ? `<tr><td>${badge(r)}</td><td>${r.desc}</td>${'<td class="empty">—</td>'.repeat(11)}</tr>`
+      : `<tr><td>${badge(r)}</td><td>${r.desc}</td><td class="${r.risk_auc>0.98?'good':''}">${fNum(r.risk_auc)}</td><td class="${r.f1>0.9?'good':''}">${fNum(r.f1)}</td><td>${fPct(r.recall)}</td><td class="${r.fpr<0.04?'good':'bad'}">${fPct(r.fpr)}</td><td>${fPct(r.scene_acc)}</td><td>${r.fraud_type_acc!==null?fPct(r.fraud_type_acc):'<span class="bad">不支持</span>'}</td><td>${fPct(r.med_ai_fp)}</td><td>${r.probe_hit} / ${r.probe_fp}</td><td>${r.dirty_hit||'—'} / ${r.dirty_fp||'—'}</td><td class="${r.tail_hit?'good':'bad'}">${r.tail_hit?'命中':'漏报'}</td><td>${r.mb} MB / ${r.ms} ms</td></tr>`
+    ).join('')}</tbody>`;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+{
+  "model": "v3_candidate (minirbt_v3_full, th=0.59)",
+  "model_mb": 10.62,
+  "cpu_latency_ms": 1.44,
+  "overall": {
+    "n": 2445,
+    "risk_auc": 0.9908,
+    "app_rule_recall": 0.9435,
+    "app_rule_precision": 0.9342,
+    "app_rule_f1": 0.9388,
+    "app_rule_fpr": 0.0322,
+    "raw_0_5_recall": 0.9498,
+    "raw_0_5_fpr": 0.0352,
+    "scene_acc": 0.8807,
+    "fraud_type_acc": 0.8937,
+    "ai_text_acc": 0.9938,
+    "normal_medical_false_ai_rate": 0.0,
+    "normal_news_false_ai_rate": 0.0052
+  },
+  "by_source": {
+    "chifraud_train": {
+      "n": 104,
+      "pos_n": 104,
+      "tpr_app_rule": 0.9808,
+      "tpr_50": 0.9808
+    },
+    "chinese_spam": {
+      "n": 169,
+      "neg_n": 93,
+      "fpr_app_rule": 0.0323,
+      "fpr_50": 0.0323,
+      "pos_n": 76,
+      "tpr_app_rule": 0.8684,
+      "tpr_50": 0.8684
+    },
+    "chnsenticorp": {
+      "n": 39,
+      "neg_n": 39,
+      "fpr_app_rule": 0.0,
+      "fpr_50": 0.0
+    },
+    "douyin_style": {
+      "n": 103,
+      "neg_n": 103,
+      "fpr_app_rule": 0.0097,
+      "fpr_50": 0.0097
+    },
+    "hardneg_thucnews": {
+      "n": 84,
+      "neg_n": 84,
+      "fpr_app_rule": 0.0,
+      "fpr_50": 0.0
+    },
+    "hardneg_toutiao": {
+      "n": 57,
+      "neg_n": 57,
+      "fpr_app_rule": 0.0,
+      "fpr_50": 0.0
+    },
+    "hc3_chinese": {
+      "n": 76,
+      "neg_n": 76,
+      "fpr_app_rule": 0.0,
+      "fpr_50": 0.0
+    },
+    "medical_cn": {
+      "n": 164,
+      "neg_n": 164,
+      "fpr_app_rule": 0.0,
+      "fpr_50": 0.0
+    },
+    "quanshiyun_alpaca": {
+      "n": 597,
+      "neg_n": 309,
+      "fpr_app_rule": 0.1553,
+      "fpr_50": 0.1715,
+      "pos_n": 288,
+      "tpr_app_rule": 0.8924,
+      "tpr_50": 0.9097
+    },
+    "quanshiyun_csv": {
+      "n": 164,
+      "pos_n": 164,
+      "tpr_app_rule": 1.0,
+      "tpr_50": 1.0
+    },
+    "quanshiyun_csv_solo": {
+      "n": 161,
+      "pos_n": 161,
+      "tpr_app_rule": 0.9876,
+      "tpr_50": 0.9876
+    },
+    "thucnews": {
+      "n": 382,
+      "neg_n": 382,
+      "fpr_app_rule": 0.0,
+      "fpr_50": 0.0
+    },
+    "toutiao": {
+      "n": 336,
+      "neg_n": 336,
+      "fpr_app_rule": 0.0,
+      "fpr_50": 0.0
+    },
+    "vanila434_elder": {
+      "n": 9,
+      "neg_n": 5,
+      "fpr_app_rule": 0.2,
+      "fpr_50": 0.2,
+      "pos_n": 4,
+      "tpr_app_rule": 1.0,
+      "tpr_50": 1.0
+    }
+  },
+  "probes_40": {
+    "scam_hit": "16/22",
+    "scam_recall": 0.7273,
+    "hard_neg_fp": "0/18",
+    "hard_neg_fpr": 0.0,
+    "probe_scene_acc": 0.6,
+    "long_tail_hook_hit": true,
+    "long_tail_hook_prob": 0.982
+  }
+}

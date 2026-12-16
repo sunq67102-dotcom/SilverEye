@@ -273,6 +273,7 @@ object SignalDsp {
         val trimmedPcm: FloatArray = FloatArray(0),
         val qVec: FloatArray = FloatArray(5),
         val specs: List<FloatArray> = emptyList(),
+        val rawWindows: List<FloatArray> = emptyList(),
         val rawDurSec: Float = 0f,
         val speechDurSec: Float = 0f,
         val speechRatio: Float = 0f,
@@ -325,7 +326,11 @@ object SignalDsp {
      * 完整复现 Python _extract_audio_windows_and_quality，并增加底噪绝对峰值与频谱人声能量门控：
      * 绝对峰值/RMS 门控 + VAD 去静音 + <0.8s 真跳过 + 人声频带/平坦度校验 + RMS -20dBFS 归一 + 5 维 q_a + 最多 maxWindows 段 [3, 80, 300]。
      */
-    fun prepareAudioForSilverEye(rawPcm16k: FloatArray, maxWindows: Int = 4): VadPreparedAudio {
+    fun prepareAudioForSilverEye(
+        rawPcm16k: FloatArray,
+        maxWindows: Int = 4,
+        computeMelSpecs: Boolean = true,
+    ): VadPreparedAudio {
         val rawDur = rawPcm16k.size.toFloat() / TARGET_SR
         var peakAbs = 0f
         for (v in rawPcm16k) {
@@ -462,12 +467,25 @@ object SignalDsp {
             }
         }
 
-        val specs = chunks.map { extractLogMelDelta3Ch(it) }
+        // 为 v3 波形声学分支生成严格对齐 Python fix_audio_length (RMS=0.08, clip[-1,1]) 的 3s 原始波形窗口
+        val rawWindows = chunks.map { ch ->
+            var sq = 0.0
+            for (v in ch) sq += v.toDouble() * v.toDouble()
+            val rms = sqrt(sq / ch.size + 1e-8).toFloat()
+            if (rms > 1e-4f) {
+                val g = 0.08f / rms
+                FloatArray(ch.size) { idx -> (ch[idx] * g).coerceIn(-1f, 1f) }
+            } else {
+                ch.copyOf()
+            }
+        }
+        val specs = if (computeMelSpecs) chunks.map { extractLogMelDelta3Ch(it) } else emptyList()
         return VadPreparedAudio(
             hasVoice = true,
             trimmedPcm = trimmed,
             qVec = qVec,
             specs = specs,
+            rawWindows = rawWindows,
             rawDurSec = rawDur,
             speechDurSec = speechDurSec,
             speechRatio = speechRatio,

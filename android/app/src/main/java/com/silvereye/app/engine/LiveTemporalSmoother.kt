@@ -34,6 +34,7 @@ class LiveTemporalSmoother(
     private var upgradeStreak = 0
     private var downgradeStreak = 0
     private var pendingTarget: VerdictLevel? = null
+    private var textRiskStreak = 0
 
     @Synchronized
     fun reset() {
@@ -46,6 +47,7 @@ class LiveTemporalSmoother(
         upgradeStreak = 0
         downgradeStreak = 0
         pendingTarget = null
+        textRiskStreak = 0
     }
 
     @Synchronized
@@ -146,20 +148,44 @@ class LiveTemporalSmoother(
         val vAlert = smoothV != null && smoothV >= thV
         val aAlert = smoothA != null && smoothA >= thA
 
-        val (headline, advice) = buildStableTexts(stableLevel, vAlert, aAlert)
+        // 独立话术预警连续 2 帧确认防抖，彻底杜绝 OCR 单帧错字/碎片抖动误报
+        if (raw.textRiskFlagged) {
+            textRiskStreak = min(10, textRiskStreak + 1)
+        } else {
+            textRiskStreak = max(0, textRiskStreak - 1)
+        }
+        val confirmedTextRisk = textRiskStreak >= 2
+
+        val (headline, baseAdvice) = buildStableTexts(stableLevel, vAlert, aAlert, raw.visionEffectNote, raw.audioEffectNote)
+        val fullAdvice = if (confirmedTextRisk) {
+            val fTag = raw.textFraudTypeName?.takeIf { it.isNotBlank() && it != "正常安全" } ?: "疑似涉诈话术"
+            val rPct = raw.textRiskProb?.let { "${(it * 100).toInt()}%" } ?: ""
+            "$baseAdvice\n【独立话术预警】命中「$fTag」($rPct)：切勿私加微信、转账或透露验证码，请先找家人核实！"
+        } else {
+            baseAdvice
+        }
         return raw.copy(
             level = stableLevel,
             headline = headline,
-            elderAdvice = advice,
+            elderAdvice = fullAdvice,
             visionProbGated = smoothV,
             audioProbGated = smoothA,
             m3GatedAlert = stableLevel == VerdictLevel.HIGH,
             visionAlert = vAlert && stableLevel == VerdictLevel.HIGH,
             audioAlert = aAlert && stableLevel == VerdictLevel.HIGH,
+            textRiskFlagged = confirmedTextRisk,
+            textFraudTypeName = if (confirmedTextRisk) raw.textFraudTypeName else null,
         )
     }
 
-    private fun buildStableTexts(level: VerdictLevel, vAlert: Boolean, aAlert: Boolean): Pair<String, String> {
+    private fun buildStableTexts(
+        level: VerdictLevel,
+        vAlert: Boolean,
+        aAlert: Boolean,
+        visionEffectNote: String?,
+        audioEffectNote: String?,
+    ): Pair<String, String> {
+        val effNote = listOfNotNull(visionEffectNote, audioEffectNote).joinToString(" · ")
         return when (level) {
             VerdictLevel.HIGH -> when {
                 vAlert && aAlert -> Pair(
@@ -177,11 +203,19 @@ class LiveTemporalSmoother(
             }
             VerdictLevel.MEDIUM -> Pair(
                 "发现轻度 AI 合成特征，建议谨慎核实",
-                "连续多帧检出一定程度的合成、重度美颜或变声痕迹（未达高危红线），如涉及花钱、领福利或用药建议，请先和家人商量。",
+                if (effNote.isNotBlank()) {
+                    "连续多帧检出轻度异常与后期修饰（$effNote），尚未达高危红线；如涉及花钱或用药建议，请先和家人商量。"
+                } else {
+                    "连续多帧检出一定程度的合成、重度美颜或变声痕迹（未达高危红线），如涉及花钱、领福利或用药建议，请先和家人商量。"
+                },
             )
             VerdictLevel.LOW -> Pair(
-                "未见明显 AI 合成痕迹",
-                "多帧连续监测音画特征整体符合常规实拍。涉及转账与保健品仍请保持谨慎。",
+                if (effNote.isNotBlank()) "未见 AI 伪造（检测到正常后期）" else "未见明显 AI 合成痕迹",
+                if (effNote.isNotBlank()) {
+                    "多帧监测为正常真人后期（$effNote），未见 AI 换脸/克隆痕迹。涉及转账与保健品仍请谨慎。"
+                } else {
+                    "多帧连续监测音画特征整体符合常规实拍。涉及转账与保健品仍请保持谨慎。"
+                },
             )
             VerdictLevel.INSUFFICIENT -> Pair(
                 "音画证据不足，正在持续采样",

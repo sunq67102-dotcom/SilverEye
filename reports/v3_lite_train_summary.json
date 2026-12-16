@@ -1,0 +1,3095 @@
+{
+  "run_name": "v3_lite_full",
+  "smoke": false,
+  "stages": {
+    "vision": {
+      "backbone": "convnext_atto.d2_in1k",
+      "params_m": 3.55,
+      "calib": {
+        "temperature": 1.75,
+        "th_alert": 0.6702,
+        "th_watch": 0.2,
+        "calib_nll": 0.1164
+      },
+      "val_calibrated": {
+        "auc_all": 0.9848,
+        "auc_clean": 0.9844,
+        "real_fpr_alert": 0.0192,
+        "fake_tpr_alert": 0.9117,
+        "d03_effect_acc": 0.7617,
+        "strength_acc": 0.9623,
+        "by_source": {
+          "FFHQ": {
+            "n": 165,
+            "real_fpr_alert": 0.0606
+          },
+          "FaceForensics-DFD": {
+            "n": 88,
+            "fake_tpr_alert": 0.6818
+          },
+          "LFW": {
+            "n": 554,
+            "real_fpr_alert": 0.0
+          },
+          "OpenFakeTiny": {
+            "n": 60,
+            "real_fpr_alert": 0.0968,
+            "fake_tpr_alert": 0.6897
+          },
+          "SFHQ": {
+            "n": 457,
+            "fake_tpr_alert": 0.9562
+          },
+          "StyleGAN": {
+            "n": 176,
+            "fake_tpr_alert": 0.9602
+          }
+        },
+        "by_effect": {
+          "background_blur": {
+            "n": 78,
+            "real_fpr_alert": 0.0,
+            "real_fpr_watch": 0.0,
+            "fake_tpr_alert": 0.9167
+          },
+          "caption_compression": {
+            "n": 82,
+            "real_fpr_alert": 0.0208,
+            "real_fpr_watch": 0.0208,
+            "fake_tpr_alert": 0.9706
+          },
+          "face_warp": {
+            "n": 85,
+            "real_fpr_alert": 0.0227,
+            "real_fpr_watch": 0.0455,
+            "fake_tpr_alert": 0.9024
+          },
+          "filter": {
+            "n": 28,
+            "real_fpr_alert": 0.2222,
+            "real_fpr_watch": 0.2222,
+            "fake_tpr_alert": 0.9474
+          },
+          "sharpen": {
+            "n": 75,
+            "real_fpr_alert": 0.0,
+            "real_fpr_watch": 0.0,
+            "fake_tpr_alert": 0.7714
+          },
+          "skin_smoothing_heavy": {
+            "n": 81,
+            "real_fpr_alert": 0.0204,
+            "real_fpr_watch": 0.0408,
+            "fake_tpr_alert": 0.875
+          },
+          "skin_smoothing_light": {
+            "n": 80,
+            "real_fpr_alert": 0.0,
+            "real_fpr_watch": 0.0286,
+            "fake_tpr_alert": 0.8889
+          },
+          "skin_smoothing_medium": {
+            "n": 78,
+            "real_fpr_alert": 0.0227,
+            "real_fpr_watch": 0.0227,
+            "fake_tpr_alert": 0.8824
+          },
+          "sticker": {
+            "n": 73,
+            "real_fpr_alert": 0.0,
+            "real_fpr_watch": 0.0,
+            "fake_tpr_alert": 1.0
+          },
+          "visual_mix": {
+            "n": 87,
+            "real_fpr_alert": 0.06,
+            "real_fpr_watch": 0.1,
+            "fake_tpr_alert": 0.9189
+          }
+        }
+      },
+      "onnx": {
+        "fp32_mb": 14.28,
+        "int8_mb": 3.81,
+        "fp32_max_abs_diff": 5e-06,
+        "cpu_int8_latency_ms": 101.33
+      },
+      "history": [
+        {
+          "epoch": 1,
+          "loss": 4.4522,
+          "val": {
+            "auc_all": 0.9871,
+            "auc_clean": 0.9901,
+            "real_fpr_alert": 0.1132,
+            "fake_tpr_alert": 0.9773,
+            "d03_effect_acc": 0.4056,
+            "strength_acc": 0.6862,
+            "by_source": {
+              "FFHQ": {
+                "n": 165,
+                "real_fpr_alert": 0.4667
+              },
+              "FaceForensics-DFD": {
+                "n": 88,
+                "fake_tpr_alert": 0.9886
+              },
+              "LFW": {
+                "n": 554,
+                "real_fpr_alert": 0.0018
+              },
+              "OpenFakeTiny": {
+                "n": 60,
+                "real_fpr_alert": 0.3226,
+                "fake_tpr_alert": 0.8966
+              },
+              "SFHQ": {
+                "n": 457,
+                "fake_tpr_alert": 0.9891
+              },
+              "StyleGAN": {
+                "n": 176,
+                "fake_tpr_alert": 0.983
+              }
+            },
+            "by_effect": {
+              "background_blur": {
+                "n": 78,
+                "real_fpr_alert": 0.1905,
+                "real_fpr_watch": 0.3095,
+                "fake_tpr_alert": 1.0
+              },
+              "caption_compression": {
+                "n": 82,
+                "real_fpr_alert": 0.0208,
+                "real_fpr_watch": 0.1042,
+                "fake_tpr_alert": 0.9412
+              },
+              "face_warp": {
+                "n": 85,
+                "real_fpr_alert": 0.1591,
+                "real_fpr_watch": 0.1591,
+                "fake_tpr_alert": 0.9756
+              },
+              "filter": {
+                "n": 28,
+                "real_fpr_alert": 0.2222,
+                "real_fpr_watch": 0.2222,
+                "fake_tpr_alert": 0.9474
+              },
+              "sharpen": {
+                "n": 75,
+                "real_fpr_alert": 0.125,
+                "real_fpr_watch": 0.125,
+                "fake_tpr_alert": 0.9714
+              },
+              "skin_smoothing_heavy": {
+                "n": 81,
+                "real_fpr_alert": 0.0816,
+                "real_fpr_watch": 0.1224,
+                "fake_tpr_alert": 0.9062
+              },
+              "skin_smoothing_light": {
+                "n": 80,
+                "real_fpr_alert": 0.1429,
+                "real_fpr_watch": 0.1429,
+                "fake_tpr_alert": 0.9778
+              },
+              "skin_smoothing_medium": {
+                "n": 78,
+                "real_fpr_alert": 0.1136,
+                "real_fpr_watch": 0.1818,
+                "fake_tpr_alert": 1.0
+              },
+              "sticker": {
+                "n": 73,
+                "real_fpr_alert": 0.0811,
+                "real_fpr_watch": 0.1081,
+                "fake_tpr_alert": 1.0
+              },
+              "visual_mix": {
+                "n": 87,
+                "real_fpr_alert": 0.04,
+                "real_fpr_watch": 0.06,
+                "fake_tpr_alert": 0.8919
+              }
+            }
+          },
+          "score": 0.9593
+        },
+        {
+          "epoch": 2,
+          "loss": 3.1784,
+          "val": {
+            "auc_all": 0.987,
+            "auc_clean": 0.9894,
+            "real_fpr_alert": 0.0314,
+            "fake_tpr_alert": 0.8872,
+            "d03_effect_acc": 0.4806,
+            "strength_acc": 0.6946,
+            "by_source": {
+              "FFHQ": {
+                "n": 165,
+                "real_fpr_alert": 0.0909
+              },
+              "FaceForensics-DFD": {
+                "n": 88,
+                "fake_tpr_alert": 0.7273
+              },
+              "LFW": {
+                "n": 554,
+                "real_fpr_alert": 0.0018
+              },
+              "OpenFakeTiny": {
+                "n": 60,
+                "real_fpr_alert": 0.0645,
+                "fake_tpr_alert": 0.5517
+              },
+              "SFHQ": {
+                "n": 457,
+                "fake_tpr_alert": 0.9409
+              },
+              "StyleGAN": {
+                "n": 176,
+                "fake_tpr_alert": 0.8807
+              }
+            },
+            "by_effect": {
+              "background_blur": {
+                "n": 78,
+                "real_fpr_alert": 0.0714,
+                "real_fpr_watch": 0.0952,
+                "fake_tpr_alert": 0.9722
+              },
+              "caption_compression": {
+                "n": 82,
+                "real_fpr_alert": 0.0833,
+                "real_fpr_watch": 0.0833,
+                "fake_tpr_alert": 0.9706
+              },
+              "face_warp": {
+                "n": 85,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0227,
+                "fake_tpr_alert": 0.8293
+              },
+              "filter": {
+                "n": 28,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.2222,
+                "fake_tpr_alert": 0.8947
+              },
+              "sharpen": {
+                "n": 75,
+                "real_fpr_alert": 0.025,
+                "real_fpr_watch": 0.025,
+                "fake_tpr_alert": 0.7429
+              },
+              "skin_smoothing_heavy": {
+                "n": 81,
+                "real_fpr_alert": 0.0612,
+                "real_fpr_watch": 0.0816,
+                "fake_tpr_alert": 0.9062
+              },
+              "skin_smoothing_light": {
+                "n": 80,
+                "real_fpr_alert": 0.0286,
+                "real_fpr_watch": 0.0857,
+                "fake_tpr_alert": 0.8222
+              },
+              "skin_smoothing_medium": {
+                "n": 78,
+                "real_fpr_alert": 0.0227,
+                "real_fpr_watch": 0.0227,
+                "fake_tpr_alert": 0.8824
+              },
+              "sticker": {
+                "n": 73,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.9167
+              },
+              "visual_mix": {
+                "n": 87,
+                "real_fpr_alert": 0.1,
+                "real_fpr_watch": 0.14,
+                "fake_tpr_alert": 0.973
+              }
+            }
+          },
+          "score": 1.1081
+        },
+        {
+          "epoch": 3,
+          "loss": 2.6933,
+          "val": {
+            "auc_all": 0.9897,
+            "auc_clean": 0.9913,
+            "real_fpr_alert": 0.0662,
+            "fake_tpr_alert": 0.9591,
+            "d03_effect_acc": 0.5716,
+            "strength_acc": 0.8661,
+            "by_source": {
+              "FFHQ": {
+                "n": 165,
+                "real_fpr_alert": 0.2182
+              },
+              "FaceForensics-DFD": {
+                "n": 88,
+                "fake_tpr_alert": 0.9659
+              },
+              "LFW": {
+                "n": 554,
+                "real_fpr_alert": 0.0018
+              },
+              "OpenFakeTiny": {
+                "n": 60,
+                "real_fpr_alert": 0.5161,
+                "fake_tpr_alert": 0.8276
+              },
+              "SFHQ": {
+                "n": 457,
+                "fake_tpr_alert": 0.9781
+              },
+              "StyleGAN": {
+                "n": 176,
+                "fake_tpr_alert": 0.9602
+              }
+            },
+            "by_effect": {
+              "background_blur": {
+                "n": 78,
+                "real_fpr_alert": 0.0238,
+                "real_fpr_watch": 0.0238,
+                "fake_tpr_alert": 1.0
+              },
+              "caption_compression": {
+                "n": 82,
+                "real_fpr_alert": 0.0625,
+                "real_fpr_watch": 0.1042,
+                "fake_tpr_alert": 1.0
+              },
+              "face_warp": {
+                "n": 85,
+                "real_fpr_alert": 0.0682,
+                "real_fpr_watch": 0.0909,
+                "fake_tpr_alert": 0.878
+              },
+              "filter": {
+                "n": 28,
+                "real_fpr_alert": 0.2222,
+                "real_fpr_watch": 0.2222,
+                "fake_tpr_alert": 1.0
+              },
+              "sharpen": {
+                "n": 75,
+                "real_fpr_alert": 0.125,
+                "real_fpr_watch": 0.15,
+                "fake_tpr_alert": 0.9429
+              },
+              "skin_smoothing_heavy": {
+                "n": 81,
+                "real_fpr_alert": 0.0408,
+                "real_fpr_watch": 0.0612,
+                "fake_tpr_alert": 0.7812
+              },
+              "skin_smoothing_light": {
+                "n": 80,
+                "real_fpr_alert": 0.0286,
+                "real_fpr_watch": 0.0571,
+                "fake_tpr_alert": 0.9778
+              },
+              "skin_smoothing_medium": {
+                "n": 78,
+                "real_fpr_alert": 0.0455,
+                "real_fpr_watch": 0.0682,
+                "fake_tpr_alert": 0.9706
+              },
+              "sticker": {
+                "n": 73,
+                "real_fpr_alert": 0.0541,
+                "real_fpr_watch": 0.0811,
+                "fake_tpr_alert": 1.0
+              },
+              "visual_mix": {
+                "n": 87,
+                "real_fpr_alert": 0.04,
+                "real_fpr_watch": 0.06,
+                "fake_tpr_alert": 0.8919
+              }
+            }
+          },
+          "score": 1.0905
+        },
+        {
+          "epoch": 4,
+          "loss": 2.3163,
+          "val": {
+            "auc_all": 0.9854,
+            "auc_clean": 0.9893,
+            "real_fpr_alert": 0.0113,
+            "fake_tpr_alert": 0.8044,
+            "d03_effect_acc": 0.5636,
+            "strength_acc": 0.8326,
+            "by_source": {
+              "FFHQ": {
+                "n": 165,
+                "real_fpr_alert": 0.0424
+              },
+              "FaceForensics-DFD": {
+                "n": 88,
+                "fake_tpr_alert": 0.5227
+              },
+              "LFW": {
+                "n": 554,
+                "real_fpr_alert": 0.0
+              },
+              "OpenFakeTiny": {
+                "n": 60,
+                "real_fpr_alert": 0.0645,
+                "fake_tpr_alert": 0.5172
+              },
+              "SFHQ": {
+                "n": 457,
+                "fake_tpr_alert": 0.884
+              },
+              "StyleGAN": {
+                "n": 176,
+                "fake_tpr_alert": 0.8239
+              }
+            },
+            "by_effect": {
+              "background_blur": {
+                "n": 78,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.6667
+              },
+              "caption_compression": {
+                "n": 82,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.7941
+              },
+              "face_warp": {
+                "n": 85,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.7805
+              },
+              "filter": {
+                "n": 28,
+                "real_fpr_alert": 0.1111,
+                "real_fpr_watch": 0.2222,
+                "fake_tpr_alert": 0.8947
+              },
+              "sharpen": {
+                "n": 75,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.6857
+              },
+              "skin_smoothing_heavy": {
+                "n": 81,
+                "real_fpr_alert": 0.0408,
+                "real_fpr_watch": 0.0408,
+                "fake_tpr_alert": 0.8438
+              },
+              "skin_smoothing_light": {
+                "n": 80,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.8
+              },
+              "skin_smoothing_medium": {
+                "n": 78,
+                "real_fpr_alert": 0.0227,
+                "real_fpr_watch": 0.0227,
+                "fake_tpr_alert": 0.7353
+              },
+              "sticker": {
+                "n": 73,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.8056
+              },
+              "visual_mix": {
+                "n": 87,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.02,
+                "fake_tpr_alert": 0.8919
+              }
+            }
+          },
+          "score": 1.1657
+        },
+        {
+          "epoch": 5,
+          "loss": 2.0325,
+          "val": {
+            "auc_all": 0.9883,
+            "auc_clean": 0.9906,
+            "real_fpr_alert": 0.0218,
+            "fake_tpr_alert": 0.9117,
+            "d03_effect_acc": 0.6426,
+            "strength_acc": 0.8745,
+            "by_source": {
+              "FFHQ": {
+                "n": 165,
+                "real_fpr_alert": 0.0667
+              },
+              "FaceForensics-DFD": {
+                "n": 88,
+                "fake_tpr_alert": 0.8068
+              },
+              "LFW": {
+                "n": 554,
+                "real_fpr_alert": 0.0
+              },
+              "OpenFakeTiny": {
+                "n": 60,
+                "real_fpr_alert": 0.129,
+                "fake_tpr_alert": 0.6207
+              },
+              "SFHQ": {
+                "n": 457,
+                "fake_tpr_alert": 0.9431
+              },
+              "StyleGAN": {
+                "n": 176,
+                "fake_tpr_alert": 0.9148
+              }
+            },
+            "by_effect": {
+              "background_blur": {
+                "n": 78,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.9167
+              },
+              "caption_compression": {
+                "n": 82,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.9412
+              },
+              "face_warp": {
+                "n": 85,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.878
+              },
+              "filter": {
+                "n": 28,
+                "real_fpr_alert": 0.1111,
+                "real_fpr_watch": 0.1111,
+                "fake_tpr_alert": 0.9474
+              },
+              "sharpen": {
+                "n": 75,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.8
+              },
+              "skin_smoothing_heavy": {
+                "n": 81,
+                "real_fpr_alert": 0.1224,
+                "real_fpr_watch": 0.1224,
+                "fake_tpr_alert": 0.9688
+              },
+              "skin_smoothing_light": {
+                "n": 80,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0286,
+                "fake_tpr_alert": 0.8889
+              },
+              "skin_smoothing_medium": {
+                "n": 78,
+                "real_fpr_alert": 0.0227,
+                "real_fpr_watch": 0.0227,
+                "fake_tpr_alert": 0.9706
+              },
+              "sticker": {
+                "n": 73,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.9722
+              },
+              "visual_mix": {
+                "n": 87,
+                "real_fpr_alert": 0.04,
+                "real_fpr_watch": 0.06,
+                "fake_tpr_alert": 0.9459
+              }
+            }
+          },
+          "score": 1.1805
+        },
+        {
+          "epoch": 6,
+          "loss": 1.7882,
+          "val": {
+            "auc_all": 0.9866,
+            "auc_clean": 0.9882,
+            "real_fpr_alert": 0.0436,
+            "fake_tpr_alert": 0.9399,
+            "d03_effect_acc": 0.6627,
+            "strength_acc": 0.9163,
+            "by_source": {
+              "FFHQ": {
+                "n": 165,
+                "real_fpr_alert": 0.1455
+              },
+              "FaceForensics-DFD": {
+                "n": 88,
+                "fake_tpr_alert": 0.6932
+              },
+              "LFW": {
+                "n": 554,
+                "real_fpr_alert": 0.0054
+              },
+              "OpenFakeTiny": {
+                "n": 60,
+                "real_fpr_alert": 0.1613,
+                "fake_tpr_alert": 0.6552
+              },
+              "SFHQ": {
+                "n": 457,
+                "fake_tpr_alert": 0.9847
+              },
+              "StyleGAN": {
+                "n": 176,
+                "fake_tpr_alert": 0.9943
+              }
+            },
+            "by_effect": {
+              "background_blur": {
+                "n": 78,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 1.0
+              },
+              "caption_compression": {
+                "n": 82,
+                "real_fpr_alert": 0.1042,
+                "real_fpr_watch": 0.1042,
+                "fake_tpr_alert": 0.9706
+              },
+              "face_warp": {
+                "n": 85,
+                "real_fpr_alert": 0.0227,
+                "real_fpr_watch": 0.0227,
+                "fake_tpr_alert": 0.9756
+              },
+              "filter": {
+                "n": 28,
+                "real_fpr_alert": 0.2222,
+                "real_fpr_watch": 0.2222,
+                "fake_tpr_alert": 0.9474
+              },
+              "sharpen": {
+                "n": 75,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.8286
+              },
+              "skin_smoothing_heavy": {
+                "n": 81,
+                "real_fpr_alert": 0.0204,
+                "real_fpr_watch": 0.0408,
+                "fake_tpr_alert": 0.875
+              },
+              "skin_smoothing_light": {
+                "n": 80,
+                "real_fpr_alert": 0.0286,
+                "real_fpr_watch": 0.0286,
+                "fake_tpr_alert": 0.8889
+              },
+              "skin_smoothing_medium": {
+                "n": 78,
+                "real_fpr_alert": 0.0455,
+                "real_fpr_watch": 0.0455,
+                "fake_tpr_alert": 0.9412
+              },
+              "sticker": {
+                "n": 73,
+                "real_fpr_alert": 0.027,
+                "real_fpr_watch": 0.027,
+                "fake_tpr_alert": 1.0
+              },
+              "visual_mix": {
+                "n": 87,
+                "real_fpr_alert": 0.1,
+                "real_fpr_watch": 0.12,
+                "fake_tpr_alert": 0.973
+              }
+            }
+          },
+          "score": 1.1531
+        },
+        {
+          "epoch": 7,
+          "loss": 1.616,
+          "val": {
+            "auc_all": 0.9903,
+            "auc_clean": 0.9911,
+            "real_fpr_alert": 0.0235,
+            "fake_tpr_alert": 0.9126,
+            "d03_effect_acc": 0.672,
+            "strength_acc": 0.9205,
+            "by_source": {
+              "FFHQ": {
+                "n": 165,
+                "real_fpr_alert": 0.0727
+              },
+              "FaceForensics-DFD": {
+                "n": 88,
+                "fake_tpr_alert": 0.7955
+              },
+              "LFW": {
+                "n": 554,
+                "real_fpr_alert": 0.0
+              },
+              "OpenFakeTiny": {
+                "n": 60,
+                "real_fpr_alert": 0.0968,
+                "fake_tpr_alert": 0.6207
+              },
+              "SFHQ": {
+                "n": 457,
+                "fake_tpr_alert": 0.9475
+              },
+              "StyleGAN": {
+                "n": 176,
+                "fake_tpr_alert": 0.9205
+              }
+            },
+            "by_effect": {
+              "background_blur": {
+                "n": 78,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 1.0
+              },
+              "caption_compression": {
+                "n": 82,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.9118
+              },
+              "face_warp": {
+                "n": 85,
+                "real_fpr_alert": 0.0455,
+                "real_fpr_watch": 0.0455,
+                "fake_tpr_alert": 0.9024
+              },
+              "filter": {
+                "n": 28,
+                "real_fpr_alert": 0.2222,
+                "real_fpr_watch": 0.2222,
+                "fake_tpr_alert": 0.8947
+              },
+              "sharpen": {
+                "n": 75,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.7143
+              },
+              "skin_smoothing_heavy": {
+                "n": 81,
+                "real_fpr_alert": 0.0612,
+                "real_fpr_watch": 0.0612,
+                "fake_tpr_alert": 0.9062
+              },
+              "skin_smoothing_light": {
+                "n": 80,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.9556
+              },
+              "skin_smoothing_medium": {
+                "n": 78,
+                "real_fpr_alert": 0.0227,
+                "real_fpr_watch": 0.0227,
+                "fake_tpr_alert": 0.9706
+              },
+              "sticker": {
+                "n": 73,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.9722
+              },
+              "visual_mix": {
+                "n": 87,
+                "real_fpr_alert": 0.08,
+                "real_fpr_watch": 0.08,
+                "fake_tpr_alert": 0.9189
+              }
+            }
+          },
+          "score": 1.1903
+        },
+        {
+          "epoch": 8,
+          "loss": 1.4073,
+          "val": {
+            "auc_all": 0.9844,
+            "auc_clean": 0.9861,
+            "real_fpr_alert": 0.0322,
+            "fake_tpr_alert": 0.9172,
+            "d03_effect_acc": 0.7296,
+            "strength_acc": 0.9289,
+            "by_source": {
+              "FFHQ": {
+                "n": 165,
+                "real_fpr_alert": 0.097
+              },
+              "FaceForensics-DFD": {
+                "n": 88,
+                "fake_tpr_alert": 0.7159
+              },
+              "LFW": {
+                "n": 554,
+                "real_fpr_alert": 0.0
+              },
+              "OpenFakeTiny": {
+                "n": 60,
+                "real_fpr_alert": 0.2581,
+                "fake_tpr_alert": 0.7586
+              },
+              "SFHQ": {
+                "n": 457,
+                "fake_tpr_alert": 0.9519
+              },
+              "StyleGAN": {
+                "n": 176,
+                "fake_tpr_alert": 0.9432
+              }
+            },
+            "by_effect": {
+              "background_blur": {
+                "n": 78,
+                "real_fpr_alert": 0.0238,
+                "real_fpr_watch": 0.0238,
+                "fake_tpr_alert": 1.0
+              },
+              "caption_compression": {
+                "n": 82,
+                "real_fpr_alert": 0.0208,
+                "real_fpr_watch": 0.0208,
+                "fake_tpr_alert": 0.9706
+              },
+              "face_warp": {
+                "n": 85,
+                "real_fpr_alert": 0.0455,
+                "real_fpr_watch": 0.0455,
+                "fake_tpr_alert": 0.9024
+              },
+              "filter": {
+                "n": 28,
+                "real_fpr_alert": 0.2222,
+                "real_fpr_watch": 0.2222,
+                "fake_tpr_alert": 1.0
+              },
+              "sharpen": {
+                "n": 75,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.025,
+                "fake_tpr_alert": 0.7714
+              },
+              "skin_smoothing_heavy": {
+                "n": 81,
+                "real_fpr_alert": 0.0204,
+                "real_fpr_watch": 0.0204,
+                "fake_tpr_alert": 0.9062
+              },
+              "skin_smoothing_light": {
+                "n": 80,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.8667
+              },
+              "skin_smoothing_medium": {
+                "n": 78,
+                "real_fpr_alert": 0.0227,
+                "real_fpr_watch": 0.0227,
+                "fake_tpr_alert": 0.9706
+              },
+              "sticker": {
+                "n": 73,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 1.0
+              },
+              "visual_mix": {
+                "n": 87,
+                "real_fpr_alert": 0.1,
+                "real_fpr_watch": 0.1,
+                "fake_tpr_alert": 0.8919
+              }
+            }
+          },
+          "score": 1.1915
+        },
+        {
+          "epoch": 9,
+          "loss": 1.3013,
+          "val": {
+            "auc_all": 0.9898,
+            "auc_clean": 0.9912,
+            "real_fpr_alert": 0.0322,
+            "fake_tpr_alert": 0.9418,
+            "d03_effect_acc": 0.7443,
+            "strength_acc": 0.9498,
+            "by_source": {
+              "FFHQ": {
+                "n": 165,
+                "real_fpr_alert": 0.1091
+              },
+              "FaceForensics-DFD": {
+                "n": 88,
+                "fake_tpr_alert": 0.8068
+              },
+              "LFW": {
+                "n": 554,
+                "real_fpr_alert": 0.0
+              },
+              "OpenFakeTiny": {
+                "n": 60,
+                "real_fpr_alert": 0.2258,
+                "fake_tpr_alert": 0.7241
+              },
+              "SFHQ": {
+                "n": 457,
+                "fake_tpr_alert": 0.9737
+              },
+              "StyleGAN": {
+                "n": 176,
+                "fake_tpr_alert": 0.9773
+              }
+            },
+            "by_effect": {
+              "background_blur": {
+                "n": 78,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.9167
+              },
+              "caption_compression": {
+                "n": 82,
+                "real_fpr_alert": 0.0208,
+                "real_fpr_watch": 0.0208,
+                "fake_tpr_alert": 0.9706
+              },
+              "face_warp": {
+                "n": 85,
+                "real_fpr_alert": 0.0227,
+                "real_fpr_watch": 0.0227,
+                "fake_tpr_alert": 0.9024
+              },
+              "filter": {
+                "n": 28,
+                "real_fpr_alert": 0.2222,
+                "real_fpr_watch": 0.2222,
+                "fake_tpr_alert": 1.0
+              },
+              "sharpen": {
+                "n": 75,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.8
+              },
+              "skin_smoothing_heavy": {
+                "n": 81,
+                "real_fpr_alert": 0.0204,
+                "real_fpr_watch": 0.0612,
+                "fake_tpr_alert": 0.9062
+              },
+              "skin_smoothing_light": {
+                "n": 80,
+                "real_fpr_alert": 0.0571,
+                "real_fpr_watch": 0.0571,
+                "fake_tpr_alert": 0.9111
+              },
+              "skin_smoothing_medium": {
+                "n": 78,
+                "real_fpr_alert": 0.0227,
+                "real_fpr_watch": 0.0227,
+                "fake_tpr_alert": 0.9706
+              },
+              "sticker": {
+                "n": 73,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 1.0
+              },
+              "visual_mix": {
+                "n": 87,
+                "real_fpr_alert": 0.08,
+                "real_fpr_watch": 0.08,
+                "fake_tpr_alert": 1.0
+              }
+            }
+          },
+          "score": 1.202
+        },
+        {
+          "epoch": 10,
+          "loss": 1.1988,
+          "val": {
+            "auc_all": 0.9859,
+            "auc_clean": 0.9855,
+            "real_fpr_alert": 0.0235,
+            "fake_tpr_alert": 0.9299,
+            "d03_effect_acc": 0.7644,
+            "strength_acc": 0.9331,
+            "by_source": {
+              "FFHQ": {
+                "n": 165,
+                "real_fpr_alert": 0.0727
+              },
+              "FaceForensics-DFD": {
+                "n": 88,
+                "fake_tpr_alert": 0.7955
+              },
+              "LFW": {
+                "n": 554,
+                "real_fpr_alert": 0.0
+              },
+              "OpenFakeTiny": {
+                "n": 60,
+                "real_fpr_alert": 0.0968,
+                "fake_tpr_alert": 0.6552
+              },
+              "SFHQ": {
+                "n": 457,
+                "fake_tpr_alert": 0.9628
+              },
+              "StyleGAN": {
+                "n": 176,
+                "fake_tpr_alert": 0.9659
+              }
+            },
+            "by_effect": {
+              "background_blur": {
+                "n": 78,
+                "real_fpr_alert": 0.0238,
+                "real_fpr_watch": 0.0238,
+                "fake_tpr_alert": 0.9444
+              },
+              "caption_compression": {
+                "n": 82,
+                "real_fpr_alert": 0.0208,
+                "real_fpr_watch": 0.0208,
+                "fake_tpr_alert": 0.9706
+              },
+              "face_warp": {
+                "n": 85,
+                "real_fpr_alert": 0.0227,
+                "real_fpr_watch": 0.0227,
+                "fake_tpr_alert": 0.9024
+              },
+              "filter": {
+                "n": 28,
+                "real_fpr_alert": 0.2222,
+                "real_fpr_watch": 0.2222,
+                "fake_tpr_alert": 0.9474
+              },
+              "sharpen": {
+                "n": 75,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.8
+              },
+              "skin_smoothing_heavy": {
+                "n": 81,
+                "real_fpr_alert": 0.0204,
+                "real_fpr_watch": 0.0204,
+                "fake_tpr_alert": 0.875
+              },
+              "skin_smoothing_light": {
+                "n": 80,
+                "real_fpr_alert": 0.0286,
+                "real_fpr_watch": 0.0286,
+                "fake_tpr_alert": 0.8889
+              },
+              "skin_smoothing_medium": {
+                "n": 78,
+                "real_fpr_alert": 0.0227,
+                "real_fpr_watch": 0.0227,
+                "fake_tpr_alert": 1.0
+              },
+              "sticker": {
+                "n": 73,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.027,
+                "fake_tpr_alert": 1.0
+              },
+              "visual_mix": {
+                "n": 87,
+                "real_fpr_alert": 0.08,
+                "real_fpr_watch": 0.08,
+                "fake_tpr_alert": 0.9459
+              }
+            }
+          },
+          "score": 1.2182
+        },
+        {
+          "epoch": 11,
+          "loss": 1.136,
+          "val": {
+            "auc_all": 0.9847,
+            "auc_clean": 0.9843,
+            "real_fpr_alert": 0.0218,
+            "fake_tpr_alert": 0.9236,
+            "d03_effect_acc": 0.759,
+            "strength_acc": 0.9582,
+            "by_source": {
+              "FFHQ": {
+                "n": 165,
+                "real_fpr_alert": 0.0667
+              },
+              "FaceForensics-DFD": {
+                "n": 88,
+                "fake_tpr_alert": 0.7273
+              },
+              "LFW": {
+                "n": 554,
+                "real_fpr_alert": 0.0
+              },
+              "OpenFakeTiny": {
+                "n": 60,
+                "real_fpr_alert": 0.0968,
+                "fake_tpr_alert": 0.7241
+              },
+              "SFHQ": {
+                "n": 457,
+                "fake_tpr_alert": 0.9628
+              },
+              "StyleGAN": {
+                "n": 176,
+                "fake_tpr_alert": 0.9659
+              }
+            },
+            "by_effect": {
+              "background_blur": {
+                "n": 78,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.9167
+              },
+              "caption_compression": {
+                "n": 82,
+                "real_fpr_alert": 0.0208,
+                "real_fpr_watch": 0.0208,
+                "fake_tpr_alert": 0.9706
+              },
+              "face_warp": {
+                "n": 85,
+                "real_fpr_alert": 0.0227,
+                "real_fpr_watch": 0.0227,
+                "fake_tpr_alert": 0.9024
+              },
+              "filter": {
+                "n": 28,
+                "real_fpr_alert": 0.2222,
+                "real_fpr_watch": 0.2222,
+                "fake_tpr_alert": 0.9474
+              },
+              "sharpen": {
+                "n": 75,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.8
+              },
+              "skin_smoothing_heavy": {
+                "n": 81,
+                "real_fpr_alert": 0.0204,
+                "real_fpr_watch": 0.0204,
+                "fake_tpr_alert": 0.875
+              },
+              "skin_smoothing_light": {
+                "n": 80,
+                "real_fpr_alert": 0.0286,
+                "real_fpr_watch": 0.0286,
+                "fake_tpr_alert": 0.8889
+              },
+              "skin_smoothing_medium": {
+                "n": 78,
+                "real_fpr_alert": 0.0227,
+                "real_fpr_watch": 0.0227,
+                "fake_tpr_alert": 0.9706
+              },
+              "sticker": {
+                "n": 73,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 1.0
+              },
+              "visual_mix": {
+                "n": 87,
+                "real_fpr_alert": 0.08,
+                "real_fpr_watch": 0.08,
+                "fake_tpr_alert": 0.9189
+              }
+            }
+          },
+          "score": 1.2177
+        },
+        {
+          "epoch": 12,
+          "loss": 1.1035,
+          "val": {
+            "auc_all": 0.9848,
+            "auc_clean": 0.9844,
+            "real_fpr_alert": 0.0209,
+            "fake_tpr_alert": 0.9245,
+            "d03_effect_acc": 0.7617,
+            "strength_acc": 0.9623,
+            "by_source": {
+              "FFHQ": {
+                "n": 165,
+                "real_fpr_alert": 0.0606
+              },
+              "FaceForensics-DFD": {
+                "n": 88,
+                "fake_tpr_alert": 0.7273
+              },
+              "LFW": {
+                "n": 554,
+                "real_fpr_alert": 0.0
+              },
+              "OpenFakeTiny": {
+                "n": 60,
+                "real_fpr_alert": 0.0968,
+                "fake_tpr_alert": 0.7241
+              },
+              "SFHQ": {
+                "n": 457,
+                "fake_tpr_alert": 0.9606
+              },
+              "StyleGAN": {
+                "n": 176,
+                "fake_tpr_alert": 0.9659
+              }
+            },
+            "by_effect": {
+              "background_blur": {
+                "n": 78,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.9167
+              },
+              "caption_compression": {
+                "n": 82,
+                "real_fpr_alert": 0.0208,
+                "real_fpr_watch": 0.0208,
+                "fake_tpr_alert": 0.9706
+              },
+              "face_warp": {
+                "n": 85,
+                "real_fpr_alert": 0.0227,
+                "real_fpr_watch": 0.0227,
+                "fake_tpr_alert": 0.9024
+              },
+              "filter": {
+                "n": 28,
+                "real_fpr_alert": 0.2222,
+                "real_fpr_watch": 0.2222,
+                "fake_tpr_alert": 0.9474
+              },
+              "sharpen": {
+                "n": 75,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.8
+              },
+              "skin_smoothing_heavy": {
+                "n": 81,
+                "real_fpr_alert": 0.0204,
+                "real_fpr_watch": 0.0204,
+                "fake_tpr_alert": 0.875
+              },
+              "skin_smoothing_light": {
+                "n": 80,
+                "real_fpr_alert": 0.0286,
+                "real_fpr_watch": 0.0286,
+                "fake_tpr_alert": 0.8889
+              },
+              "skin_smoothing_medium": {
+                "n": 78,
+                "real_fpr_alert": 0.0227,
+                "real_fpr_watch": 0.0227,
+                "fake_tpr_alert": 0.9706
+              },
+              "sticker": {
+                "n": 73,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 1.0
+              },
+              "visual_mix": {
+                "n": 87,
+                "real_fpr_alert": 0.08,
+                "real_fpr_watch": 0.08,
+                "fake_tpr_alert": 0.973
+              }
+            }
+          },
+          "score": 1.22
+        }
+      ]
+    },
+    "audio": {
+      "backbone": "audio_lite_dualspec_se",
+      "params_m": 3.43,
+      "calib": {
+        "temperature": 1.75,
+        "th_alert": 0.7977,
+        "th_watch": 0.6315,
+        "calib_nll": 0.3306
+      },
+      "val_calibrated": {
+        "auc_all": 0.96,
+        "auc_clean": 0.9708,
+        "real_fpr_alert": 0.0127,
+        "fake_tpr_alert": 0.5543,
+        "d06_effect_acc": 0.5026,
+        "strength_acc": 0.8212,
+        "by_source": {
+          "AISHELL-1": {
+            "n": 647,
+            "real_fpr_alert": 0.0
+          },
+          "CFAD": {
+            "n": 743,
+            "fake_tpr_alert": 0.6124
+          },
+          "CFAD-aishell3": {
+            "n": 41,
+            "real_fpr_alert": 0.1951
+          },
+          "CFAD-magicconversa": {
+            "n": 188,
+            "real_fpr_alert": 0.0106
+          },
+          "InTheWild": {
+            "n": 148,
+            "real_fpr_alert": 0.0242,
+            "fake_tpr_alert": 0.9167
+          },
+          "VITS-fanchen-C": {
+            "n": 233,
+            "fake_tpr_alert": 0.4893
+          }
+        },
+        "by_effect": {
+          "audio_mix": {
+            "n": 93,
+            "real_fpr_alert": 0.0,
+            "real_fpr_watch": 0.0208,
+            "fake_tpr_alert": 0.3111
+          },
+          "denoise_heavy": {
+            "n": 98,
+            "real_fpr_alert": 0.0385,
+            "real_fpr_watch": 0.0962,
+            "fake_tpr_alert": 0.3696
+          },
+          "denoise_light": {
+            "n": 81,
+            "real_fpr_alert": 0.0278,
+            "real_fpr_watch": 0.0278,
+            "fake_tpr_alert": 0.5778
+          },
+          "music": {
+            "n": 107,
+            "real_fpr_alert": 0.0,
+            "real_fpr_watch": 0.0182,
+            "fake_tpr_alert": 0.4615
+          },
+          "pitch_down": {
+            "n": 90,
+            "real_fpr_alert": 0.0,
+            "real_fpr_watch": 0.0652,
+            "fake_tpr_alert": 0.3636
+          },
+          "pitch_up": {
+            "n": 106,
+            "real_fpr_alert": 0.0,
+            "real_fpr_watch": 0.0192,
+            "fake_tpr_alert": 0.463
+          },
+          "reverb": {
+            "n": 97,
+            "real_fpr_alert": 0.0,
+            "real_fpr_watch": 0.0,
+            "fake_tpr_alert": 0.3659
+          },
+          "speech_enhance": {
+            "n": 100,
+            "real_fpr_alert": 0.0208,
+            "real_fpr_watch": 0.0417,
+            "fake_tpr_alert": 0.6346
+          },
+          "tempo": {
+            "n": 89,
+            "real_fpr_alert": 0.0213,
+            "real_fpr_watch": 0.0426,
+            "fake_tpr_alert": 0.619
+          },
+          "timbre_eq": {
+            "n": 102,
+            "real_fpr_alert": 0.0196,
+            "real_fpr_watch": 0.0392,
+            "fake_tpr_alert": 0.5686
+          }
+        }
+      },
+      "onnx": {
+        "fp32_mb": 13.75,
+        "int8_mb": 3.57,
+        "fp32_max_abs_diff": 2e-06,
+        "int8_logit_diff": 0.0032,
+        "cpu_fp32_latency_ms": 8.51,
+        "cpu_int8_latency_ms": 14.68
+      },
+      "history": [
+        {
+          "epoch": 1,
+          "loss": 5.6975,
+          "val": {
+            "auc_all": 0.9187,
+            "auc_clean": 0.9269,
+            "real_fpr_alert": 0.002,
+            "fake_tpr_alert": 0.3635,
+            "d06_effect_acc": 0.0,
+            "strength_acc": 0.5754,
+            "by_source": {
+              "AISHELL-1": {
+                "n": 647,
+                "real_fpr_alert": 0.0
+              },
+              "CFAD": {
+                "n": 743,
+                "fake_tpr_alert": 0.3984
+              },
+              "CFAD-aishell3": {
+                "n": 41,
+                "real_fpr_alert": 0.0
+              },
+              "CFAD-magicconversa": {
+                "n": 188,
+                "real_fpr_alert": 0.016
+              },
+              "InTheWild": {
+                "n": 148,
+                "real_fpr_alert": 0.0,
+                "fake_tpr_alert": 0.4583
+              },
+              "VITS-fanchen-C": {
+                "n": 233,
+                "fake_tpr_alert": 0.2575
+              }
+            },
+            "by_effect": {
+              "audio_mix": {
+                "n": 93,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.2889
+              },
+              "denoise_heavy": {
+                "n": 98,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.3696
+              },
+              "denoise_light": {
+                "n": 81,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0278,
+                "fake_tpr_alert": 0.4444
+              },
+              "music": {
+                "n": 107,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0545,
+                "fake_tpr_alert": 0.4423
+              },
+              "pitch_down": {
+                "n": 90,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.2045
+              },
+              "pitch_up": {
+                "n": 106,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.3519
+              },
+              "reverb": {
+                "n": 97,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.2195
+              },
+              "speech_enhance": {
+                "n": 100,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0208,
+                "fake_tpr_alert": 0.4231
+              },
+              "tempo": {
+                "n": 89,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0426,
+                "fake_tpr_alert": 0.4524
+              },
+              "timbre_eq": {
+                "n": 102,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.3333
+              }
+            }
+          },
+          "score": 0.9157
+        },
+        {
+          "epoch": 2,
+          "loss": 4.6509,
+          "val": {
+            "auc_all": 0.9165,
+            "auc_clean": 0.9261,
+            "real_fpr_alert": 0.063,
+            "fake_tpr_alert": 0.6495,
+            "d06_effect_acc": 0.0955,
+            "strength_acc": 0.7039,
+            "by_source": {
+              "AISHELL-1": {
+                "n": 647,
+                "real_fpr_alert": 0.0294
+              },
+              "CFAD": {
+                "n": 743,
+                "fake_tpr_alert": 0.7066
+              },
+              "CFAD-aishell3": {
+                "n": 41,
+                "real_fpr_alert": 0.2439
+              },
+              "CFAD-magicconversa": {
+                "n": 188,
+                "real_fpr_alert": 0.0319
+              },
+              "InTheWild": {
+                "n": 148,
+                "real_fpr_alert": 0.2097,
+                "fake_tpr_alert": 0.875
+              },
+              "VITS-fanchen-C": {
+                "n": 233,
+                "fake_tpr_alert": 0.5966
+              }
+            },
+            "by_effect": {
+              "audio_mix": {
+                "n": 93,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.4
+              },
+              "denoise_heavy": {
+                "n": 98,
+                "real_fpr_alert": 0.1346,
+                "real_fpr_watch": 0.1923,
+                "fake_tpr_alert": 0.7826
+              },
+              "denoise_light": {
+                "n": 81,
+                "real_fpr_alert": 0.1944,
+                "real_fpr_watch": 0.1944,
+                "fake_tpr_alert": 0.7333
+              },
+              "music": {
+                "n": 107,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.5577
+              },
+              "pitch_down": {
+                "n": 90,
+                "real_fpr_alert": 0.0652,
+                "real_fpr_watch": 0.1087,
+                "fake_tpr_alert": 0.3409
+              },
+              "pitch_up": {
+                "n": 106,
+                "real_fpr_alert": 0.0192,
+                "real_fpr_watch": 0.0577,
+                "fake_tpr_alert": 0.4444
+              },
+              "reverb": {
+                "n": 97,
+                "real_fpr_alert": 0.0179,
+                "real_fpr_watch": 0.0179,
+                "fake_tpr_alert": 0.4146
+              },
+              "speech_enhance": {
+                "n": 100,
+                "real_fpr_alert": 0.0625,
+                "real_fpr_watch": 0.0833,
+                "fake_tpr_alert": 0.75
+              },
+              "tempo": {
+                "n": 89,
+                "real_fpr_alert": 0.0851,
+                "real_fpr_watch": 0.1277,
+                "fake_tpr_alert": 0.619
+              },
+              "timbre_eq": {
+                "n": 102,
+                "real_fpr_alert": 0.1373,
+                "real_fpr_watch": 0.2157,
+                "fake_tpr_alert": 0.6667
+              }
+            }
+          },
+          "score": 0.8506
+        },
+        {
+          "epoch": 3,
+          "loss": 4.2102,
+          "val": {
+            "auc_all": 0.9442,
+            "auc_clean": 0.9553,
+            "real_fpr_alert": 0.0838,
+            "fake_tpr_alert": 0.7894,
+            "d06_effect_acc": 0.298,
+            "strength_acc": 0.7207,
+            "by_source": {
+              "AISHELL-1": {
+                "n": 647,
+                "real_fpr_alert": 0.0108
+              },
+              "CFAD": {
+                "n": 743,
+                "fake_tpr_alert": 0.7968
+              },
+              "CFAD-aishell3": {
+                "n": 41,
+                "real_fpr_alert": 0.6098
+              },
+              "CFAD-magicconversa": {
+                "n": 188,
+                "real_fpr_alert": 0.0691
+              },
+              "InTheWild": {
+                "n": 148,
+                "real_fpr_alert": 0.1613,
+                "fake_tpr_alert": 0.9167
+              },
+              "VITS-fanchen-C": {
+                "n": 233,
+                "fake_tpr_alert": 0.7339
+              }
+            },
+            "by_effect": {
+              "audio_mix": {
+                "n": 93,
+                "real_fpr_alert": 0.2292,
+                "real_fpr_watch": 0.3542,
+                "fake_tpr_alert": 0.8
+              },
+              "denoise_heavy": {
+                "n": 98,
+                "real_fpr_alert": 0.1538,
+                "real_fpr_watch": 0.1923,
+                "fake_tpr_alert": 0.8261
+              },
+              "denoise_light": {
+                "n": 81,
+                "real_fpr_alert": 0.0833,
+                "real_fpr_watch": 0.1111,
+                "fake_tpr_alert": 0.7778
+              },
+              "music": {
+                "n": 107,
+                "real_fpr_alert": 0.0909,
+                "real_fpr_watch": 0.1091,
+                "fake_tpr_alert": 0.8077
+              },
+              "pitch_down": {
+                "n": 90,
+                "real_fpr_alert": 0.1304,
+                "real_fpr_watch": 0.1739,
+                "fake_tpr_alert": 0.8182
+              },
+              "pitch_up": {
+                "n": 106,
+                "real_fpr_alert": 0.2115,
+                "real_fpr_watch": 0.3269,
+                "fake_tpr_alert": 0.8148
+              },
+              "reverb": {
+                "n": 97,
+                "real_fpr_alert": 0.0536,
+                "real_fpr_watch": 0.0536,
+                "fake_tpr_alert": 0.6098
+              },
+              "speech_enhance": {
+                "n": 100,
+                "real_fpr_alert": 0.125,
+                "real_fpr_watch": 0.1667,
+                "fake_tpr_alert": 0.9423
+              },
+              "tempo": {
+                "n": 89,
+                "real_fpr_alert": 0.1064,
+                "real_fpr_watch": 0.1489,
+                "fake_tpr_alert": 0.9048
+              },
+              "timbre_eq": {
+                "n": 102,
+                "real_fpr_alert": 0.0392,
+                "real_fpr_watch": 0.0392,
+                "fake_tpr_alert": 0.6667
+              }
+            }
+          },
+          "score": 0.9079
+        },
+        {
+          "epoch": 4,
+          "loss": 3.9845,
+          "val": {
+            "auc_all": 0.9596,
+            "auc_clean": 0.9663,
+            "real_fpr_alert": 0.0758,
+            "fake_tpr_alert": 0.8274,
+            "d06_effect_acc": 0.3271,
+            "strength_acc": 0.7039,
+            "by_source": {
+              "AISHELL-1": {
+                "n": 647,
+                "real_fpr_alert": 0.0
+              },
+              "CFAD": {
+                "n": 743,
+                "fake_tpr_alert": 0.8654
+              },
+              "CFAD-aishell3": {
+                "n": 41,
+                "real_fpr_alert": 0.6585
+              },
+              "CFAD-magicconversa": {
+                "n": 188,
+                "real_fpr_alert": 0.0479
+              },
+              "InTheWild": {
+                "n": 148,
+                "real_fpr_alert": 0.3065,
+                "fake_tpr_alert": 0.9167
+              },
+              "VITS-fanchen-C": {
+                "n": 233,
+                "fake_tpr_alert": 0.7597
+              }
+            },
+            "by_effect": {
+              "audio_mix": {
+                "n": 93,
+                "real_fpr_alert": 0.1042,
+                "real_fpr_watch": 0.125,
+                "fake_tpr_alert": 0.8
+              },
+              "denoise_heavy": {
+                "n": 98,
+                "real_fpr_alert": 0.25,
+                "real_fpr_watch": 0.25,
+                "fake_tpr_alert": 0.8696
+              },
+              "denoise_light": {
+                "n": 81,
+                "real_fpr_alert": 0.0833,
+                "real_fpr_watch": 0.0833,
+                "fake_tpr_alert": 0.8444
+              },
+              "music": {
+                "n": 107,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.7115
+              },
+              "pitch_down": {
+                "n": 90,
+                "real_fpr_alert": 0.0652,
+                "real_fpr_watch": 0.087,
+                "fake_tpr_alert": 0.7273
+              },
+              "pitch_up": {
+                "n": 106,
+                "real_fpr_alert": 0.0577,
+                "real_fpr_watch": 0.1154,
+                "fake_tpr_alert": 0.8333
+              },
+              "reverb": {
+                "n": 97,
+                "real_fpr_alert": 0.0179,
+                "real_fpr_watch": 0.0179,
+                "fake_tpr_alert": 0.6341
+              },
+              "speech_enhance": {
+                "n": 100,
+                "real_fpr_alert": 0.0417,
+                "real_fpr_watch": 0.0625,
+                "fake_tpr_alert": 0.9423
+              },
+              "tempo": {
+                "n": 89,
+                "real_fpr_alert": 0.0851,
+                "real_fpr_watch": 0.1277,
+                "fake_tpr_alert": 0.8333
+              },
+              "timbre_eq": {
+                "n": 102,
+                "real_fpr_alert": 0.098,
+                "real_fpr_watch": 0.098,
+                "fake_tpr_alert": 0.7451
+              }
+            }
+          },
+          "score": 0.944
+        },
+        {
+          "epoch": 5,
+          "loss": 3.7992,
+          "val": {
+            "auc_all": 0.956,
+            "auc_clean": 0.9651,
+            "real_fpr_alert": 0.0382,
+            "fake_tpr_alert": 0.7147,
+            "d06_effect_acc": 0.3489,
+            "strength_acc": 0.7151,
+            "by_source": {
+              "AISHELL-1": {
+                "n": 647,
+                "real_fpr_alert": 0.0
+              },
+              "CFAD": {
+                "n": 743,
+                "fake_tpr_alert": 0.7322
+              },
+              "CFAD-aishell3": {
+                "n": 41,
+                "real_fpr_alert": 0.3659
+              },
+              "CFAD-magicconversa": {
+                "n": 188,
+                "real_fpr_alert": 0.0372
+              },
+              "InTheWild": {
+                "n": 148,
+                "real_fpr_alert": 0.0968,
+                "fake_tpr_alert": 0.875
+              },
+              "VITS-fanchen-C": {
+                "n": 233,
+                "fake_tpr_alert": 0.7253
+              }
+            },
+            "by_effect": {
+              "audio_mix": {
+                "n": 93,
+                "real_fpr_alert": 0.1042,
+                "real_fpr_watch": 0.1458,
+                "fake_tpr_alert": 0.6667
+              },
+              "denoise_heavy": {
+                "n": 98,
+                "real_fpr_alert": 0.0962,
+                "real_fpr_watch": 0.1538,
+                "fake_tpr_alert": 0.6739
+              },
+              "denoise_light": {
+                "n": 81,
+                "real_fpr_alert": 0.0278,
+                "real_fpr_watch": 0.0278,
+                "fake_tpr_alert": 0.6444
+              },
+              "music": {
+                "n": 107,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0182,
+                "fake_tpr_alert": 0.7115
+              },
+              "pitch_down": {
+                "n": 90,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.4773
+              },
+              "pitch_up": {
+                "n": 106,
+                "real_fpr_alert": 0.0769,
+                "real_fpr_watch": 0.1346,
+                "fake_tpr_alert": 0.7037
+              },
+              "reverb": {
+                "n": 97,
+                "real_fpr_alert": 0.0179,
+                "real_fpr_watch": 0.0179,
+                "fake_tpr_alert": 0.6098
+              },
+              "speech_enhance": {
+                "n": 100,
+                "real_fpr_alert": 0.0625,
+                "real_fpr_watch": 0.0833,
+                "fake_tpr_alert": 0.9038
+              },
+              "tempo": {
+                "n": 89,
+                "real_fpr_alert": 0.0426,
+                "real_fpr_watch": 0.0851,
+                "fake_tpr_alert": 0.7857
+              },
+              "timbre_eq": {
+                "n": 102,
+                "real_fpr_alert": 0.0392,
+                "real_fpr_watch": 0.0588,
+                "fake_tpr_alert": 0.5294
+              }
+            }
+          },
+          "score": 1.0034
+        },
+        {
+          "epoch": 6,
+          "loss": 3.6577,
+          "val": {
+            "auc_all": 0.9412,
+            "auc_clean": 0.9539,
+            "real_fpr_alert": 0.0282,
+            "fake_tpr_alert": 0.6406,
+            "d06_effect_acc": 0.3229,
+            "strength_acc": 0.7821,
+            "by_source": {
+              "AISHELL-1": {
+                "n": 647,
+                "real_fpr_alert": 0.0
+              },
+              "CFAD": {
+                "n": 743,
+                "fake_tpr_alert": 0.6945
+              },
+              "CFAD-aishell3": {
+                "n": 41,
+                "real_fpr_alert": 0.1951
+              },
+              "CFAD-magicconversa": {
+                "n": 188,
+                "real_fpr_alert": 0.0106
+              },
+              "InTheWild": {
+                "n": 148,
+                "real_fpr_alert": 0.0968,
+                "fake_tpr_alert": 0.9167
+              },
+              "VITS-fanchen-C": {
+                "n": 233,
+                "fake_tpr_alert": 0.4464
+              }
+            },
+            "by_effect": {
+              "audio_mix": {
+                "n": 93,
+                "real_fpr_alert": 0.0625,
+                "real_fpr_watch": 0.1042,
+                "fake_tpr_alert": 0.5778
+              },
+              "denoise_heavy": {
+                "n": 98,
+                "real_fpr_alert": 0.1154,
+                "real_fpr_watch": 0.1346,
+                "fake_tpr_alert": 0.6739
+              },
+              "denoise_light": {
+                "n": 81,
+                "real_fpr_alert": 0.0278,
+                "real_fpr_watch": 0.0833,
+                "fake_tpr_alert": 0.7333
+              },
+              "music": {
+                "n": 107,
+                "real_fpr_alert": 0.0182,
+                "real_fpr_watch": 0.0364,
+                "fake_tpr_alert": 0.5769
+              },
+              "pitch_down": {
+                "n": 90,
+                "real_fpr_alert": 0.0435,
+                "real_fpr_watch": 0.0652,
+                "fake_tpr_alert": 0.5227
+              },
+              "pitch_up": {
+                "n": 106,
+                "real_fpr_alert": 0.0385,
+                "real_fpr_watch": 0.0962,
+                "fake_tpr_alert": 0.6111
+              },
+              "reverb": {
+                "n": 97,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.3902
+              },
+              "speech_enhance": {
+                "n": 100,
+                "real_fpr_alert": 0.0417,
+                "real_fpr_watch": 0.1042,
+                "fake_tpr_alert": 0.7692
+              },
+              "tempo": {
+                "n": 89,
+                "real_fpr_alert": 0.0213,
+                "real_fpr_watch": 0.0638,
+                "fake_tpr_alert": 0.6905
+              },
+              "timbre_eq": {
+                "n": 102,
+                "real_fpr_alert": 0.0392,
+                "real_fpr_watch": 0.0588,
+                "fake_tpr_alert": 0.7843
+              }
+            }
+          },
+          "score": 0.9958
+        },
+        {
+          "epoch": 7,
+          "loss": 3.5429,
+          "val": {
+            "auc_all": 0.9504,
+            "auc_clean": 0.9598,
+            "real_fpr_alert": 0.0946,
+            "fake_tpr_alert": 0.7996,
+            "d06_effect_acc": 0.4195,
+            "strength_acc": 0.7542,
+            "by_source": {
+              "AISHELL-1": {
+                "n": 647,
+                "real_fpr_alert": 0.0046
+              },
+              "CFAD": {
+                "n": 743,
+                "fake_tpr_alert": 0.8008
+              },
+              "CFAD-aishell3": {
+                "n": 41,
+                "real_fpr_alert": 0.6829
+              },
+              "CFAD-magicconversa": {
+                "n": 188,
+                "real_fpr_alert": 0.0585
+              },
+              "InTheWild": {
+                "n": 148,
+                "real_fpr_alert": 0.3468,
+                "fake_tpr_alert": 1.0
+              },
+              "VITS-fanchen-C": {
+                "n": 233,
+                "fake_tpr_alert": 0.8112
+              }
+            },
+            "by_effect": {
+              "audio_mix": {
+                "n": 93,
+                "real_fpr_alert": 0.1458,
+                "real_fpr_watch": 0.2083,
+                "fake_tpr_alert": 0.6444
+              },
+              "denoise_heavy": {
+                "n": 98,
+                "real_fpr_alert": 0.2115,
+                "real_fpr_watch": 0.2115,
+                "fake_tpr_alert": 0.8261
+              },
+              "denoise_light": {
+                "n": 81,
+                "real_fpr_alert": 0.0833,
+                "real_fpr_watch": 0.0833,
+                "fake_tpr_alert": 0.8
+              },
+              "music": {
+                "n": 107,
+                "real_fpr_alert": 0.0364,
+                "real_fpr_watch": 0.0545,
+                "fake_tpr_alert": 0.75
+              },
+              "pitch_down": {
+                "n": 90,
+                "real_fpr_alert": 0.087,
+                "real_fpr_watch": 0.1739,
+                "fake_tpr_alert": 0.75
+              },
+              "pitch_up": {
+                "n": 106,
+                "real_fpr_alert": 0.1346,
+                "real_fpr_watch": 0.2115,
+                "fake_tpr_alert": 0.8333
+              },
+              "reverb": {
+                "n": 97,
+                "real_fpr_alert": 0.0179,
+                "real_fpr_watch": 0.0536,
+                "fake_tpr_alert": 0.5854
+              },
+              "speech_enhance": {
+                "n": 100,
+                "real_fpr_alert": 0.1667,
+                "real_fpr_watch": 0.1875,
+                "fake_tpr_alert": 0.9423
+              },
+              "tempo": {
+                "n": 89,
+                "real_fpr_alert": 0.1277,
+                "real_fpr_watch": 0.1277,
+                "fake_tpr_alert": 0.7857
+              },
+              "timbre_eq": {
+                "n": 102,
+                "real_fpr_alert": 0.1373,
+                "real_fpr_watch": 0.1373,
+                "fake_tpr_alert": 0.8431
+              }
+            }
+          },
+          "score": 0.9343
+        },
+        {
+          "epoch": 8,
+          "loss": 3.4403,
+          "val": {
+            "auc_all": 0.9507,
+            "auc_clean": 0.9615,
+            "real_fpr_alert": 0.0268,
+            "fake_tpr_alert": 0.6474,
+            "d06_effect_acc": 0.3988,
+            "strength_acc": 0.7486,
+            "by_source": {
+              "AISHELL-1": {
+                "n": 647,
+                "real_fpr_alert": 0.0
+              },
+              "CFAD": {
+                "n": 743,
+                "fake_tpr_alert": 0.6972
+              },
+              "CFAD-aishell3": {
+                "n": 41,
+                "real_fpr_alert": 0.2927
+              },
+              "CFAD-magicconversa": {
+                "n": 188,
+                "real_fpr_alert": 0.0106
+              },
+              "InTheWild": {
+                "n": 148,
+                "real_fpr_alert": 0.0726,
+                "fake_tpr_alert": 0.9583
+              },
+              "VITS-fanchen-C": {
+                "n": 233,
+                "fake_tpr_alert": 0.5451
+              }
+            },
+            "by_effect": {
+              "audio_mix": {
+                "n": 93,
+                "real_fpr_alert": 0.0417,
+                "real_fpr_watch": 0.0625,
+                "fake_tpr_alert": 0.5111
+              },
+              "denoise_heavy": {
+                "n": 98,
+                "real_fpr_alert": 0.1154,
+                "real_fpr_watch": 0.1346,
+                "fake_tpr_alert": 0.6739
+              },
+              "denoise_light": {
+                "n": 81,
+                "real_fpr_alert": 0.0556,
+                "real_fpr_watch": 0.0556,
+                "fake_tpr_alert": 0.6889
+              },
+              "music": {
+                "n": 107,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0182,
+                "fake_tpr_alert": 0.4808
+              },
+              "pitch_down": {
+                "n": 90,
+                "real_fpr_alert": 0.0435,
+                "real_fpr_watch": 0.0435,
+                "fake_tpr_alert": 0.4773
+              },
+              "pitch_up": {
+                "n": 106,
+                "real_fpr_alert": 0.0192,
+                "real_fpr_watch": 0.0385,
+                "fake_tpr_alert": 0.537
+              },
+              "reverb": {
+                "n": 97,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.4146
+              },
+              "speech_enhance": {
+                "n": 100,
+                "real_fpr_alert": 0.0208,
+                "real_fpr_watch": 0.0625,
+                "fake_tpr_alert": 0.7885
+              },
+              "tempo": {
+                "n": 89,
+                "real_fpr_alert": 0.0213,
+                "real_fpr_watch": 0.0638,
+                "fake_tpr_alert": 0.6429
+              },
+              "timbre_eq": {
+                "n": 102,
+                "real_fpr_alert": 0.0392,
+                "real_fpr_watch": 0.0588,
+                "fake_tpr_alert": 0.7843
+              }
+            }
+          },
+          "score": 1.0301
+        },
+        {
+          "epoch": 9,
+          "loss": 3.3326,
+          "val": {
+            "auc_all": 0.9588,
+            "auc_clean": 0.9676,
+            "real_fpr_alert": 0.0496,
+            "fake_tpr_alert": 0.7459,
+            "d06_effect_acc": 0.3956,
+            "strength_acc": 0.8045,
+            "by_source": {
+              "AISHELL-1": {
+                "n": 647,
+                "real_fpr_alert": 0.0
+              },
+              "CFAD": {
+                "n": 743,
+                "fake_tpr_alert": 0.7308
+              },
+              "CFAD-aishell3": {
+                "n": 41,
+                "real_fpr_alert": 0.6098
+              },
+              "CFAD-magicconversa": {
+                "n": 188,
+                "real_fpr_alert": 0.0266
+              },
+              "InTheWild": {
+                "n": 148,
+                "real_fpr_alert": 0.0968,
+                "fake_tpr_alert": 1.0
+              },
+              "VITS-fanchen-C": {
+                "n": 233,
+                "fake_tpr_alert": 0.8197
+              }
+            },
+            "by_effect": {
+              "audio_mix": {
+                "n": 93,
+                "real_fpr_alert": 0.0417,
+                "real_fpr_watch": 0.1042,
+                "fake_tpr_alert": 0.6222
+              },
+              "denoise_heavy": {
+                "n": 98,
+                "real_fpr_alert": 0.1538,
+                "real_fpr_watch": 0.1538,
+                "fake_tpr_alert": 0.8478
+              },
+              "denoise_light": {
+                "n": 81,
+                "real_fpr_alert": 0.0556,
+                "real_fpr_watch": 0.0556,
+                "fake_tpr_alert": 0.7778
+              },
+              "music": {
+                "n": 107,
+                "real_fpr_alert": 0.0364,
+                "real_fpr_watch": 0.0364,
+                "fake_tpr_alert": 0.6923
+              },
+              "pitch_down": {
+                "n": 90,
+                "real_fpr_alert": 0.0435,
+                "real_fpr_watch": 0.0435,
+                "fake_tpr_alert": 0.5227
+              },
+              "pitch_up": {
+                "n": 106,
+                "real_fpr_alert": 0.0577,
+                "real_fpr_watch": 0.0962,
+                "fake_tpr_alert": 0.6296
+              },
+              "reverb": {
+                "n": 97,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.561
+              },
+              "speech_enhance": {
+                "n": 100,
+                "real_fpr_alert": 0.125,
+                "real_fpr_watch": 0.1458,
+                "fake_tpr_alert": 0.9038
+              },
+              "tempo": {
+                "n": 89,
+                "real_fpr_alert": 0.0638,
+                "real_fpr_watch": 0.0851,
+                "fake_tpr_alert": 0.7619
+              },
+              "timbre_eq": {
+                "n": 102,
+                "real_fpr_alert": 0.0784,
+                "real_fpr_watch": 0.0784,
+                "fake_tpr_alert": 0.8431
+              }
+            }
+          },
+          "score": 1.0031
+        },
+        {
+          "epoch": 10,
+          "loss": 3.2271,
+          "val": {
+            "auc_all": 0.946,
+            "auc_clean": 0.959,
+            "real_fpr_alert": 0.0389,
+            "fake_tpr_alert": 0.6766,
+            "d06_effect_acc": 0.4206,
+            "strength_acc": 0.7765,
+            "by_source": {
+              "AISHELL-1": {
+                "n": 647,
+                "real_fpr_alert": 0.0
+              },
+              "CFAD": {
+                "n": 743,
+                "fake_tpr_alert": 0.6851
+              },
+              "CFAD-aishell3": {
+                "n": 41,
+                "real_fpr_alert": 0.4146
+              },
+              "CFAD-magicconversa": {
+                "n": 188,
+                "real_fpr_alert": 0.0213
+              },
+              "InTheWild": {
+                "n": 148,
+                "real_fpr_alert": 0.0968,
+                "fake_tpr_alert": 0.9583
+              },
+              "VITS-fanchen-C": {
+                "n": 233,
+                "fake_tpr_alert": 0.6781
+              }
+            },
+            "by_effect": {
+              "audio_mix": {
+                "n": 93,
+                "real_fpr_alert": 0.0417,
+                "real_fpr_watch": 0.0833,
+                "fake_tpr_alert": 0.4889
+              },
+              "denoise_heavy": {
+                "n": 98,
+                "real_fpr_alert": 0.1731,
+                "real_fpr_watch": 0.1731,
+                "fake_tpr_alert": 0.6957
+              },
+              "denoise_light": {
+                "n": 81,
+                "real_fpr_alert": 0.0556,
+                "real_fpr_watch": 0.0833,
+                "fake_tpr_alert": 0.7111
+              },
+              "music": {
+                "n": 107,
+                "real_fpr_alert": 0.0182,
+                "real_fpr_watch": 0.0182,
+                "fake_tpr_alert": 0.5769
+              },
+              "pitch_down": {
+                "n": 90,
+                "real_fpr_alert": 0.0652,
+                "real_fpr_watch": 0.0652,
+                "fake_tpr_alert": 0.6136
+              },
+              "pitch_up": {
+                "n": 106,
+                "real_fpr_alert": 0.0192,
+                "real_fpr_watch": 0.0385,
+                "fake_tpr_alert": 0.5926
+              },
+              "reverb": {
+                "n": 97,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0,
+                "fake_tpr_alert": 0.4634
+              },
+              "speech_enhance": {
+                "n": 100,
+                "real_fpr_alert": 0.0417,
+                "real_fpr_watch": 0.0833,
+                "fake_tpr_alert": 0.7692
+              },
+              "tempo": {
+                "n": 89,
+                "real_fpr_alert": 0.0426,
+                "real_fpr_watch": 0.0638,
+                "fake_tpr_alert": 0.7381
+              },
+              "timbre_eq": {
+                "n": 102,
+                "real_fpr_alert": 0.0588,
+                "real_fpr_watch": 0.0588,
+                "fake_tpr_alert": 0.8039
+              }
+            }
+          },
+          "score": 1.0138
+        },
+        {
+          "epoch": 11,
+          "loss": 3.1525,
+          "val": {
+            "auc_all": 0.9509,
+            "auc_clean": 0.9633,
+            "real_fpr_alert": 0.049,
+            "fake_tpr_alert": 0.7167,
+            "d06_effect_acc": 0.4528,
+            "strength_acc": 0.7877,
+            "by_source": {
+              "AISHELL-1": {
+                "n": 647,
+                "real_fpr_alert": 0.0062
+              },
+              "CFAD": {
+                "n": 743,
+                "fake_tpr_alert": 0.7254
+              },
+              "CFAD-aishell3": {
+                "n": 41,
+                "real_fpr_alert": 0.439
+              },
+              "CFAD-magicconversa": {
+                "n": 188,
+                "real_fpr_alert": 0.0372
+              },
+              "InTheWild": {
+                "n": 148,
+                "real_fpr_alert": 0.1048,
+                "fake_tpr_alert": 0.9583
+              },
+              "VITS-fanchen-C": {
+                "n": 233,
+                "fake_tpr_alert": 0.6824
+              }
+            },
+            "by_effect": {
+              "audio_mix": {
+                "n": 93,
+                "real_fpr_alert": 0.0833,
+                "real_fpr_watch": 0.1458,
+                "fake_tpr_alert": 0.6889
+              },
+              "denoise_heavy": {
+                "n": 98,
+                "real_fpr_alert": 0.1346,
+                "real_fpr_watch": 0.1731,
+                "fake_tpr_alert": 0.6739
+              },
+              "denoise_light": {
+                "n": 81,
+                "real_fpr_alert": 0.0278,
+                "real_fpr_watch": 0.0833,
+                "fake_tpr_alert": 0.7333
+              },
+              "music": {
+                "n": 107,
+                "real_fpr_alert": 0.0182,
+                "real_fpr_watch": 0.0364,
+                "fake_tpr_alert": 0.7115
+              },
+              "pitch_down": {
+                "n": 90,
+                "real_fpr_alert": 0.0652,
+                "real_fpr_watch": 0.087,
+                "fake_tpr_alert": 0.5909
+              },
+              "pitch_up": {
+                "n": 106,
+                "real_fpr_alert": 0.0962,
+                "real_fpr_watch": 0.1154,
+                "fake_tpr_alert": 0.7037
+              },
+              "reverb": {
+                "n": 97,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0179,
+                "fake_tpr_alert": 0.561
+              },
+              "speech_enhance": {
+                "n": 100,
+                "real_fpr_alert": 0.0833,
+                "real_fpr_watch": 0.1042,
+                "fake_tpr_alert": 0.8269
+              },
+              "tempo": {
+                "n": 89,
+                "real_fpr_alert": 0.0638,
+                "real_fpr_watch": 0.0851,
+                "fake_tpr_alert": 0.7143
+              },
+              "timbre_eq": {
+                "n": 102,
+                "real_fpr_alert": 0.0588,
+                "real_fpr_watch": 0.098,
+                "fake_tpr_alert": 0.8235
+              }
+            }
+          },
+          "score": 1.0132
+        },
+        {
+          "epoch": 12,
+          "loss": 3.0881,
+          "val": {
+            "auc_all": 0.9531,
+            "auc_clean": 0.9629,
+            "real_fpr_alert": 0.0724,
+            "fake_tpr_alert": 0.7541,
+            "d06_effect_acc": 0.4995,
+            "strength_acc": 0.7821,
+            "by_source": {
+              "AISHELL-1": {
+                "n": 647,
+                "real_fpr_alert": 0.0015
+              },
+              "CFAD": {
+                "n": 743,
+                "fake_tpr_alert": 0.7699
+              },
+              "CFAD-aishell3": {
+                "n": 41,
+                "real_fpr_alert": 0.7317
+              },
+              "CFAD-magicconversa": {
+                "n": 188,
+                "real_fpr_alert": 0.0426
+              },
+              "InTheWild": {
+                "n": 148,
+                "real_fpr_alert": 0.2419,
+                "fake_tpr_alert": 0.9583
+              },
+              "VITS-fanchen-C": {
+                "n": 233,
+                "fake_tpr_alert": 0.7682
+              }
+            },
+            "by_effect": {
+              "audio_mix": {
+                "n": 93,
+                "real_fpr_alert": 0.125,
+                "real_fpr_watch": 0.1458,
+                "fake_tpr_alert": 0.6444
+              },
+              "denoise_heavy": {
+                "n": 98,
+                "real_fpr_alert": 0.1538,
+                "real_fpr_watch": 0.1538,
+                "fake_tpr_alert": 0.7174
+              },
+              "denoise_light": {
+                "n": 81,
+                "real_fpr_alert": 0.0833,
+                "real_fpr_watch": 0.0833,
+                "fake_tpr_alert": 0.7333
+              },
+              "music": {
+                "n": 107,
+                "real_fpr_alert": 0.0364,
+                "real_fpr_watch": 0.0364,
+                "fake_tpr_alert": 0.7115
+              },
+              "pitch_down": {
+                "n": 90,
+                "real_fpr_alert": 0.0652,
+                "real_fpr_watch": 0.087,
+                "fake_tpr_alert": 0.6364
+              },
+              "pitch_up": {
+                "n": 106,
+                "real_fpr_alert": 0.0577,
+                "real_fpr_watch": 0.1346,
+                "fake_tpr_alert": 0.6667
+              },
+              "reverb": {
+                "n": 97,
+                "real_fpr_alert": 0.0179,
+                "real_fpr_watch": 0.0179,
+                "fake_tpr_alert": 0.5854
+              },
+              "speech_enhance": {
+                "n": 100,
+                "real_fpr_alert": 0.125,
+                "real_fpr_watch": 0.1667,
+                "fake_tpr_alert": 0.8654
+              },
+              "tempo": {
+                "n": 89,
+                "real_fpr_alert": 0.0851,
+                "real_fpr_watch": 0.1064,
+                "fake_tpr_alert": 0.6905
+              },
+              "timbre_eq": {
+                "n": 102,
+                "real_fpr_alert": 0.0588,
+                "real_fpr_watch": 0.0784,
+                "fake_tpr_alert": 0.8235
+              }
+            }
+          },
+          "score": 0.9943
+        },
+        {
+          "epoch": 13,
+          "loss": 3.0293,
+          "val": {
+            "auc_all": 0.96,
+            "auc_clean": 0.9708,
+            "real_fpr_alert": 0.0456,
+            "fake_tpr_alert": 0.7242,
+            "d06_effect_acc": 0.5026,
+            "strength_acc": 0.8212,
+            "by_source": {
+              "AISHELL-1": {
+                "n": 647,
+                "real_fpr_alert": 0.0015
+              },
+              "CFAD": {
+                "n": 743,
+                "fake_tpr_alert": 0.7416
+              },
+              "CFAD-aishell3": {
+                "n": 41,
+                "real_fpr_alert": 0.6341
+              },
+              "CFAD-magicconversa": {
+                "n": 188,
+                "real_fpr_alert": 0.0372
+              },
+              "InTheWild": {
+                "n": 148,
+                "real_fpr_alert": 0.0726,
+                "fake_tpr_alert": 0.9583
+              },
+              "VITS-fanchen-C": {
+                "n": 233,
+                "fake_tpr_alert": 0.7468
+              }
+            },
+            "by_effect": {
+              "audio_mix": {
+                "n": 93,
+                "real_fpr_alert": 0.0417,
+                "real_fpr_watch": 0.0833,
+                "fake_tpr_alert": 0.6222
+              },
+              "denoise_heavy": {
+                "n": 98,
+                "real_fpr_alert": 0.1346,
+                "real_fpr_watch": 0.1346,
+                "fake_tpr_alert": 0.6739
+              },
+              "denoise_light": {
+                "n": 81,
+                "real_fpr_alert": 0.0278,
+                "real_fpr_watch": 0.0556,
+                "fake_tpr_alert": 0.7111
+              },
+              "music": {
+                "n": 107,
+                "real_fpr_alert": 0.0182,
+                "real_fpr_watch": 0.0364,
+                "fake_tpr_alert": 0.6731
+              },
+              "pitch_down": {
+                "n": 90,
+                "real_fpr_alert": 0.0652,
+                "real_fpr_watch": 0.0652,
+                "fake_tpr_alert": 0.6136
+              },
+              "pitch_up": {
+                "n": 106,
+                "real_fpr_alert": 0.0192,
+                "real_fpr_watch": 0.0769,
+                "fake_tpr_alert": 0.6111
+              },
+              "reverb": {
+                "n": 97,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0179,
+                "fake_tpr_alert": 0.5122
+              },
+              "speech_enhance": {
+                "n": 100,
+                "real_fpr_alert": 0.0833,
+                "real_fpr_watch": 0.0833,
+                "fake_tpr_alert": 0.8077
+              },
+              "tempo": {
+                "n": 89,
+                "real_fpr_alert": 0.0426,
+                "real_fpr_watch": 0.0851,
+                "fake_tpr_alert": 0.6667
+              },
+              "timbre_eq": {
+                "n": 102,
+                "real_fpr_alert": 0.0784,
+                "real_fpr_watch": 0.0784,
+                "fake_tpr_alert": 0.8039
+              }
+            }
+          },
+          "score": 1.0424
+        },
+        {
+          "epoch": 14,
+          "loss": 2.9729,
+          "val": {
+            "auc_all": 0.9565,
+            "auc_clean": 0.9671,
+            "real_fpr_alert": 0.0617,
+            "fake_tpr_alert": 0.7459,
+            "d06_effect_acc": 0.4922,
+            "strength_acc": 0.8212,
+            "by_source": {
+              "AISHELL-1": {
+                "n": 647,
+                "real_fpr_alert": 0.0015
+              },
+              "CFAD": {
+                "n": 743,
+                "fake_tpr_alert": 0.7564
+              },
+              "CFAD-aishell3": {
+                "n": 41,
+                "real_fpr_alert": 0.6829
+              },
+              "CFAD-magicconversa": {
+                "n": 188,
+                "real_fpr_alert": 0.0372
+              },
+              "InTheWild": {
+                "n": 148,
+                "real_fpr_alert": 0.1694,
+                "fake_tpr_alert": 0.9583
+              },
+              "VITS-fanchen-C": {
+                "n": 233,
+                "fake_tpr_alert": 0.7897
+              }
+            },
+            "by_effect": {
+              "audio_mix": {
+                "n": 93,
+                "real_fpr_alert": 0.0625,
+                "real_fpr_watch": 0.1667,
+                "fake_tpr_alert": 0.6222
+              },
+              "denoise_heavy": {
+                "n": 98,
+                "real_fpr_alert": 0.1538,
+                "real_fpr_watch": 0.1538,
+                "fake_tpr_alert": 0.7174
+              },
+              "denoise_light": {
+                "n": 81,
+                "real_fpr_alert": 0.0556,
+                "real_fpr_watch": 0.0556,
+                "fake_tpr_alert": 0.7333
+              },
+              "music": {
+                "n": 107,
+                "real_fpr_alert": 0.0364,
+                "real_fpr_watch": 0.0364,
+                "fake_tpr_alert": 0.6731
+              },
+              "pitch_down": {
+                "n": 90,
+                "real_fpr_alert": 0.0652,
+                "real_fpr_watch": 0.0652,
+                "fake_tpr_alert": 0.6136
+              },
+              "pitch_up": {
+                "n": 106,
+                "real_fpr_alert": 0.0962,
+                "real_fpr_watch": 0.1154,
+                "fake_tpr_alert": 0.6667
+              },
+              "reverb": {
+                "n": 97,
+                "real_fpr_alert": 0.0179,
+                "real_fpr_watch": 0.0179,
+                "fake_tpr_alert": 0.561
+              },
+              "speech_enhance": {
+                "n": 100,
+                "real_fpr_alert": 0.0833,
+                "real_fpr_watch": 0.125,
+                "fake_tpr_alert": 0.8269
+              },
+              "tempo": {
+                "n": 89,
+                "real_fpr_alert": 0.0638,
+                "real_fpr_watch": 0.0851,
+                "fake_tpr_alert": 0.6905
+              },
+              "timbre_eq": {
+                "n": 102,
+                "real_fpr_alert": 0.0784,
+                "real_fpr_watch": 0.0784,
+                "fake_tpr_alert": 0.8235
+              }
+            }
+          },
+          "score": 1.0116
+        },
+        {
+          "epoch": 15,
+          "loss": 2.9417,
+          "val": {
+            "auc_all": 0.9577,
+            "auc_clean": 0.9684,
+            "real_fpr_alert": 0.0557,
+            "fake_tpr_alert": 0.7466,
+            "d06_effect_acc": 0.5192,
+            "strength_acc": 0.8156,
+            "by_source": {
+              "AISHELL-1": {
+                "n": 647,
+                "real_fpr_alert": 0.0015
+              },
+              "CFAD": {
+                "n": 743,
+                "fake_tpr_alert": 0.755
+              },
+              "CFAD-aishell3": {
+                "n": 41,
+                "real_fpr_alert": 0.6341
+              },
+              "CFAD-magicconversa": {
+                "n": 188,
+                "real_fpr_alert": 0.0372
+              },
+              "InTheWild": {
+                "n": 148,
+                "real_fpr_alert": 0.1452,
+                "fake_tpr_alert": 0.9583
+              },
+              "VITS-fanchen-C": {
+                "n": 233,
+                "fake_tpr_alert": 0.7897
+              }
+            },
+            "by_effect": {
+              "audio_mix": {
+                "n": 93,
+                "real_fpr_alert": 0.0625,
+                "real_fpr_watch": 0.1458,
+                "fake_tpr_alert": 0.6222
+              },
+              "denoise_heavy": {
+                "n": 98,
+                "real_fpr_alert": 0.1538,
+                "real_fpr_watch": 0.1731,
+                "fake_tpr_alert": 0.7174
+              },
+              "denoise_light": {
+                "n": 81,
+                "real_fpr_alert": 0.0556,
+                "real_fpr_watch": 0.0556,
+                "fake_tpr_alert": 0.7333
+              },
+              "music": {
+                "n": 107,
+                "real_fpr_alert": 0.0182,
+                "real_fpr_watch": 0.0364,
+                "fake_tpr_alert": 0.6923
+              },
+              "pitch_down": {
+                "n": 90,
+                "real_fpr_alert": 0.0652,
+                "real_fpr_watch": 0.087,
+                "fake_tpr_alert": 0.5909
+              },
+              "pitch_up": {
+                "n": 106,
+                "real_fpr_alert": 0.0577,
+                "real_fpr_watch": 0.1154,
+                "fake_tpr_alert": 0.6852
+              },
+              "reverb": {
+                "n": 97,
+                "real_fpr_alert": 0.0,
+                "real_fpr_watch": 0.0179,
+                "fake_tpr_alert": 0.561
+              },
+              "speech_enhance": {
+                "n": 100,
+                "real_fpr_alert": 0.0833,
+                "real_fpr_watch": 0.0833,
+                "fake_tpr_alert": 0.8462
+              },
+              "tempo": {
+                "n": 89,
+                "real_fpr_alert": 0.0638,
+                "real_fpr_watch": 0.0851,
+                "fake_tpr_alert": 0.6905
+              },
+              "timbre_eq": {
+                "n": 102,
+                "real_fpr_alert": 0.0784,
+                "real_fpr_watch": 0.0784,
+                "fake_tpr_alert": 0.8235
+              }
+            }
+          },
+          "score": 1.0299
+        },
+        {
+          "epoch": 16,
+          "loss": 2.9428,
+          "val": {
+            "auc_all": 0.9579,
+            "auc_clean": 0.9686,
+            "real_fpr_alert": 0.0577,
+            "fake_tpr_alert": 0.752,
+            "d06_effect_acc": 0.5047,
+            "strength_acc": 0.8156,
+            "by_source": {
+              "AISHELL-1": {
+                "n": 647,
+                "real_fpr_alert": 0.0015
+              },
+              "CFAD": {
+                "n": 743,
+                "fake_tpr_alert": 0.7564
+              },
+              "CFAD-aishell3": {
+                "n": 41,
+                "real_fpr_alert": 0.6341
+              },
+              "CFAD-magicconversa": {
+                "n": 188,
+                "real_fpr_alert": 0.0372
+              },
+              "InTheWild": {
+                "n": 148,
+                "real_fpr_alert": 0.1452,
+                "fake_tpr_alert": 0.9583
+              },
+              "VITS-fanchen-C": {
+                "n": 233,
+                "fake_tpr_alert": 0.8112
+              }
+            },
+            "by_effect": {
+              "audio_mix": {
+                "n": 93,
+                "real_fpr_alert": 0.0625,
+                "real_fpr_watch": 0.1458,
+                "fake_tpr_alert": 0.6222
+              },
+              "denoise_heavy": {
+                "n": 98,
+                "real_fpr_alert": 0.1538,
+                "real_fpr_watch": 0.1731,
+                "fake_tpr_alert": 0.7174
+              },
+              "denoise_light": {
+                "n": 81,
+                "real_fpr_alert": 0.0556,
+                "real_fpr_watch": 0.0556,
+                "fake_tpr_alert": 0.7333
+              },
+              "music": {
+                "n": 107,
+                "real_fpr_alert": 0.0364,
+                "real_fpr_watch": 0.0364,
+                "fake_tpr_alert": 0.6923
+              },
+              "pitch_down": {
+                "n": 90,
+                "real_fpr_alert": 0.0652,
+                "real_fpr_watch": 0.087,
+                "fake_tpr_alert": 0.6136
+              },
+              "pitch_up": {
+                "n": 106,
+                "real_fpr_alert": 0.0769,
+                "real_fpr_watch": 0.1154,
+                "fake_tpr_alert": 0.6852
+              },
+              "reverb": {
+                "n": 97,
+                "real_fpr_alert": 0.0179,
+                "real_fpr_watch": 0.0179,
+                "fake_tpr_alert": 0.5854
+              },
+              "speech_enhance": {
+                "n": 100,
+                "real_fpr_alert": 0.0833,
+                "real_fpr_watch": 0.1042,
+                "fake_tpr_alert": 0.8462
+              },
+              "tempo": {
+                "n": 89,
+                "real_fpr_alert": 0.0638,
+                "real_fpr_watch": 0.0851,
+                "fake_tpr_alert": 0.6905
+              },
+              "timbre_eq": {
+                "n": 102,
+                "real_fpr_alert": 0.0784,
+                "real_fpr_watch": 0.0784,
+                "fake_tpr_alert": 0.8235
+              }
+            }
+          },
+          "score": 1.0228
+        }
+      ]
+    }
+  },
+  "elapsed_sec": 2232.4
+}

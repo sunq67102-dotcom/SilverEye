@@ -12,8 +12,8 @@ android {
         applicationId = "com.silvereye.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.0.0-base"
+        versionCode = 3
+        versionName = "3.0.0-lite"
 
         ndk {
             // 覆盖主流真机 arm64-v8a 与常见模拟器 x86_64

@@ -42,3 +42,15 @@ android/app/src/main/assets/models/ocr/*.onnx
 Thumbs.db
 desktop.ini
 *.swp
+
+# Local v3 media, private regression cases, temp files and large checkpoints
+.tmp/
+/01_raw_v3/
+/02_cleaned_v3/
+/03_splits_v3/
+/checkpoints/v3_baseline/
+/checkpoints/v3_cloud_candidates/
+/checkpoints/v3_lite_candidates/
+/checkpoints/v3_text_candidates/
+/checkpoints/android_assets_v2_backup/
+reports/v3_cloud_*.log

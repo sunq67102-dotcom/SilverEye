@@ -544,6 +544,12 @@ class FloatingGuardService : Service() {
                 setMiniStatus("#D97757", "加载模型中…", darkStyle = app.settingsRepo.state.value.appMode == AppMode.DEVELOPER)
             }
             runCatching { app.coordinator.warmupModels() }
+                .onFailure { e ->
+                    Log.e(TAG, "warmupModels failed", e)
+                    withContext(Dispatchers.Main) {
+                        setMiniStatus("#B85042", "模型加载失败", darkStyle = app.settingsRepo.state.value.appMode == AppMode.DEVELOPER)
+                    }
+                }
 
             while (isActive) {
                 val settings = app.settingsRepo.state.value
@@ -551,9 +557,10 @@ class FloatingGuardService : Service() {
                 val tier = settings.effectiveTier
                 val a11y = SilverEyeAccessibilityService.snapshot.value
 
-                // 0. 非媒体纯 UI 页面自动屏蔽（系统桌面/设置/电话短信/输入法/微信聊天主列表等）：零视觉推理、零红框、进入静默待机
-                if (a11y.isNonMediaUiPage) {
-                    val reasonLabel = a11y.nonMediaReason.ifBlank { "非媒体页" }
+                // 0. 银龄慧眼自身前台或非媒体纯 UI 页面自动屏蔽（不依赖无障碍也能防自扫）：零视觉推理、零红框、进入静默待机
+                val selfForeground = com.silvereye.app.MainActivity.isSelfAppForeground
+                if (selfForeground || a11y.isNonMediaUiPage) {
+                    val reasonLabel = if (selfForeground) "银龄慧眼主界面" else a11y.nonMediaReason.ifBlank { "非媒体页" }
                     val enteringStandby = !isInNonMediaStandby || a11y.videoSwitchToken != lastObservedSwitchToken
                     isInNonMediaStandby = true
                     standbyReason = reasonLabel
@@ -622,6 +629,8 @@ class FloatingGuardService : Service() {
                             mediaBoundsNorm = a11y.primaryMediaBoundsNorm,
                             mediaElements = a11y.mediaElements,
                         )
+                    }.onFailure { e ->
+                        Log.e(TAG, "analyzeLiveSnapshot failed", e)
                     }.getOrNull()
                     bmp.recycle()
 
@@ -678,7 +687,7 @@ class FloatingGuardService : Service() {
             devOverlayView?.visibility = if (isDev) View.VISIBLE else View.GONE
             devOverlayView?.clearBoxes()
             setMiniStatus("#4C7A61", if (isDev) "AI --% · 监测中" else "守护中 · 等待画面", darkStyle = isDev)
-            panelHeaderTitle?.text = if (isDev) "SilverEye v2.1 · DEV 实时面板" else "银龄慧眼 · 守护状态"
+            panelHeaderTitle?.text = if (isDev) "SilverEye v3 · DEV 实时面板" else "银龄慧眼 v3 · 守护状态"
             panelBodyPrimary?.text = "正在离线采集屏幕画面与音频，请打开任意短视频播放即可实时显示结果。"
             panelBodyMetrics?.text = ""
             panelBodyTexts?.text = ""
@@ -694,34 +703,40 @@ class FloatingGuardService : Service() {
         val paPct = pa?.let { "${(it * 100).toInt()}%" } ?: "--"
         val maxPct = "${(maxAi * 100).toInt()}%"
 
-        val dotCol = when (v.level) {
-            VerdictLevel.HIGH -> "#E05A47"
-            VerdictLevel.MEDIUM -> "#E69156"
-            VerdictLevel.LOW -> "#57A67D"
-            VerdictLevel.INSUFFICIENT -> "#9E978B"
+        val dotCol = when {
+            v.level == VerdictLevel.HIGH -> "#E05A47"
+            v.textRiskFlagged -> "#F59E0B"
+            v.level == VerdictLevel.MEDIUM -> "#E69156"
+            v.level == VerdictLevel.LOW -> "#57A67D"
+            else -> "#9E978B"
         }
 
         if (isDev) {
             val allElems = report.vision?.pageElements.orEmpty()
-            val alertElems = allElems.filter { it.prob >= 0.50f }
+            // 统一单视频红框与平滑总分口径：单图/单视频页仅在平滑视觉分达到观察线时才画高危红框，避免“总分21%但红框写92%”割裂
+            val allowDrawBoxes = allElems.size >= 2 || (pv != null && pv >= v.visionWatchThreshold)
+            val alertElems = if (allowDrawBoxes) allElems.filter { it.prob >= v.visionWatchThreshold } else emptyList()
             devOverlayView?.visibility = View.VISIBLE
-            devOverlayView?.updateBoxes(alertElems, v.visionThreshold, 0.50f)
+            devOverlayView?.updateBoxes(alertElems, v.visionThreshold, v.visionWatchThreshold)
 
             val elemCountTag = if (alertElems.isNotEmpty()) " · 圈${alertElems.size}/${allElems.size}" else if (allElems.size > 1) " · 扫${allElems.size}图" else ""
-            setMiniStatus(dotCol, "AI $maxPct · 画$pvPct 音$paPct$elemCountTag · ${t.totalMs}ms", darkStyle = true)
-            panelHeaderTitle?.text = "SilverEye v2.1 · 开发者悬浮监控"
+            val riskChip = if (v.textRiskFlagged) " · 话术高危" else ""
+            setMiniStatus(dotCol, "AI $maxPct · 画$pvPct 音$paPct$elemCountTag$riskChip · ${t.totalMs}ms", darkStyle = true)
+            panelHeaderTitle?.text = if (v.isV3Isolated) "SilverEye v3 · 开发者监控 (零串扰)" else "SilverEye v2.1 · 开发者悬浮监控"
             val elemSummary = if (allElems.isNotEmpty()) {
                 "元素(≥50%圈${alertElems.size}/共${allElems.size}): " + allElems.take(6).joinToString(" | ") { e ->
                     val mark = if (e.prob >= 0.50f) "★" else ""
                     "$mark#${e.index}${e.label}(${(e.areaRatio * 100).toInt()}%) ${(e.prob * 100).toInt()}%"
                 } + "\n"
             } else ""
+            val vEffStr = report.vision?.takeIf { it.available }?.let { "${it.effectName}(${(it.effectConf * 100).toInt()}%)" } ?: "--"
+            val aEffStr = report.audio?.takeIf { it.available }?.let { "${it.effectName}(${(it.effectConf * 100).toInt()}%)" } ?: "--"
             panelBodyPrimary?.apply {
                 text = "综合最高 AI: $maxPct   |   结论: ${v.level.name}\n" +
                     elemSummary +
-                    "画面(M3): $pvPct (单路 ${v.visionProbSingle?.let { "${(it * 100).toInt()}%" } ?: "--"} / 红线 ${(v.visionThreshold * 100).toInt()}%)\n" +
-                    "声音(M3): $paPct (单路 ${v.audioProbSingle?.let { "${(it * 100).toInt()}%" } ?: "--"} / 红线 ${(v.audioThreshold * 100).toInt()}%)\n" +
-                    "M1平均: ${v.m1SimpleAvg?.let { "${(it * 100).toInt()}%" } ?: "--"} (${if (v.m1Alert) "触发" else "未触发"}) | M2:${if (v.m2SplitAlert) "触发" else "否"} | M3:${if (v.m3GatedAlert) "触发" else "否"}"
+                    "画面: $pvPct (红线 ${(v.visionThreshold * 100).toInt()}%) | 加工: $vEffStr\n" +
+                    "声音: $paPct (红线 ${(v.audioThreshold * 100).toInt()}%) | 加工: $aEffStr\n" +
+                    "物理隔离: ${if (v.isV3Isolated) "v3双轨硬隔离(0.0)" else "v2门控"} | M3:${if (v.m3GatedAlert) "触发" else "否"}"
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 typeface = Typeface.MONOSPACE
             }
@@ -734,7 +749,10 @@ class FloatingGuardService : Service() {
             val ocrTxt = report.ocr?.mergedText?.ifBlank { "无" }?.take(48) ?: "跳过"
             val asrTxt = report.asr?.transcript?.ifBlank { "无" }?.take(48) ?: "跳过"
             val a11yTxt = report.text?.a11yText?.ifBlank { "无" }?.take(48) ?: "无"
-            val sceneTxt = report.text?.let { "${it.sceneName}(风险${(it.riskProb * 100).toInt()}%)" } ?: "无文本"
+            val sceneTxt = report.text?.let {
+                val ft = if (it.riskFlagged) " / 套路:${it.fraudTypeName}" else ""
+                "${it.sceneName}(风险${(it.riskProb * 100).toInt()}%$ft)"
+            } ?: "无文本"
             panelBodyTexts?.apply {
                 visibility = View.VISIBLE
                 text = "场景/话术: $sceneTxt\nOCR字幕: $ocrTxt\nASR口播: $asrTxt\n无障碍: $a11yTxt"
@@ -744,16 +762,33 @@ class FloatingGuardService : Service() {
         } else {
             devOverlayView?.visibility = View.GONE
             devOverlayView?.clearBoxes()
-            val miniLabel = when (v.level) {
-                VerdictLevel.HIGH -> "警惕！疑似 AI 合成"
-                VerdictLevel.MEDIUM -> "提示 · 建议核实"
-                VerdictLevel.LOW -> "守护中 · 暂未见异常"
-                VerdictLevel.INSUFFICIENT -> "守护中 · 等待声音/画面"
+            val effMini = listOfNotNull(
+                report.vision?.takeIf { it.available && it.effectId > 0 && it.effectConf >= 0.55f }?.effectName,
+                report.audio?.takeIf { it.available && it.effectId > 0 && it.effectConf >= 0.55f }?.effectName,
+            ).firstOrNull()
+            val shortFraudTag = when {
+                v.textFraudTypeName == null -> "高危话术"
+                v.textFraudTypeName.contains("公检法") || v.textFraudTypeName.contains("客服") -> "仿冒诈骗"
+                v.textFraudTypeName.contains("理财") || v.textFraudTypeName.contains("荐股") -> "理财骗局"
+                v.textFraudTypeName.contains("杀猪盘") || v.textFraudTypeName.contains("情感") -> "情感诱导"
+                v.textFraudTypeName.contains("刷单") || v.textFraudTypeName.contains("购物") -> "刷单返利"
+                v.textFraudTypeName.contains("神医") || v.textFraudTypeName.contains("养生") -> "神医神药"
+                v.textFraudTypeName.contains("引流") || v.textFraudTypeName.contains("赌博") -> "虚假引流"
+                else -> "高危话术"
+            }
+            val miniLabel = when {
+                v.level == VerdictLevel.HIGH -> "警惕！疑似 AI 合成"
+                v.textRiskFlagged -> "⚠ 警惕：$shortFraudTag"
+                v.level == VerdictLevel.MEDIUM -> "提示 · 建议核实"
+                v.level == VerdictLevel.LOW && effMini != null -> "守护中 · $effMini"
+                v.level == VerdictLevel.LOW -> "守护中 · 暂未见异常"
+                else -> "守护中 · 等待声音/画面"
             }
             setMiniStatus(dotCol, miniLabel, darkStyle = false)
-            panelHeaderTitle?.text = when (v.level) {
-                VerdictLevel.HIGH -> "⚠ 高风险防骗提醒"
-                VerdictLevel.MEDIUM -> "！谨慎核实提醒"
+            panelHeaderTitle?.text = when {
+                v.level == VerdictLevel.HIGH -> "⚠ 高风险防骗提醒（AI 伪造）"
+                v.textRiskFlagged -> "⚠ 高危话术防骗提醒"
+                v.level == VerdictLevel.MEDIUM -> "！谨慎核实提醒"
                 else -> "🛡 银龄慧眼守护状态"
             }
             panelBodyPrimary?.apply {
@@ -921,7 +956,7 @@ class FloatingGuardService : Service() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val tvHeader = TextView(this).apply {
-            text = "SilverEye v2.1 · 实时面板"
+            text = "SilverEye v3 · 实时面板"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(Color.parseColor("#F4F1EA"))
             paint.isFakeBoldText = true

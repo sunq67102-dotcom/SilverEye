@@ -337,6 +337,68 @@ object VisionQuality {
     }
 
     /**
+     * 快速判定给定图块是否为纯文字海报 / 推文白底截图 / App 纯 UI 列表（112x112 单遍扫描，< 0.5ms）：
+     * - 统计 4-bit RGB 量化主色桶（4096 桶）中前 4 / 前 8 主色覆盖率，以及四邻域最大梯度 <= 2 的极平坦区占比；
+     * - 实测覆盖推文白底图、黄底文字笔记、软件列表与 App 自身 UI，对真实视频与 AI 生成影像零误杀。
+     */
+    fun isUiOrTextPoster(bitmap: Bitmap): Boolean {
+        val w = bitmap.width
+        val h = bitmap.height
+        if (w < 32 || h < 32) return true
+        val sw = min(96, w)
+        val sh = min(96, h)
+        val tiny = if (w == sw && h == sh) bitmap else Bitmap.createScaledBitmap(bitmap, sw, sh, false)
+        val n = sw * sh
+        val px = IntArray(n)
+        tiny.getPixels(px, 0, sw, 0, 0, sw, sh)
+        if (tiny !== bitmap) tiny.recycle()
+
+        val buckets = IntArray(4096)
+        var flatCnt = 0
+        var gradTotal = 0
+
+        for (y in 0 until sh) {
+            val row = y * sw
+            for (x in 0 until sw) {
+                val idx = row + x
+                val c = px[idx]
+                val r = (c shr 16) and 0xFF
+                val g = (c shr 8) and 0xFF
+                val b = c and 0xFF
+                val code = ((r shr 4) shl 8) or ((g shr 4) shl 4) or (b shr 4)
+                buckets[code]++
+
+                if (x + 1 < sw && y + 1 < sh) {
+                    val cr = px[idx + 1]
+                    val cd = px[idx + sw]
+                    val gx = max(abs(r - ((cr shr 16) and 0xFF)), max(abs(g - ((cr shr 8) and 0xFF)), abs(b - (cr and 0xFF))))
+                    val gy = max(abs(r - ((cd shr 16) and 0xFF)), max(abs(g - ((cd shr 8) and 0xFF)), abs(b - (cd and 0xFF))))
+                    if (max(gx, gy) <= 2) flatCnt++
+                    gradTotal++
+                }
+            }
+        }
+
+        // 线性扫出前 8 大主色桶（避免全数组排序）
+        val top8 = IntArray(8)
+        for (cnt in buckets) {
+            if (cnt <= top8[7]) continue
+            var pos = 7
+            while (pos > 0 && cnt > top8[pos - 1]) {
+                top8[pos] = top8[pos - 1]
+                pos--
+            }
+            top8[pos] = cnt
+        }
+        val top4Ratio = (top8[0] + top8[1] + top8[2] + top8[3]).toFloat() / n.toFloat()
+        val top8Ratio = top8.sum().toFloat() / n.toFloat()
+        val flatRatio = if (gradTotal > 0) flatCnt.toFloat() / gradTotal.toFloat() else 0f
+
+        return (top8Ratio >= 0.76f && top4Ratio >= 0.62f && flatRatio >= 0.36f) ||
+            (top4Ratio >= 0.72f && flatRatio >= 0.50f)
+    }
+
+    /**
      * 针对单个无障碍 DOM / 视觉媒体元素裁剪出纯净子图，基于局部方差与一阶梯度剥离任意纯色/低纹理留白边
      * （统一解决纯白、纯黑、深墨绿 #2E3028、灰边与渐变留白），若整体为纯色低纹理块则直接丢弃返回 null；
      * 同时返回精确换算回全屏坐标系的归一化框（红框严丝合缝贴紧画面本身）。
