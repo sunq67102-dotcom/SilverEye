@@ -319,7 +319,7 @@ private fun SilverEyeRootApp(
                             maxLines = 1,
                         )
                         Text(
-                            text = if (isDev) "BASE v3-lite · DEV" else "离线 AI 视频防伪守护",
+                            text = if (isDev) "BASE v3.1-mid · DEV" else "离线 AI 视频防伪守护",
                             fontSize = 11.sp,
                             fontFamily = if (isDev) FontFamily.Monospace else FontFamily.SansSerif,
                             color = if (isDev) SilverEyeColors.TerracottaDeep else SilverEyeColors.InkMuted,

@@ -177,42 +177,75 @@ def eval_vision_realworld(
         th_alert = float(c.get("th_alert", 0.5))
         th_watch = float(c.get("th_watch", 0.3))
         int8_p = vision_v3_dir / "vision_branch_v3_int8.onnx"
+        fp16_p = vision_v3_dir / "vision_branch_v3_fp16.onnx"
+        mm8_p = vision_v3_dir / "vision_branch_v3_mm8.onnx"
         fp32_p = vision_v3_dir / "vision_branch_v3_fp32.onnx"
         pt_p = vision_v3_dir / "best_vision_v3.pt"
-        model_mb = round((int8_p if int8_p.exists() else fp32_p).stat().st_size / 1e6, 2) if (int8_p.exists() or fp32_p.exists()) else round(pt_p.stat().st_size / 1e6, 2)
+        onnx_cand = next((p for p in (fp16_p, fp32_p, mm8_p, int8_p) if p.exists()), None)
+        model_mb = round(onnx_cand.stat().st_size / 1e6, 2) if onnx_cand is not None else round(pt_p.stat().st_size / 1e6, 2)
         model_label = f"v3 ({summary.get('backbone', 'vision_v3')})"
 
         mean_rgb = np.array([0.485, 0.456, 0.406], dtype=np.float32)
         std_rgb = np.array([0.229, 0.224, 0.225], dtype=np.float32)
-        dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        ckpt = torch.load(pt_p, map_location="cpu", weights_only=False)
-        mdl = SilverEyeVisionV3(backbone_name=str(ckpt["backbone"]), pretrained=False).to(dev)
-        mdl.load_state_dict(ckpt["state_dict"], strict=True)
-        mdl.eval()
-
-        # 实测本机 INT8 ONNX CPU 单帧延迟（10 次均值）
         cpu_ms_override = None
-        if int8_p.exists():
-            s8 = make_ort_session(int8_p)
+
+        if pt_p.exists():
+            dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+            ckpt = torch.load(pt_p, map_location="cpu", weights_only=False)
+            mdl = SilverEyeVisionV3(backbone_name=str(ckpt["backbone"]), pretrained=False).to(dev)
+            mdl.load_state_dict(ckpt["state_dict"], strict=True)
+            mdl.eval()
+
+            if int8_p.exists():
+                s8 = make_ort_session(int8_p)
+                dum = np.zeros((1, 3, 224, 224), dtype=np.float32)
+                for _ in range(2):
+                    s8.run(None, {"img": dum})
+                t_b = time.perf_counter()
+                for _ in range(8):
+                    s8.run(None, {"img": dum})
+                cpu_ms_override = round((time.perf_counter() - t_b) * 1000.0 / 8.0, 2)
+
+            def run_img(im: Image.Image) -> Tuple[float, float, int, int]:
+                rgb = im.resize((224, 224), Image.Resampling.BILINEAR)
+                x = (np.asarray(rgb, dtype=np.float32) / 255.0 - mean_rgb) / std_rgb
+                x = np.ascontiguousarray(x.transpose(2, 0, 1)[None], dtype=np.float32)
+                with torch.no_grad():
+                    o = mdl(torch.from_numpy(x).to(dev))
+                logit = float(o["logit_source"].item())
+                prob = _sigmoid(logit / T_vs)
+                eff_id = int(o["logit_effect"].argmax(dim=-1).item())
+                str_id = int(o["logit_strength"].argmax(dim=-1).item())
+                return prob, logit, eff_id, str_id
+        else:
+            assert onnx_cand is not None, f"未找到视觉 .pt 或 .onnx: {vision_v3_dir}"
+            model_label = f"v3.1 ({summary.get('backbone', 'vision_v31')}, {onnx_cand.name})"
+            # 优先 CUDAExecutionProvider 加速评测，同时用 CPUExecutionProvider 测单帧延迟
+            sess_cpu = make_ort_session(onnx_cand)
             dum = np.zeros((1, 3, 224, 224), dtype=np.float32)
             for _ in range(2):
-                s8.run(None, {"img": dum})
+                sess_cpu.run(None, {"img": dum})
             t_b = time.perf_counter()
-            for _ in range(8):
-                s8.run(None, {"img": dum})
-            cpu_ms_override = round((time.perf_counter() - t_b) * 1000.0 / 8.0, 2)
+            for _ in range(6):
+                sess_cpu.run(None, {"img": dum})
+            cpu_ms_override = round((time.perf_counter() - t_b) * 1000.0 / 6.0, 2)
+            avail = ort.get_available_providers()
+            sess_v = ort.InferenceSession(str(onnx_cand), providers=["CUDAExecutionProvider", "CPUExecutionProvider"]) if "CUDAExecutionProvider" in avail else sess_cpu
+            out_names = [o.name for o in sess_v.get_outputs()]
+            idx_src = out_names.index("logit_source")
+            idx_eff = out_names.index("logit_effect")
+            idx_str = out_names.index("logit_strength")
 
-        def run_img(im: Image.Image) -> Tuple[float, float, int, int]:
-            rgb = im.resize((224, 224), Image.Resampling.BILINEAR)
-            x = (np.asarray(rgb, dtype=np.float32) / 255.0 - mean_rgb) / std_rgb
-            x = np.ascontiguousarray(x.transpose(2, 0, 1)[None], dtype=np.float32)
-            with torch.no_grad():
-                o = mdl(torch.from_numpy(x).to(dev))
-            logit = float(o["logit_source"].item())
-            prob = _sigmoid(logit / T_vs)
-            eff_id = int(o["logit_effect"].argmax(dim=-1).item())
-            str_id = int(o["logit_strength"].argmax(dim=-1).item())
-            return prob, logit, eff_id, str_id
+            def run_img(im: Image.Image) -> Tuple[float, float, int, int]:
+                rgb = im.resize((224, 224), Image.Resampling.BILINEAR)
+                x = (np.asarray(rgb, dtype=np.float32) / 255.0 - mean_rgb) / std_rgb
+                x = np.ascontiguousarray(x.transpose(2, 0, 1)[None], dtype=np.float32)
+                outs = sess_v.run(None, {"img": x})
+                logit = float(np.asarray(outs[idx_src]).reshape(-1)[0])
+                prob = _sigmoid(logit / T_vs)
+                eff_id = int(np.argmax(outs[idx_eff][0]))
+                str_id = int(np.argmax(outs[idx_str][0]))
+                return prob, logit, eff_id, str_id
 
     df = pd.read_parquet(SPLITS_DIR / "vision_splits_v3.parquet")
     df_ev = df[df["split"] == split_name].reset_index(drop=True)
@@ -422,77 +455,108 @@ def eval_audio_realworld(
         th_alert = float(c.get("th_alert", 0.5))
         th_watch = float(c.get("th_watch", 0.3))
         int8_p = audio_v3_dir / "audio_branch_v3_int8.onnx"
+        mm8_p = audio_v3_dir / "audio_branch_v3_mm8.onnx"
         fp32_p = audio_v3_dir / "audio_branch_v3_fp32.onnx"
+        fp16_p = audio_v3_dir / "audio_branch_v3_fp16.onnx"
         pt_p = audio_v3_dir / "best_audio_v3.pt"
-        model_mb = round((int8_p if int8_p.exists() else (fp32_p if fp32_p.exists() else pt_p)).stat().st_size / 1e6, 2)
+        onnx_cand = next((p for p in (mm8_p, fp32_p, fp16_p, int8_p) if p.exists()), None)
+        model_mb = round(onnx_cand.stat().st_size / 1e6, 2) if onnx_cand is not None else round(pt_p.stat().st_size / 1e6, 2)
         model_label = f"v3 ({summary.get('backbone', 'audio_v3')})"
-
-        dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        ckpt = torch.load(pt_p, map_location="cpu", weights_only=False)
-        if str(ckpt.get("backbone", "")) == "audio_lite_dualspec_se":
-            from v3_train_lite_local import SilverEyeAudioLiteV3
-            mdl = SilverEyeAudioLiteV3(embed_dim=256)
-            mdl.load_state_dict(ckpt["state_dict"], strict=True)
-            mdl.to(dev).eval()
-        else:
-            # 纯离线构造 WavLM-Base-Plus 空壳加载 state_dict（绝不触发联网下载）
-            mdl = SilverEyeAudioV3(backbone_name="spec_lite")
-            if any(k.startswith("ssl.") for k in ckpt["state_dict"].keys()):
-                wcfg = WavLMConfig(
-                    vocab_size=32, hidden_size=768, num_hidden_layers=12, num_attention_heads=12,
-                    intermediate_size=3072, num_buckets=320, max_bucket_distance=800,
-                    feat_extract_norm="group", feat_extract_activation="gelu",
-                    conv_dim=(512, 512, 512, 512, 512, 512, 512),
-                    conv_stride=(5, 2, 2, 2, 2, 2, 2),
-                    conv_kernel=(10, 3, 3, 3, 3, 2, 2),
-                    conv_bias=False, num_conv_pos_embeddings=128, num_conv_pos_embedding_groups=16,
-                    do_stable_layer_norm=False, apply_spec_augment=False, layerdrop=0.0,
-                    output_hidden_states=True,
-                )
-                mdl.use_ssl = True
-                mdl.ssl = WavLMModel(wcfg)
-                mdl.layer_weights = torch.nn.Parameter(torch.zeros(13))
-                in_dim = 256 + 768 * 2
-                mdl.proj = torch.nn.Sequential(torch.nn.Linear(in_dim, 256), torch.nn.LayerNorm(256), torch.nn.GELU())
-            mdl.load_state_dict(ckpt["state_dict"], strict=True)
-            mdl.to(dev).eval()
-
-        # 实测单条 3s 音频 CPU 延迟
         cpu_ms_override = None
-        if int8_p.exists():
-            s8 = make_ort_session(int8_p)
+
+        if pt_p.exists():
+            dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+            ckpt = torch.load(pt_p, map_location="cpu", weights_only=False)
+            if str(ckpt.get("backbone", "")) == "audio_lite_dualspec_se":
+                from v3_train_lite_local import SilverEyeAudioLiteV3
+                mdl = SilverEyeAudioLiteV3(embed_dim=256)
+                mdl.load_state_dict(ckpt["state_dict"], strict=True)
+                mdl.to(dev).eval()
+            else:
+                mdl = SilverEyeAudioV3(backbone_name="spec_lite")
+                if any(k.startswith("ssl.") for k in ckpt["state_dict"].keys()):
+                    wcfg = WavLMConfig(
+                        vocab_size=32, hidden_size=768, num_hidden_layers=12, num_attention_heads=12,
+                        intermediate_size=3072, num_buckets=320, max_bucket_distance=800,
+                        feat_extract_norm="group", feat_extract_activation="gelu",
+                        conv_dim=(512, 512, 512, 512, 512, 512, 512),
+                        conv_stride=(5, 2, 2, 2, 2, 2, 2),
+                        conv_kernel=(10, 3, 3, 3, 3, 2, 2),
+                        conv_bias=False, num_conv_pos_embeddings=128, num_conv_pos_embedding_groups=16,
+                        do_stable_layer_norm=False, apply_spec_augment=False, layerdrop=0.0,
+                        output_hidden_states=True,
+                    )
+                    mdl.use_ssl = True
+                    mdl.ssl = WavLMModel(wcfg)
+                    mdl.layer_weights = torch.nn.Parameter(torch.zeros(13))
+                    in_dim = 256 + 768 * 2
+                    mdl.proj = torch.nn.Sequential(torch.nn.Linear(in_dim, 256), torch.nn.LayerNorm(256), torch.nn.GELU())
+                mdl.load_state_dict(ckpt["state_dict"], strict=True)
+                mdl.to(dev).eval()
+
+            if int8_p.exists():
+                s8 = make_ort_session(int8_p)
+                dum = np.zeros((1, 48000), dtype=np.float32)
+                s8.run(None, {"wav": dum})
+                t_b = time.perf_counter()
+                for _ in range(5):
+                    s8.run(None, {"wav": dum})
+                cpu_ms_override = round((time.perf_counter() - t_b) * 1000.0 / 5.0, 2)
+            else:
+                mdl_cpu = mdl.to("cpu")
+                dum_t = torch.zeros(1, 48000)
+                with torch.no_grad():
+                    mdl_cpu(dum_t)
+                    t_b = time.perf_counter()
+                    for _ in range(3):
+                        mdl_cpu(dum_t)
+                    cpu_ms_override = round((time.perf_counter() - t_b) * 1000.0 / 3.0, 2)
+                mdl.to(dev)
+
+            def infer_wav(wav: np.ndarray, sr: int) -> Tuple[Optional[float], bool, int, int]:
+                if wav.ndim > 1:
+                    wav = wav.mean(axis=1)
+                if sr != 16000 and len(wav) > 0:
+                    new_len = max(1, int(round(len(wav) * 16000.0 / sr)))
+                    wav = np.interp(np.linspace(0, len(wav) - 1, new_len), np.arange(len(wav)), wav).astype(np.float32)
+                if len(wav) < 1600 or float(np.sqrt(np.mean(wav ** 2) + 1e-12)) < 1e-4:
+                    return None, True, -1, -1
+                w3 = fix_audio_length(wav, 48000, is_train=False)
+                with torch.no_grad():
+                    o = mdl(torch.from_numpy(w3[None]).to(dev))
+                prob = _sigmoid(float(o["logit_source"].item()) / T_as)
+                eff_id = int(o["logit_effect"].argmax(dim=-1).item())
+                str_id = int(o["logit_strength"].argmax(dim=-1).item())
+                return prob, False, eff_id, str_id
+        else:
+            assert onnx_cand is not None, f"未找到声学 .pt 或 .onnx: {audio_v3_dir}"
+            model_label = f"v3.1 ({summary.get('backbone', 'audio_v31')}, {onnx_cand.name})"
+            sess_a = make_ort_session(onnx_cand)
             dum = np.zeros((1, 48000), dtype=np.float32)
-            s8.run(None, {"wav": dum})
+            sess_a.run(None, {"wav": dum})
             t_b = time.perf_counter()
             for _ in range(5):
-                s8.run(None, {"wav": dum})
+                sess_a.run(None, {"wav": dum})
             cpu_ms_override = round((time.perf_counter() - t_b) * 1000.0 / 5.0, 2)
-        else:
-            mdl_cpu = mdl.to("cpu")
-            dum_t = torch.zeros(1, 48000)
-            with torch.no_grad():
-                mdl_cpu(dum_t)
-                t_b = time.perf_counter()
-                for _ in range(3):
-                    mdl_cpu(dum_t)
-                cpu_ms_override = round((time.perf_counter() - t_b) * 1000.0 / 3.0, 2)
-            mdl.to(dev)
+            out_names = [o.name for o in sess_a.get_outputs()]
+            idx_src = out_names.index("logit_source")
+            idx_eff = out_names.index("logit_effect")
+            idx_str = out_names.index("logit_strength")
 
-        def infer_wav(wav: np.ndarray, sr: int) -> Tuple[Optional[float], bool, int, int]:
-            if wav.ndim > 1:
-                wav = wav.mean(axis=1)
-            if sr != 16000 and len(wav) > 0:
-                new_len = max(1, int(round(len(wav) * 16000.0 / sr)))
-                wav = np.interp(np.linspace(0, len(wav) - 1, new_len), np.arange(len(wav)), wav).astype(np.float32)
-            if len(wav) < 1600 or float(np.sqrt(np.mean(wav ** 2) + 1e-12)) < 1e-4:
-                return None, True, -1, -1
-            w3 = fix_audio_length(wav, 48000, is_train=False)
-            with torch.no_grad():
-                o = mdl(torch.from_numpy(w3[None]).to(dev))
-            prob = _sigmoid(float(o["logit_source"].item()) / T_as)
-            eff_id = int(o["logit_effect"].argmax(dim=-1).item())
-            str_id = int(o["logit_strength"].argmax(dim=-1).item())
-            return prob, False, eff_id, str_id
+            def infer_wav(wav: np.ndarray, sr: int) -> Tuple[Optional[float], bool, int, int]:
+                if wav.ndim > 1:
+                    wav = wav.mean(axis=1)
+                if sr != 16000 and len(wav) > 0:
+                    new_len = max(1, int(round(len(wav) * 16000.0 / sr)))
+                    wav = np.interp(np.linspace(0, len(wav) - 1, new_len), np.arange(len(wav)), wav).astype(np.float32)
+                if len(wav) < 1600 or float(np.sqrt(np.mean(wav ** 2) + 1e-12)) < 1e-4:
+                    return None, True, -1, -1
+                w3 = fix_audio_length(wav, 48000, is_train=False)
+                outs = sess_a.run(None, {"wav": np.ascontiguousarray(w3[None], dtype=np.float32)})
+                prob = _sigmoid(float(np.asarray(outs[idx_src]).reshape(-1)[0]) / T_as)
+                eff_id = int(np.argmax(outs[idx_eff][0]))
+                str_id = int(np.argmax(outs[idx_str][0]))
+                return prob, False, eff_id, str_id
 
     df = pd.read_parquet(SPLITS_DIR / "audio_splits_v3.parquet")
     df_ev = df[df["split"] == split_name].reset_index(drop=True)
@@ -689,7 +753,10 @@ def eval_text_realworld(
         from transformers import AutoTokenizer
 
         summary = json.loads((text_v3_dir / "summary.json").read_text(encoding="utf-8"))
-        tok = AutoTokenizer.from_pretrained(str(text_v3_dir / "tokenizer"))
+        tok_dir = text_v3_dir / "tokenizer"
+        if not tok_dir.exists():
+            tok_dir = ROOT / "checkpoints/v3_text_candidates/minirbt_v3_full/tokenizer"
+        tok = AutoTokenizer.from_pretrained(str(tok_dir))
         th = float(summary.get("calib_threshold", 0.5))
         max_len = int(summary.get("max_len", 256))
         int8_p = text_v3_dir / "text_branch_v3_int8.onnx"

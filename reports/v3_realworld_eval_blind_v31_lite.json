@@ -1,0 +1,325 @@
+{
+  "tag": "blind_v31_lite",
+  "timestamp": "2026-12-17 02:16:04",
+  "split": "blind_test",
+  "calibration_source": "calibration_v2.json",
+  "vision": {
+    "model": "v3.1 (convnext_atto.d2_in1k, vision_branch_v3_fp16.onnx)",
+    "model_mb": 7.18,
+    "cpu_latency_ms": 9.33,
+    "thresholds": {
+      "alert": 0.532,
+      "watch": 0.2,
+      "temperature": 1.75
+    },
+    "clean_source": {
+      "n": 300,
+      "auc": 0.6334,
+      "real_fpr_alert": 0.0533,
+      "real_fpr_watch": 0.0933,
+      "fake_tpr_alert": 0.1933,
+      "fake_tpr_50": 0.1933
+    },
+    "by_source": {
+      "Tiny-GenImage": {
+        "n": 300,
+        "mean_prob": 0.1517,
+        "real_fpr_alert": 0.0533,
+        "real_fpr_watch": 0.0933,
+        "fake_tpr_alert": 0.1933,
+        "fake_tpr_50": 0.1933
+      }
+    },
+    "by_effect_d03": {},
+    "social_degrade_stress": {
+      "original": {
+        "auc": 0.6331,
+        "real_fpr_alert": 0.0333,
+        "real_fpr_watch": 0.05,
+        "fake_tpr_alert": 0.1667,
+        "fake_tpr_50": 0.1667
+      },
+      "jpeg_q35": {
+        "auc": 0.6281,
+        "real_fpr_alert": 0.0333,
+        "real_fpr_watch": 0.05,
+        "fake_tpr_alert": 0.1333,
+        "fake_tpr_50": 0.1333
+      },
+      "downscale_360p": {
+        "auc": 0.6296,
+        "real_fpr_alert": 0.0333,
+        "real_fpr_watch": 0.0833,
+        "fake_tpr_alert": 0.1667,
+        "fake_tpr_50": 0.1667
+      },
+      "letterbox_screenshot": {
+        "auc": 0.5932,
+        "real_fpr_alert": 0.05,
+        "real_fpr_watch": 0.05,
+        "fake_tpr_alert": 0.0833,
+        "fake_tpr_50": 0.0833
+      }
+    },
+    "phone_screenshots_10": {
+      "full_frame_median": 0.8418,
+      "full_frame_ge_watch": 7,
+      "trimmed_roi_median": 0.6254,
+      "trimmed_roi_ge_watch": 9
+    },
+    "reddit_social_regression": {
+      "n": 200,
+      "auc": 0.7923,
+      "real_fpr_alert": 0.2162,
+      "fake_tpr_alert": 0.5951
+    },
+    "d03_effect_acc": null,
+    "strength_acc": null,
+    "edit_detection_capability": "N/A (旧版不具备美颜/磨皮/滤镜加工类型与强度识别头)"
+  },
+  "audio": {
+    "model": "v3.1 (audio_lite_dualspec_se, audio_branch_v3_fp32.onnx)",
+    "model_mb": 13.75,
+    "cpu_latency_ms": 9.08,
+    "thresholds": {
+      "alert": 0.5042,
+      "watch": 0.2894,
+      "temperature": 1.8
+    },
+    "clean_source": {
+      "n": 480,
+      "vad_reject_rate": 0.0,
+      "auc": 0.9107,
+      "real_fpr_alert": 0.0,
+      "real_fpr_watch": 0.0083,
+      "fake_tpr_alert": 0.4528,
+      "fake_tpr_50": 0.4583
+    },
+    "by_source": {
+      "AISHELL-1": {
+        "n": 120,
+        "vad_reject_rate": 0.0,
+        "mean_prob": 0.0455,
+        "real_fpr_alert": 0.0,
+        "real_fpr_watch": 0.0083
+      },
+      "espeak": {
+        "n": 120,
+        "vad_reject_rate": 0.0,
+        "mean_prob": 0.5145,
+        "fake_tpr_alert": 0.5,
+        "fake_tpr_50": 0.5167
+      },
+      "kokoro": {
+        "n": 120,
+        "vad_reject_rate": 0.0,
+        "mean_prob": 0.1982,
+        "fake_tpr_alert": 0.15,
+        "fake_tpr_50": 0.15
+      },
+      "sapi": {
+        "n": 120,
+        "vad_reject_rate": 0.0,
+        "mean_prob": 0.6071,
+        "fake_tpr_alert": 0.7083,
+        "fake_tpr_50": 0.7083
+      }
+    },
+    "by_effect_d06": {},
+    "codec_transmission_stress": {
+      "original": {
+        "vad_reject_rate": 0.0,
+        "auc": 0.9431,
+        "real_fpr_alert": 0.0,
+        "real_fpr_watch": 0.0,
+        "fake_tpr_alert": 0.45,
+        "fake_tpr_50": 0.45
+      },
+      "aac_32k_wechat": {
+        "vad_reject_rate": 0.0,
+        "auc": 0.9444,
+        "real_fpr_alert": 0.0,
+        "real_fpr_watch": 0.0,
+        "fake_tpr_alert": 0.4,
+        "fake_tpr_50": 0.4
+      },
+      "phone_8k_narrowband": {
+        "vad_reject_rate": 0.0,
+        "auc": 0.06,
+        "real_fpr_alert": 0.225,
+        "real_fpr_watch": 0.425,
+        "fake_tpr_alert": 0.0,
+        "fake_tpr_50": 0.0
+      }
+    },
+    "d06_effect_acc": null,
+    "strength_acc": null,
+    "edit_detection_capability": "N/A (旧版不具备变调/降噪/BGM 加工类型与强度识别头)"
+  },
+  "text": {
+    "model": "v3 (text, th=0.65, text_branch_v3_int8.onnx)",
+    "model_mb": 27.24,
+    "cpu_latency_ms": 12.57,
+    "overall": {
+      "n": 3647,
+      "risk_auc": 0.9898,
+      "app_rule_recall": 0.9073,
+      "app_rule_precision": 0.9754,
+      "app_rule_f1": 0.9401,
+      "app_rule_fpr": 0.0255,
+      "raw_0_5_recall": 0.9271,
+      "raw_0_5_fpr": 0.0353,
+      "scene_acc": 0.8641,
+      "fraud_type_acc": 0.8575,
+      "ai_text_acc": 0.9894,
+      "normal_medical_false_ai_rate": 0.0,
+      "normal_news_false_ai_rate": 0.0
+    },
+    "by_source": {
+      "chifraud_t2023": {
+        "n": 498,
+        "pos_n": 498,
+        "tpr_app_rule": 0.9217,
+        "tpr_50": 0.9458
+      },
+      "chifraud_train": {
+        "n": 629,
+        "pos_n": 629,
+        "tpr_app_rule": 0.9921,
+        "tpr_50": 0.9936
+      },
+      "chinese_spam": {
+        "n": 167,
+        "neg_n": 92,
+        "fpr_app_rule": 0.0109,
+        "fpr_50": 0.0109,
+        "pos_n": 75,
+        "tpr_app_rule": 0.88,
+        "tpr_50": 0.88
+      },
+      "chnsenticorp": {
+        "n": 38,
+        "neg_n": 38,
+        "fpr_app_rule": 0.0,
+        "fpr_50": 0.0
+      },
+      "douyin_style": {
+        "n": 102,
+        "neg_n": 102,
+        "fpr_app_rule": 0.0294,
+        "fpr_50": 0.0294
+      },
+      "hardneg_thucnews": {
+        "n": 83,
+        "neg_n": 83,
+        "fpr_app_rule": 0.0,
+        "fpr_50": 0.012
+      },
+      "hardneg_toutiao": {
+        "n": 56,
+        "neg_n": 56,
+        "fpr_app_rule": 0.0,
+        "fpr_50": 0.0
+      },
+      "hc3_chinese": {
+        "n": 75,
+        "neg_n": 75,
+        "fpr_app_rule": 0.0,
+        "fpr_50": 0.0
+      },
+      "leon202508_phone": {
+        "n": 185,
+        "neg_n": 83,
+        "fpr_app_rule": 0.1084,
+        "fpr_50": 0.1566,
+        "pos_n": 102,
+        "tpr_app_rule": 0.4314,
+        "tpr_50": 0.5196
+      },
+      "medical_cn": {
+        "n": 163,
+        "neg_n": 163,
+        "fpr_app_rule": 0.0,
+        "fpr_50": 0.0
+      },
+      "quanshiyun_alpaca": {
+        "n": 597,
+        "neg_n": 309,
+        "fpr_app_rule": 0.0971,
+        "fpr_50": 0.1294,
+        "pos_n": 288,
+        "tpr_app_rule": 0.8021,
+        "tpr_50": 0.8542
+      },
+      "quanshiyun_csv": {
+        "n": 161,
+        "pos_n": 161,
+        "tpr_app_rule": 1.0,
+        "tpr_50": 1.0
+      },
+      "quanshiyun_csv_solo": {
+        "n": 159,
+        "pos_n": 159,
+        "tpr_app_rule": 0.9497,
+        "tpr_50": 0.956
+      },
+      "thucnews": {
+        "n": 381,
+        "neg_n": 381,
+        "fpr_app_rule": 0.0,
+        "fpr_50": 0.0
+      },
+      "toutiao": {
+        "n": 335,
+        "neg_n": 335,
+        "fpr_app_rule": 0.0,
+        "fpr_50": 0.0
+      },
+      "vanila434_elder": {
+        "n": 8,
+        "neg_n": 4,
+        "fpr_app_rule": 0.25,
+        "fpr_50": 0.25,
+        "pos_n": 4,
+        "tpr_app_rule": 0.75,
+        "tpr_50": 0.75
+      },
+      "vanila434_elder_holdout": {
+        "n": 10,
+        "neg_n": 5,
+        "fpr_app_rule": 0.0,
+        "fpr_50": 0.4,
+        "pos_n": 5,
+        "tpr_app_rule": 0.8,
+        "tpr_50": 0.8
+      }
+    },
+    "probes_40": {
+      "scam_hit": "8/22",
+      "scam_recall": 0.3636,
+      "hard_neg_fp": "1/18",
+      "hard_neg_fpr": 0.0556,
+      "probe_scene_acc": 0.6,
+      "long_tail_hook_hit": false,
+      "long_tail_hook_prob": 0.5641
+    },
+    "dirty_probes_40": {
+      "scam_hit": "18/22",
+      "scam_recall": 0.8182,
+      "hard_neg_fp": "5/18",
+      "hard_neg_fpr": 0.2778
+    }
+  },
+  "isolation": {
+    "fusion_model_mb": 0.0,
+    "text_to_vision_max_shift": 0.0,
+    "text_to_audio_max_shift": 0.0,
+    "text_to_joint_max_shift": 0.0,
+    "strict_text_isolation_pass": true,
+    "missing_audio_vision_delta": 0.0,
+    "missing_vision_audio_delta": 0.0,
+    "missing_modality_passthrough_pass": true,
+    "note": "v3 三模态独立分支与无 f_t 音画隔离架构，架构级保证文本风险零串扰"
+  },
+  "elapsed_sec": 50.0
+}

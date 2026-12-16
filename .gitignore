@@ -52,5 +52,7 @@ desktop.ini
 /checkpoints/v3_cloud_candidates/
 /checkpoints/v3_lite_candidates/
 /checkpoints/v3_text_candidates/
+/checkpoints/v31_runs/
 /checkpoints/android_assets_v2_backup/
 reports/v3_cloud_*.log
+reports/v31_cloud_*.log

@@ -397,7 +397,8 @@ class FloatingGuardService : Service() {
                                 // 微信/桌面/图文静音页时 isMusicActive == false，绝不触发麦克风切换！
                                 if (audioManager.isMusicActive && !isInNonMediaStandby) {
                                     silentBlocks++
-                                    if (silentBlocks >= 35 && app.settingsRepo.state.value.preferMicFallbackWhenCaptureMuted) {
+                                    // 仅等待 1.6s（16 块 × 100ms）确认内录被 App 禁止即切换麦克风兜底，大幅缩短前几秒声音真空期
+                                    if (silentBlocks >= 16 && app.settingsRepo.state.value.preferMicFallbackWhenCaptureMuted) {
                                         useMic = true
                                         clearAudioRing()
                                         break
@@ -423,6 +424,19 @@ class FloatingGuardService : Service() {
     private val imageReaderLock = Any()
     @Volatile private var lastFrameCopy: Bitmap? = null
     @Volatile private var lastFrameAtMs: Long = 0L
+    @Volatile private var settleUntilMs: Long = 0L
+    @Volatile private var videoSwitchedAtMs: Long = 0L
+
+    /** 切视频或待机时立刻清空上一帧缓存，防止旧视频残留截图串台成为新视频第 1 帧。 */
+    private fun clearLastFrameCache() {
+        synchronized(imageReaderLock) {
+            val prev = lastFrameCopy
+            lastFrameCopy = null
+            lastFrameAtMs = 0L
+            if (prev != null && !prev.isRecycled) prev.recycle()
+            runCatching { imageReader?.acquireLatestImage()?.close() }
+        }
+    }
 
     private fun acquireLatestScreenBitmap(allowReuseMs: Long = 0L): Bitmap? {
         synchronized(imageReaderLock) {
@@ -570,6 +584,7 @@ class FloatingGuardService : Service() {
                         audioRouteResetToken += 1L
                         app.coordinator.resetLiveContext()
                         clearAudioRing()
+                        clearLastFrameCache()
                         lastSceneSignature = null
                     }
                     withContext(Dispatchers.Main) {
@@ -582,24 +597,40 @@ class FloatingGuardService : Service() {
                 if (isInNonMediaStandby) {
                     isInNonMediaStandby = false
                     standbyReason = ""
+                    val nowEnter = System.currentTimeMillis()
+                    videoSwitchedAtMs = nowEnter
+                    settleUntilMs = nowEnter + 380L
                 }
 
-                // 1. 感知点击、滑动、切页、或屏幕信息实质变更 -> 瞬间清除防抖与音画旧状态，并触发音频路由重置恢复系统内录！
+                // 1. 感知点击、滑动、切页、或屏幕信息实质变更 -> 清空旧帧与防抖，并设置 420ms 滑屏稳帧静默期避开拖影/片头黑屏！
                 if (a11y.videoSwitchToken != lastObservedSwitchToken) {
                     lastObservedSwitchToken = a11y.videoSwitchToken
                     currentVideoKey += 1L
                     audioRouteResetToken += 1L
                     app.coordinator.resetLiveContext()
                     clearAudioRing()
+                    clearLastFrameCache()
+                    lastSceneSignature = null
+                    val nowSw = System.currentTimeMillis()
+                    videoSwitchedAtMs = nowSw
+                    settleUntilMs = nowSw + 420L
                     val reason = a11y.lastSwitchReason.ifBlank { "切屏" }
                     withContext(Dispatchers.Main) {
                         devOverlayView?.clearBoxes()
                         if (!isDev && isExpanded) toggleExpanded(false)
-                        setMiniStatus("#4C7A61", if (isDev) "AI --% · ${reason}重算" else "守护中 · 重新采样", darkStyle = isDev)
+                        setMiniStatus("#64748B", if (isDev) "采样稳帧中 · ${reason}" else "采样分析中…", darkStyle = isDev)
                     }
+                    delay(180L)
+                    continue
                 }
 
-                val bmp = acquireLatestScreenBitmap(allowReuseMs = 180L)
+                val nowTick = System.currentTimeMillis()
+                if (nowTick < settleUntilMs) {
+                    delay(minOf(180L, settleUntilMs - nowTick))
+                    continue
+                }
+
+                val bmp = acquireLatestScreenBitmap(allowReuseMs = 150L)
                 if (bmp != null) {
                     // 2. 仅在单视频全屏模式且未开无障碍时，通过画面巨变兜底感知切视频（多图列表滚动绝不误清红框！）
                     val sig = VisionQuality.computeFrameSignature(bmp)
@@ -610,15 +641,32 @@ class FloatingGuardService : Service() {
                         audioRouteResetToken += 1L
                         app.coordinator.resetLiveContext()
                         clearAudioRing()
+                        clearLastFrameCache()
+                        lastSceneSignature = sig
+                        val nowCut = System.currentTimeMillis()
+                        videoSwitchedAtMs = nowCut
+                        settleUntilMs = nowCut + 380L
+                        bmp.recycle()
                         withContext(Dispatchers.Main) {
                             devOverlayView?.clearBoxes()
                             if (!isDev && isExpanded) toggleExpanded(false)
+                            setMiniStatus("#64748B", if (isDev) "采样稳帧中 · 切画" else "采样分析中…", darkStyle = isDev)
                         }
+                        delay(180L)
+                        continue
+                    }
+                    // 刚切进新视频前 2 秒内若仍处于剧烈快切/转场摇晃（sceneDiff > 0.14），本帧跳过不污染平滑窗口
+                    val inEarlyOpening = (System.currentTimeMillis() - videoSwitchedAtMs) < 2000L
+                    if (!isMultiFeed && inEarlyOpening && lastSceneSignature != null && sceneDiff > 0.14f) {
+                        lastSceneSignature = sig
+                        bmp.recycle()
+                        delay(160L)
+                        continue
                     }
                     lastSceneSignature = sig
 
-                    // 0ms 零阻塞直接从后台持续环形缓冲取最近 2.6 秒音频！
-                    val audioPcm = snapshotAudioRing(durationSec = 2.6f)
+                    // 0ms 零阻塞直接从后台持续环形缓冲取最近 3.0 秒音频（满窗对齐 v3 声学 3s 波形窗口）
+                    val audioPcm = snapshotAudioRing(durationSec = 3.0f)
 
                     val report = runCatching {
                         app.coordinator.analyzeLiveSnapshot(
@@ -712,16 +760,18 @@ class FloatingGuardService : Service() {
         }
 
         if (isDev) {
+            val isWarmup = v.level == VerdictLevel.INSUFFICIENT && pv == null && pa == null
             val allElems = report.vision?.pageElements.orEmpty()
-            // 统一单视频红框与平滑总分口径：单图/单视频页仅在平滑视觉分达到观察线时才画高危红框，避免“总分21%但红框写92%”割裂
-            val allowDrawBoxes = allElems.size >= 2 || (pv != null && pv >= v.visionWatchThreshold)
+            // 统一单视频红框与平滑总分口径：预热期或单图/单视频平滑分未达观察线时不画红框
+            val allowDrawBoxes = !isWarmup && (allElems.size >= 2 || (pv != null && pv >= v.visionWatchThreshold))
             val alertElems = if (allowDrawBoxes) allElems.filter { it.prob >= v.visionWatchThreshold } else emptyList()
             devOverlayView?.visibility = View.VISIBLE
             devOverlayView?.updateBoxes(alertElems, v.visionThreshold, v.visionWatchThreshold)
 
             val elemCountTag = if (alertElems.isNotEmpty()) " · 圈${alertElems.size}/${allElems.size}" else if (allElems.size > 1) " · 扫${allElems.size}图" else ""
             val riskChip = if (v.textRiskFlagged) " · 话术高危" else ""
-            setMiniStatus(dotCol, "AI $maxPct · 画$pvPct 音$paPct$elemCountTag$riskChip · ${t.totalMs}ms", darkStyle = true)
+            val devMini = if (isWarmup) "采样稳帧中… · ${t.totalMs}ms" else "AI $maxPct · 画$pvPct 音$paPct$elemCountTag$riskChip · ${t.totalMs}ms"
+            setMiniStatus(dotCol, devMini, darkStyle = true)
             panelHeaderTitle?.text = if (v.isV3Isolated) "SilverEye v3 · 开发者监控 (零串扰)" else "SilverEye v2.1 · 开发者悬浮监控"
             val elemSummary = if (allElems.isNotEmpty()) {
                 "元素(≥50%圈${alertElems.size}/共${allElems.size}): " + allElems.take(6).joinToString(" | ") { e ->
@@ -782,6 +832,7 @@ class FloatingGuardService : Service() {
                 v.level == VerdictLevel.MEDIUM -> "提示 · 建议核实"
                 v.level == VerdictLevel.LOW && effMini != null -> "守护中 · $effMini"
                 v.level == VerdictLevel.LOW -> "守护中 · 暂未见异常"
+                v.headline.contains("采样") -> "采样分析中…"
                 else -> "守护中 · 等待声音/画面"
             }
             setMiniStatus(dotCol, miniLabel, darkStyle = false)

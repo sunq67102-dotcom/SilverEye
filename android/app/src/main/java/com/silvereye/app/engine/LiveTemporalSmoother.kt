@@ -18,11 +18,12 @@ import kotlin.math.min
  * 3. 切视频瞬间调用 reset()，零残留立刻重新开始采样。
  */
 class LiveTemporalSmoother(
-    private val emaAlpha: Float = 0.32f,
+    private val emaAlpha: Float = 0.40f,
     private val windowSize: Int = 5,
     private val hysteresisMargin: Float = 0.08f,
     private val upgradeConfirmFrames: Int = 2,
-    private val downgradeConfirmFrames: Int = 4,
+    private val downgradeConfirmFrames: Int = 3,
+    private val warmupMinFrames: Int = 3,
 ) {
     private val vHist = ArrayDeque<Float>()
     private val aHist = ArrayDeque<Float>()
@@ -51,29 +52,73 @@ class LiveTemporalSmoother(
     }
 
     @Synchronized
-    fun smoothVerdict(raw: FusionVerdict): FusionVerdict {
+    fun smoothVerdict(raw: FusionVerdict, visionQuality: Float = 1.0f): FusionVerdict {
         if (!raw.hasVision && !raw.hasAudio) {
             return raw
         }
         frameCount++
 
-        val smoothV = raw.visionProbGated?.let { p ->
-            pushWindow(vHist, p)
+        val vRaw = raw.visionProbGated
+        val aRaw = raw.audioProbGated
+        if (vRaw != null) pushWindow(vHist, vRaw)
+        if (aRaw != null) pushWindow(aHist, aRaw)
+
+        // 稳帧预热期：前 2~3 帧仅收集样本不急着给出结论，彻底杜绝滑屏残影、片头黑场与低码率首帧锁死后续数秒评分！
+        val warmupReady = frameCount >= warmupMinFrames || (frameCount >= 2 && aRaw != null)
+        if (!warmupReady) {
+            return raw.copy(
+                level = VerdictLevel.INSUFFICIENT,
+                headline = "正在采样稳帧分析…",
+                elderAdvice = "刚切换到新画面，正在采集清晰画面与有效人声以防开头片头/转场误判（约 1 秒后出结果）。",
+                visionProbGated = null,
+                audioProbGated = null,
+                m3GatedAlert = false,
+                visionAlert = false,
+                audioAlert = false,
+                textRiskFlagged = false,
+                textFraudTypeName = null,
+            )
+        }
+
+        // 用窗口中位数初始化 EMA（天然踢出第 1 帧离群脏值），并对低清晰度糊帧降权 + 对镜头切入清晰主体时加速收敛
+        val smoothV = if (vHist.isNotEmpty()) {
             val med = median(vHist)
             val prev = emaV
-            val next = if (prev == null) med else (emaAlpha * med + (1f - emaAlpha) * prev)
+            val next = if (prev == null) {
+                med
+            } else {
+                val baseAlpha = if (visionQuality < 0.65f) emaAlpha * 0.5f else emaAlpha
+                val delta = kotlin.math.abs(med - prev)
+                val lastTwoConsistent = vHist.size >= 2 &&
+                    ((vHist.last() - prev) * (vHist[vHist.size - 2] - prev) > 0f)
+                val effAlpha = if (delta >= 0.22f && lastTwoConsistent && visionQuality >= 0.65f) {
+                    max(baseAlpha, 0.65f)
+                } else {
+                    baseAlpha
+                }
+                effAlpha * med + (1f - effAlpha) * prev
+            }
             emaV = next
             next
-        } ?: emaV
+        } else {
+            emaV
+        }
 
-        val smoothA = raw.audioProbGated?.let { p ->
-            pushWindow(aHist, p)
+        val smoothA = if (aHist.isNotEmpty()) {
             val med = median(aHist)
             val prev = emaA
-            val next = if (prev == null) med else (emaAlpha * med + (1f - emaAlpha) * prev)
+            val next = if (prev == null) {
+                med
+            } else {
+                val delta = kotlin.math.abs(med - prev)
+                val effAlpha = if (delta >= 0.25f) 0.62f else emaAlpha
+                effAlpha * med + (1f - effAlpha) * prev
+            }
             emaA = next
             next
-        } ?: emaA
+        } else {
+            emaA
+        }
 
         val thV = raw.visionThreshold
         val thA = raw.audioThreshold

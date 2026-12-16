@@ -270,6 +270,33 @@ object DeviceBenchmarkRunner {
             )
         }
 
+        // 4. 通用候选骨架真机测速：自动扫描 files/bench_models/*.onnx（支持任意 v3.1 视觉/声学原型与正式模型）
+        if (benchDir.exists() && benchDir.isDirectory) {
+            val extraFiles = benchDir.listFiles { f ->
+                f.isFile && f.name.endsWith(".onnx") && f.name != "vision_fp16.onnx" && f.name != "audio_fp16.onnx"
+            }?.sortedBy { it.name }.orEmpty()
+            for (ef in extraFiles) {
+                val mb = ef.length() / (1024.0 * 1024.0)
+                val inputNames = runCatching {
+                    val o = OrtSession.SessionOptions()
+                    o.setIntraOpNumThreads(1)
+                    val s = env.createSession(ef.absolutePath, o)
+                    val names = s.inputNames.toSet()
+                    s.close(); o.close()
+                    names
+                }.getOrDefault(emptySet())
+                when {
+                    "img" in inputNames -> benchModel("${ef.nameWithoutExtension}(${fmt(mb)}MB)", ef, 5) {
+                        mapOf("img" to OnnxTensor.createTensor(env, FloatBuffer.wrap(imgData), longArrayOf(1, 3, 224, 224)))
+                    }
+                    "wav" in inputNames -> benchModel("${ef.nameWithoutExtension}(${fmt(mb)}MB)", ef, 5) {
+                        mapOf("wav" to OnnxTensor.createTensor(env, FloatBuffer.wrap(wavData), longArrayOf(1, 48000)))
+                    }
+                    else -> log("SKIP EXTRA ${ef.name} (unknown inputs: $inputNames)")
+                }
+            }
+        }
+
         testBmp.recycle()
         val outStr = sb.toString()
         File(context.filesDir, "bench_result.txt").writeText(outStr)

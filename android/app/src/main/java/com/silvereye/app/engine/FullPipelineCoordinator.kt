@@ -444,10 +444,10 @@ class FullPipelineCoordinator(
             val txtRes = ortEngine.inferText(ocrSnapshot.mergedText, asrSnapshot.transcript, a11yText, "")
             val textMs = System.currentTimeMillis() - tTxt0
 
-            // 6. 快通道：质量门控融合 + 视频级时序平滑与双阈值迟滞状态机（彻底根治结果反复横跳！）
+            // 6. 快通道：质量门控融合 + 视频级时序平滑与双阈值迟滞状态机（传入视觉清晰度权重，根治开头脏帧拉偏！）
             val tFus0 = System.currentTimeMillis()
             val rawVerdict = ortEngine.fuseAndAdvise(visRes, audRes, txtRes)
-            val verdict = liveSmoother.smoothVerdict(rawVerdict)
+            val verdict = liveSmoother.smoothVerdict(rawVerdict, visionQuality = visRes.availWeight)
             val fusionMs = System.currentTimeMillis() - tFus0
 
             val report = FullDetectionReport(

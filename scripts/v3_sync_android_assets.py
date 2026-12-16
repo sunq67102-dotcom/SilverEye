@@ -49,8 +49,8 @@ def main() -> None:
     parser.add_argument("--vision-dir", type=str, default="checkpoints/v3_lite_candidates/v3_lite_full/vision")
     parser.add_argument("--audio-dir", type=str, default="checkpoints/v3_lite_candidates/v3_lite_full/audio")
     parser.add_argument("--text-dir", type=str, default="checkpoints/v3_text_candidates/minirbt_v3_full")
-    parser.add_argument("--vision-mode", choices=["int8", "fp32"], default="int8")
-    parser.add_argument("--audio-mode", choices=["int8", "fp32"], default="int8")
+    parser.add_argument("--vision-mode", choices=["int8", "fp32", "fp16", "mm8"], default="fp32")
+    parser.add_argument("--audio-mode", choices=["int8", "fp32", "fp16", "mm8"], default="fp32")
     parser.add_argument("--text-mode", choices=["int8", "fp32"], default="int8")
     parser.add_argument("--model-version", type=str, default="SilverEye-Base v3-lite")
     args = parser.parse_args()
@@ -85,8 +85,13 @@ def main() -> None:
     shutil.copy2(a_onnx, asset_dir / "audio_branch.onnx")
     shutil.copy2(t_onnx, asset_dir / "text_branch.onnx")
 
-    # 3. 导出标准 WordPiece vocab.txt
-    n_vocab = export_vocab_txt(t_dir / "tokenizer", asset_dir / "vocab.txt")
+    # 3. 导出标准 WordPiece vocab.txt（若源目录无 tokenizer 且端侧已有 vocab.txt 则直接复用）
+    if (t_dir / "tokenizer").exists():
+        n_vocab = export_vocab_txt(t_dir / "tokenizer", asset_dir / "vocab.txt")
+    elif (asset_dir / "vocab.txt").exists():
+        n_vocab = len((asset_dir / "vocab.txt").read_text(encoding="utf-8").splitlines())
+    else:
+        raise FileNotFoundError(f"未找到 tokenizer 且端侧无现有 vocab.txt: {t_dir}")
 
     # 4. 移除旧 fusion_gate.onnx（v3 双轨物理硬隔离）
     old_fusion = asset_dir / "fusion_gate.onnx"
@@ -108,8 +113,8 @@ def main() -> None:
     v_watch = max(0.48, float(v_cal.get("th_watch", 0.48)))
 
     a_temp = float(a_cal.get("temperature", 1.0))
-    a_alert = float(a_cal.get("th_alert", 0.75))
-    a_watch = max(0.55, float(a_cal.get("th_watch", 0.55)))
+    a_alert = max(0.68, float(a_cal.get("th_alert", 0.72)))
+    a_watch = round(min(a_alert - 0.15, max(0.45, float(a_cal.get("th_watch", 0.48)))), 4)
     t_th = max(0.78, t_th)
 
     calib_v3 = {
