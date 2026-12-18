@@ -196,7 +196,7 @@ data class FullDetectionReport(
 )
 
 data class CalibrationConfig(
-    val modelVersion: String = "SilverEye-Base v3.1-mid",
+    val modelVersion: String = "SilverEye-Base v3.1.1-hybrid",
     val T_vs: Float = 1.25f,
     val T_as: Float = 1.25f,
     val T_vg: Float = 1.25f,

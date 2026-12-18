@@ -762,16 +762,32 @@ class FloatingGuardService : Service() {
         if (isDev) {
             val isWarmup = v.level == VerdictLevel.INSUFFICIENT && pv == null && pa == null
             val allElems = report.vision?.pageElements.orEmpty()
-            // 统一单视频红框与平滑总分口径：预热期或单图/单视频平滑分未达观察线时不画红框
-            val allowDrawBoxes = !isWarmup && (allElems.size >= 2 || (pv != null && pv >= v.visionWatchThreshold))
-            val alertElems = if (allowDrawBoxes) allElems.filter { it.prob >= v.visionWatchThreshold } else emptyList()
+            // 统一单视频红框与平滑总分口径：
+            // 1) 预热期或单视频未达观察线/处于 LOW 状态时不画红框；
+            // 2) 单视频仅 1 个框时同步显示平滑后视觉分 pv，消除胶囊与红框数字打架。
+            val allowDrawBoxes = !isWarmup && (allElems.size >= 2 || (pv != null && pv >= v.visionWatchThreshold && v.level != VerdictLevel.LOW))
+            val alertElems = if (allowDrawBoxes) {
+                allElems.map { e ->
+                    if (allElems.size == 1 && pv != null) e.copy(prob = pv) else e
+                }.filter { it.prob >= v.visionWatchThreshold }
+            } else emptyList()
             devOverlayView?.visibility = View.VISIBLE
             devOverlayView?.updateBoxes(alertElems, v.visionThreshold, v.visionWatchThreshold)
+
+            // 开发者胶囊边框色与显示分严格对齐，避免出现“绿框写 AI 80%”视觉冲突
+            val maxRaw = maxOf(pv ?: 0f, pa ?: 0f)
+            val devDotCol = when {
+                isWarmup -> "#9E978B"
+                v.level == VerdictLevel.HIGH || maxRaw >= minOf(v.visionThreshold, v.audioThreshold) -> "#E05A47"
+                v.textRiskFlagged -> "#F59E0B"
+                v.level == VerdictLevel.MEDIUM || maxRaw >= minOf(v.visionWatchThreshold, v.audioWatchThreshold) -> "#E69156"
+                else -> "#57A67D"
+            }
 
             val elemCountTag = if (alertElems.isNotEmpty()) " · 圈${alertElems.size}/${allElems.size}" else if (allElems.size > 1) " · 扫${allElems.size}图" else ""
             val riskChip = if (v.textRiskFlagged) " · 话术高危" else ""
             val devMini = if (isWarmup) "采样稳帧中… · ${t.totalMs}ms" else "AI $maxPct · 画$pvPct 音$paPct$elemCountTag$riskChip · ${t.totalMs}ms"
-            setMiniStatus(dotCol, devMini, darkStyle = true)
+            setMiniStatus(devDotCol, devMini, darkStyle = true)
             panelHeaderTitle?.text = if (v.isV3Isolated) "SilverEye v3 · 开发者监控 (零串扰)" else "SilverEye v2.1 · 开发者悬浮监控"
             val elemSummary = if (allElems.isNotEmpty()) {
                 "元素(≥50%圈${alertElems.size}/共${allElems.size}): " + allElems.take(6).joinToString(" | ") { e ->

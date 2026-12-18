@@ -940,8 +940,8 @@ object VisionQuality {
             val normH = bh.toFloat() / sh
             val aspect = max(bw * w / sw, bh * h / sh).toFloat() / max(1, min(bw * w / sw, bh * h / sh)).toFloat()
 
-            // 严选实心视觉图片块（fillRatio >= 0.52 滤除文字段落），再做块内方差/梯度/熵门控剔除纯色空白块
-            if (normW >= 0.16f && normH >= 0.085f && areaRatio in 0.028f..0.93f && aspect <= 3.5f && fillRatio >= 0.52f) {
+            // 严选实心视觉图片块（过滤 <12% 屏微小画中画/圆形小头像与窄条文字，避免过度拉伸误报）
+            if (normW >= 0.28f && normH >= 0.14f && areaRatio in 0.12f..0.93f && aspect <= 3.2f && fillRatio >= 0.52f) {
                 blockHist.fill(0)
                 var sumL = 0f
                 var sqL = 0f
@@ -979,6 +979,10 @@ object VisionQuality {
                 val nb = ((maxY + 1).toFloat() / sh).coerceIn(0f, 1f)
                 val cx = 0.5f * (nl + nr)
                 val cy = 0.5f * (nt + nb)
+                // 屏蔽完全落在屏幕底部 30% 的作者栏/字幕/UI 区域（防止误框底部文字与衣领）
+                if (nt >= 0.70f || cy >= 0.80f) {
+                    continue
+                }
                 val dist = hypot((cx - 0.5f).toDouble(), (cy - 0.46f).toDouble()).toFloat()
                 val centerW = (1.0f - 0.55f * dist).coerceIn(0.45f, 1.0f)
                 val key = "vis_${(nl * 20).toInt()}_${(normW * 100).toInt()}x${(normH * 100).toInt()}"

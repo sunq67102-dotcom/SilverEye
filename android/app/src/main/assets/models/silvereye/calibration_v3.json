@@ -1,8 +1,8 @@
 {
-  "modelVersion": "SilverEye-Base v3.1-mid",
-  "T_vs": 1.35,
+  "modelVersion": "SilverEye-Base v3.1.1-hybrid",
+  "T_vs": 1.75,
   "T_as": 1.4,
-  "T_vg": 1.35,
+  "T_vg": 1.75,
   "T_ag": 1.4,
   "T_j": 1.0,
   "th_m1_avg": 0.7,
