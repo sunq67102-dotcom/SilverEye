@@ -28,7 +28,7 @@ import kotlin.math.min
 /**
  * 银龄慧眼（SilverEye-Base v3 / 兼容 v2）端侧统一 ONNX Runtime 推理引擎。
  * v3 模式自动启用三模态方案 B 多任务解耦与架构级双轨物理隔离：
- *   - vision_branch.onnx  (v3.1-lite ConvNeXt-Atto FP32 + NPRLite：极速 23ms，强抗压，零 ConvInteger)
+ *   - vision_branch.onnx  (v3.2-mid DINOv2-Small FP16 + NPRLite：41.8MB，实拍13图 0/13 零误报，零 ConvInteger)
  *   - audio_branch.onnx   (v3.1-mid WavLM-6L MM8 + SpecAux：直接吃 3s 16kHz 波形，真伪 + 10类声学加工 + 强度，零 ConvInteger)
  *   - text_branch.onnx    (v3.1 MiniRBT-h256 INT8 + 21,128 零碰撞 WordPiece + 滑窗：风险 + 7类涉老骗局 + 5类场景 + AI文案)
  *   - 物理隔离决策轨：v3 彻底移除含 f_t 的融合门控，音画真伪轨与话术风险轨绝对零串扰！
@@ -125,8 +125,8 @@ class SilverEyeOrtEngine(private val context: Context) {
         loadCalibration()
         qnnDriverDetected = detectQnnDriver()
 
-        // v3.1.1-hybrid 视觉采用 ConvNeXt-Atto FP32，重新开启 XNNPACK 加速（~23ms/帧）
-        val optsVision = buildSessionOptions(threads, backend, preferXnnpack = true)
+        // v3.2-mid 视觉采用 DINOv2-Small FP16，走 CPU-2T 零自旋更稳（避免 XNNPACK FP16 ViT 兼容回退抖动）
+        val optsVision = buildSessionOptions(threads, backend, preferXnnpack = false)
         val optsGeneral = buildSessionOptions(threads, backend, preferXnnpack = false)
         val sv = env.createSession(copyAssetToFile("$ASSET_DIR/vision_branch.onnx").absolutePath, optsVision)
         val sa = env.createSession(copyAssetToFile("$ASSET_DIR/audio_branch.onnx").absolutePath, optsGeneral)
@@ -596,9 +596,10 @@ class SilverEyeOrtEngine(private val context: Context) {
             if (!overlapped) base.add(vb)
         }
 
-        return base
-            .sortedByDescending { it.areaRatio * it.centerWeight }
-            .take(maxElements)
+        val sorted = base.sortedByDescending { it.areaRatio * it.centerWeight }
+        // 单视频信息流优化（如抖音/小红书）：主画面占比 >= 30% 时仅扫描 1 个主框，将 DINOv2-Small 单帧耗时砍半以上
+        val limit = if (sorted.isNotEmpty() && sorted[0].areaRatio >= 0.30f) 1 else maxElements
+        return sorted.take(limit)
     }
 
     /**

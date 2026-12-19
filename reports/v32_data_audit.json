@@ -1,0 +1,73 @@
+{
+  "created_at": "2026-12-18 23:48:29",
+  "elapsed_sec": 174.1,
+  "blind_sha256_overlap": 0,
+  "new_group_id_cross_split_overlap": 0,
+  "vision_v31_rows": 42181,
+  "vision_v32_rows": 47456,
+  "vision_new_added": 5275,
+  "celebdf_real_stats": {
+    "dup_fname_ok": 927,
+    "unique_videos": 178,
+    "kept": 1075
+  },
+  "wilddeepfake_real_stats": {
+    "tars_done": 143,
+    "videos_used": 143,
+    "dup_sha": 2,
+    "blind_near_dup": 1,
+    "kept": 2800
+  },
+  "wilddeepfake_fake_stats": {
+    "tars_done": 82,
+    "videos_used": 82,
+    "dl_err": 1,
+    "blind_near_dup": 1,
+    "kept": 1400
+  },
+  "new_breakdown": {
+    "WildDeepfake|y=0|calib": 216,
+    "WildDeepfake|y=0|train": 2388,
+    "WildDeepfake|y=0|val": 196,
+    "WildDeepfake|y=1|calib": 110,
+    "WildDeepfake|y=1|train": 1170,
+    "WildDeepfake|y=1|val": 120,
+    "with_id_celeb-df|y=0|calib": 90,
+    "with_id_celeb-df|y=0|train": 879,
+    "with_id_celeb-df|y=0|val": 106
+  },
+  "vision_v32_split_summary": {
+    "blind_test": {
+      "total": 2500,
+      "real": 1250,
+      "fake": 1250
+    },
+    "calib": {
+      "total": 3196,
+      "real": 1684,
+      "fake": 1512
+    },
+    "regression": {
+      "total": 1000,
+      "real": 182,
+      "fake": 817
+    },
+    "train": {
+      "total": 37641,
+      "real": 20981,
+      "fake": 16660
+    },
+    "val": {
+      "total": 3119,
+      "real": 1759,
+      "fake": 1360
+    }
+  },
+  "celebdf_cross_split_video_overlap": 0,
+  "updated_at": "2026-12-19 12:26:47",
+  "celebdf_real_split_counts": {
+    "train": 925,
+    "calib": 75,
+    "val": 75
+  }
+}

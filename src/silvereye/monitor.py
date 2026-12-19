@@ -375,6 +375,8 @@ class TrainingMonitor:
             "public_url": "",
             "config": {},
             "history": {"vision": [], "audio": [], "text": [], "fusion": []},
+            "tier_epochs": {"pro": [], "mid": [], "lite": []},
+            "step_history": [],
             "benchmarks": {},
             "gpu": {},
             "logs": [],
@@ -547,15 +549,35 @@ class TrainingMonitor:
                 "elapsed_sec": round(elapsed, 1),
                 "eta_sec": round(eta, 1) if eta is not None else None,
             })
+            if loss is not None and epoch > 0 and step > 0:
+                tier_k = stage.split("_", 1)[1] if stage.startswith("vis_") else stage
+                sh = self.state.setdefault("step_history", [])
+                sh.append({
+                    "tier": tier_k,
+                    "epoch": epoch,
+                    "step": step,
+                    "loss": round(float(loss), 4),
+                    "lr": float(lr) if lr is not None else None,
+                    "speed": float(iter_speed.split()[0]) if iter_speed and iter_speed[0].isdigit() else 0.0,
+                    "label": f"{tier_k} E{epoch}·S{step}",
+                    "ts": time.strftime("%H:%M:%S"),
+                })
+                if len(sh) > 600:
+                    del sh[:-600]
 
     def record_epoch(self, stage: str, metrics: Dict[str, Any], unit_after: float) -> None:
         elapsed = self.prior_elapsed + (time.time() - self.start_time)
         rec = {"stage": stage, "time": time.strftime("%Y-%m-%d %H:%M:%S"), **metrics}
         with self._lock:
-            if stage in self.state["history"]:
-                # 去重同 epoch 记录，避免续训重复点
-                self.state["history"][stage] = [x for x in self.state["history"][stage] if x.get("epoch") != metrics.get("epoch")]
-                self.state["history"][stage].append(metrics)
+            # 支持原有 vision/audio/text/fusion 以及任意新多档 stage (如 vis_pro / vis_mid / vis_lite)
+            hist_arr = self.state["history"].setdefault(stage, [])
+            hist_arr[:] = [x for x in hist_arr if x.get("epoch") != metrics.get("epoch")]
+            hist_arr.append(metrics)
+            if stage.startswith("vis_"):
+                tk = stage.split("_", 1)[1]
+                te = self.state.setdefault("tier_epochs", {}).setdefault(tk, [])
+                te[:] = [x for x in te if x.get("epoch") != metrics.get("epoch")]
+                te.append(metrics)
             self.state["overall_progress"] = round(min(0.99, unit_after / self.total_units), 4)
             self.state["elapsed_sec"] = round(elapsed, 1)
         try:

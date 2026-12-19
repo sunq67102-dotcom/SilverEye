@@ -109,7 +109,7 @@ class SilverEyeTextV3(nn.Module):
         self.backbone_dir = str(backbone_dir)
         self.config = AutoConfig.from_pretrained(self.backbone_dir)
         # 必须显式指定 eager 注意力，避免 transformers 5.x SDPA 动态掩码在 ONNX 导出时被静态固化导致数值偏差
-        self.encoder = AutoModel.from_pretrained(self.backbone_dir, config=self.config, attn_implementation="eager")
+        self.encoder = AutoModel.from_pretrained(self.backbone_dir, config=self.config, attn_implementation="eager", use_kernels=False)
         hidden = int(self.config.hidden_size)
 
         # 融合 CLS + Attention-Masked Mean Pooling，对长文本末尾钩子更敏感

@@ -1,0 +1,96 @@
+[Monitor] Live Web Dashboard listening at http://0.0.0.0:6006 (云端平台可直接打开 6006 自定义服务)
+[Data] 加载 vision_splits_v32.parquet (rows=47456) | device=cuda
+=== [Vision v3.2-pro] backbone=vit_base_patch14_reg4_dinov2.lvd142m (86.02M) train=37641 (vid REAL=3313, FAKE=1986) val=3119 kd=False ===
+[Vis v3.2-pro Ep 1/8] AUC=0.9789 gen=0.9649 vidAUC=0.7036 视频真误报=35.42% UI误报=0.00% 全真误报=8.36% 加工准=63.8%
+[Vis v3.2-pro Ep 2/8] AUC=0.9765 gen=0.9685 vidAUC=0.7711 视频真误报=17.34% UI误报=0.00% 全真误报=5.86% 加工准=73.7%
+[Vis v3.2-pro Ep 3/8] AUC=0.9761 gen=0.9717 vidAUC=0.7672 视频真误报=14.76% UI误报=0.00% 全真误报=5.74% 加工准=78.5%
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 48402)
+Traceback (most recent call last):
+  File "/root/miniconda3/lib/python3.12/socketserver.py", line 692, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/root/miniconda3/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/root/miniconda3/lib/python3.12/socketserver.py", line 761, in __init__
+    self.handle()
+  File "/root/miniconda3/lib/python3.12/http/server.py", line 436, in handle
+    self.handle_one_request()
+  File "/root/miniconda3/lib/python3.12/http/server.py", line 424, in handle_one_request
+    method()
+  File "/root/autodl-tmp/silvereye_v32/src/silvereye/monitor.py", line 405, in do_GET
+    self.wfile.write(payload)
+  File "/root/miniconda3/lib/python3.12/socketserver.py", line 840, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+[Vis v3.2-pro Ep 4/8] AUC=0.9815 gen=0.9821 vidAUC=0.8270 视频真误报=11.44% UI误报=0.00% 全真误报=3.01% 加工准=81.3%
+[Vis v3.2-pro Ep 5/8] AUC=0.9677 gen=0.9889 vidAUC=0.7949 视频真误报=5.54% UI误报=0.00% 全真误报=2.44% 加工准=83.4%
+[Vis v3.2-pro Ep 6/8] AUC=0.9793 gen=0.9872 vidAUC=0.8071 视频真误报=10.33% UI误报=0.00% 全真误报=2.73% 加工准=84.9%
+[Vis v3.2-pro Ep 7/8] AUC=0.9715 gen=0.9840 vidAUC=0.8121 视频真误报=7.75% UI误报=0.00% 全真误报=2.05% 加工准=87.4%
+[Vis v3.2-pro Ep 8/8] AUC=0.9705 gen=0.9844 vidAUC=0.8135 视频真误报=7.38% UI误报=0.00% 全真误报=1.99% 加工准=87.2%
+WARNING:root:Please consider to run pre-processing before quantization. Refer to example: https://github.com/microsoft/onnxruntime-inference-examples/blob/main/quantization/image_classification/cpu/ReadMe.md 
+[Vis v3.2-pro ONNX] {'fp32_mb': 328.31, 'fp32_max_abs_diff': 3e-06, 'fp16_mb': 164.24, 'fp16_logit_diff': 0.00285, 'mm8_mb': 84.8, 'mm8_logit_diff': 0.17909} | calib={'temperature': 1.7, 'th_alert': 0.5, 'th_watch': 0.25, 'th_all_raw': 0.325, 'th_vid_raw': 0.2554, 'calib_nll': 0.1743}
+Traceback (most recent call last):
+  File "/root/autodl-tmp/silvereye_v32/scripts/v32_train_vision.py", line 654, in <module>
+    main()
+  File "/root/autodl-tmp/silvereye_v32/scripts/v32_train_vision.py", line 620, in main
+    res, mod = train_vision_v32_tier(
+               ^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/autodl-tmp/silvereye_v32/scripts/v32_train_vision.py", line 394, in train_vision_v32_tier
+    model = SilverEyeVisionV31(bb_name, pretrained=pretrained, embed_dim=256, img_size=224).to(device)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/autodl-tmp/silvereye_v32/scripts/v31_train_all_tiers.py", line 289, in __init__
+    self.backbone = timm.create_model(backbone_name, **kwargs)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/miniconda3/lib/python3.12/site-packages/timm/models/_factory.py", line 242, in create_model
+    model = create_fn(
+            ^^^^^^^^^^
+  File "/root/miniconda3/lib/python3.12/site-packages/timm/models/vision_transformer.py", line 4214, in vit_small_patch14_reg4_dinov2
+    model = _create_vision_transformer(
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/miniconda3/lib/python3.12/site-packages/timm/models/vision_transformer.py", line 3398, in _create_vision_transformer
+    return build_model_with_cfg(
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/root/miniconda3/lib/python3.12/site-packages/timm/models/_builder.py", line 487, in build_model_with_cfg
+    load_pretrained(
+  File "/root/miniconda3/lib/python3.12/site-packages/timm/models/_builder.py", line 229, in load_pretrained
+    state_dict = filter_fn(state_dict, model)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/miniconda3/lib/python3.12/site-packages/timm/models/vision_transformer.py", line 2010, in checkpoint_filter_fn
+    v = resample_abs_pos_embed(
+        ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/miniconda3/lib/python3.12/site-packages/timm/layers/pos_embed.py", line 53, in resample_abs_pos_embed
+    posemb = posemb.reshape(1, old_size[0], old_size[1], -1).permute(0, 3, 1, 2)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: shape '[1, 37, 37, -1]' is invalid for input of size 526080
+[Monitor] Live Web Dashboard listening at http://0.0.0.0:6006 (云端平台可直接打开 6006 自定义服务)
+[Data] 加载 vision_splits_v32.parquet (rows=47456) | device=cuda
+[Vision v3.2-pro] 命中已完结断点，直接复用 -> /root/autodl-tmp/silvereye_v32/checkpoints/v32_runs/v32_vision/v32_pro/vision/best_vision_v3.pt
+=== [Vision v3.2-mid] backbone=vit_small_patch14_reg4_dinov2.lvd142m (21.82M) train=37641 (vid REAL=3313, FAKE=1986) val=3119 kd=True ===
+[Vis v3.2-mid Ep 1/10] AUC=0.9657 gen=0.9496 vidAUC=0.6746 视频真误报=24.72% UI误报=0.00% 全真误报=9.27% 加工准=48.8%
+[Vis v3.2-mid Ep 2/10] AUC=0.9635 gen=0.9598 vidAUC=0.7148 视频真误报=7.75% UI误报=0.00% 全真误报=6.59% 加工准=63.9%
+[Vis v3.2-mid Ep 3/10] AUC=0.9751 gen=0.9715 vidAUC=0.7402 视频真误报=28.41% UI误报=0.00% 全真误报=10.06% 加工准=66.0%
+[Vis v3.2-mid Ep 4/10] AUC=0.9696 gen=0.9695 vidAUC=0.7141 视频真误报=8.49% UI误报=0.00% 全真误报=2.56% 加工准=71.4%
+[Vis v3.2-mid Ep 5/10] AUC=0.9706 gen=0.9704 vidAUC=0.7753 视频真误报=15.50% UI误报=0.00% 全真误报=4.43% 加工准=79.1%
+[Vis v3.2-mid Ep 6/10] AUC=0.9739 gen=0.9774 vidAUC=0.7733 视频真误报=20.66% UI误报=0.00% 全真误报=4.55% 加工准=78.5%
+[Vis v3.2-mid Ep 7/10] AUC=0.9720 gen=0.9824 vidAUC=0.7478 视频真误报=21.77% UI误报=0.00% 全真误报=6.14% 加工准=80.2%
+[Vis v3.2-mid Ep 8/10] AUC=0.9657 gen=0.9841 vidAUC=0.7785 视频真误报=11.07% UI误报=0.00% 全真误报=3.07% 加工准=81.8%
+[Vis v3.2-mid Ep 9/10] AUC=0.9691 gen=0.9850 vidAUC=0.7898 视频真误报=10.70% UI误报=0.00% 全真误报=2.96% 加工准=82.6%
+[Vis v3.2-mid Ep 10/10] AUC=0.9685 gen=0.9846 vidAUC=0.7854 视频真误报=11.44% UI误报=0.00% 全真误报=3.18% 加工准=82.5%
+WARNING:root:Please consider to run pre-processing before quantization. Refer to example: https://github.com/microsoft/onnxruntime-inference-examples/blob/main/quantization/image_classification/cpu/ReadMe.md 
+[Vis v3.2-mid ONNX] {'fp32_mb': 83.42, 'fp32_max_abs_diff': 2e-06, 'fp16_mb': 41.79, 'fp16_logit_diff': 0.00281, 'mm8_mb': 22.45, 'mm8_logit_diff': 0.14195} | calib={'temperature': 1.5, 'th_alert': 0.7746, 'th_watch': 0.25, 'th_all_raw': 0.4026, 'th_vid_raw': 0.7746, 'calib_nll': 0.1456}
+=== [Vision v3.2-lite] backbone=convnext_atto.d2_in1k (3.55M) train=37641 (vid REAL=3313, FAKE=1986) val=3119 kd=True ===
+[Vis v3.2-lite Ep 1/12] AUC=0.9404 gen=0.8640 vidAUC=0.7085 视频真误报=14.39% UI误报=0.00% 全真误报=5.86% 加工准=44.6%
+[Vis v3.2-lite Ep 2/12] AUC=0.9573 gen=0.9349 vidAUC=0.7203 视频真误报=7.38% UI误报=0.00% 全真误报=5.86% 加工准=60.3%
+[Vis v3.2-lite Ep 3/12] AUC=0.9616 gen=0.9285 vidAUC=0.7476 视频真误报=11.44% UI误报=0.00% 全真误报=7.28% 加工准=58.6%
+[Vis v3.2-lite Ep 4/12] AUC=0.9655 gen=0.9519 vidAUC=0.7235 视频真误报=13.28% UI误报=0.00% 全真误报=5.80% 加工准=67.8%
+[Vis v3.2-lite Ep 5/12] AUC=0.9689 gen=0.9095 vidAUC=0.7600 视频真误报=25.83% UI误报=0.00% 全真误报=9.89% 加工准=77.6%
+[Vis v3.2-lite Ep 6/12] AUC=0.9614 gen=0.9543 vidAUC=0.7053 视频真误报=17.71% UI误报=0.00% 全真误报=7.33% 加工准=73.8%
+[Vis v3.2-lite Ep 7/12] AUC=0.9557 gen=0.9602 vidAUC=0.6734 视频真误报=15.87% UI误报=0.00% 全真误报=5.57% 加工准=80.0%
+[Vis v3.2-lite Ep 8/12] AUC=0.9609 gen=0.9598 vidAUC=0.7104 视频真误报=20.66% UI误报=0.00% 全真误报=7.73% 加工准=77.7%
+[Vis v3.2-lite Ep 9/12] AUC=0.9617 gen=0.9672 vidAUC=0.7010 视频真误报=21.77% UI误报=0.00% 全真误报=5.80% 加工准=80.2%
+[Vis v3.2-lite Ep 10/12] AUC=0.9588 gen=0.9663 vidAUC=0.7217 视频真误报=13.28% UI误报=0.00% 全真误报=3.70% 加工准=80.6%
+[Vis v3.2-lite Ep 11/12] AUC=0.9624 gen=0.9687 vidAUC=0.7227 视频真误报=16.61% UI误报=0.00% 全真误报=4.95% 加工准=81.1%
+[Vis v3.2-lite Ep 12/12] AUC=0.9626 gen=0.9695 vidAUC=0.7196 视频真误报=19.19% UI误报=0.00% 全真误报=5.29% 加工准=80.7%
+[Vis v3.2-lite ONNX] {'fp32_mb': 13.62, 'fp32_max_abs_diff': 2e-06, 'fp16_mb': 6.84, 'fp16_logit_diff': 0.00069} | calib={'temperature': 1.25, 'th_alert': 0.7466, 'th_watch': 0.4942, 'th_all_raw': 0.7466, 'th_vid_raw': 0.7214, 'calib_nll': 0.2943}
+[ALL DONE] v3.2 视觉三档完成 (1780.1s) -> /root/autodl-tmp/silvereye_v32/reports/v32_vision_summary.json

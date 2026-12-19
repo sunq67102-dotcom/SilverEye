@@ -3,710 +3,1782 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>SilverEye-Base · Training Research Console</title>
+<title>SilverEye · 训练实时面板</title>
 <style>
   :root {
-    /* Anthropic-inspired Warm Editorial Palette */
-    --bg-canvas: #F4F1EA;
-    --bg-surface: #FCFBF8;
-    --bg-subtle: #EDE8DC;
-    --bg-hover: #F7F4EC;
-    --border: #E2DDD0;
-    --border-strong: #CFC8B8;
-
-    --ink-primary: #141413;
-    --ink-secondary: #534F47;
-    --ink-muted: #847E73;
-
-    --terracotta: #D97757;
-    --terracotta-deep: #B8593B;
-    --terracotta-soft: rgba(217, 119, 87, 0.12);
-
-    --sage: #4C7A61;
-    --sage-soft: rgba(76, 122, 97, 0.12);
-    --slate: #44627B;
-    --slate-soft: rgba(68, 98, 123, 0.12);
-    --ochre: #B68336;
-    --crimson: #B84A39;
-
-    --font-serif: "Source Serif 4", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
-    --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-    --font-mono: ui-monospace, "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
-
-    --radius-lg: 16px;
-    --radius-md: 12px;
-    --radius-sm: 8px;
-    --shadow-sm: 0 1px 2px rgba(20, 20, 19, 0.04), 0 4px 16px rgba(20, 20, 19, 0.025);
+    --shell-bg: #f3f4f6;
+    --canvas-bg: #ffffff;
+    --line: #eaecf0;
+    --line-strong: #d5d9e2;
+    --text: #111827;
+    --text-2: #4b5563;
+    --muted: #8a94a6;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --ice: #38bdf8;
+    --ok: #10b981;
+    --warn: #d97706;
+    --bad: #dc2626;
+    --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   }
 
-  * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: var(--bg-canvas); color: var(--ink-primary); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
-  body { line-height: 1.55; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
 
-  .container { max-width: 1260px; margin: 0 auto; padding: 32px 24px 56px; }
-
-  /* Editorial Header */
-  .masthead {
-    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
-    gap: 20px; padding-bottom: 24px; border-bottom: 1px solid var(--border); margin-bottom: 28px;
-  }
-  .brand-eyebrow {
-    font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
-    color: var(--terracotta-deep); margin-bottom: 6px; display: flex; align-items: center; gap: 8px;
-  }
-  .pulse-dot {
-    width: 8px; height: 8px; border-radius: 50%; background: var(--terracotta);
-    box-shadow: 0 0 0 0 rgba(217, 119, 87, 0.45); animation: pulse 2.2s infinite;
-  }
-  .pulse-dot.done { background: var(--sage); animation: none; box-shadow: none; }
-  .pulse-dot.error { background: var(--crimson); animation: none; }
-  @keyframes pulse {
-    0% { box-shadow: 0 0 0 0 rgba(217, 119, 87, 0.45); }
-    70% { box-shadow: 0 0 0 8px rgba(217, 119, 87, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(217, 119, 87, 0); }
-  }
-  .title {
-    font-family: var(--font-serif); font-size: 32px; font-weight: 600; letter-spacing: -0.02em;
-    margin: 0; color: var(--ink-primary); line-height: 1.18;
-  }
-  .subtitle { font-size: 14px; color: var(--ink-secondary); margin-top: 6px; }
-
-  .header-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-  .pill-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .pill {
-    display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px;
-    border-radius: 999px; font-size: 12px; font-weight: 500;
-    background: var(--bg-surface); border: 1px solid var(--border); color: var(--ink-secondary);
-  }
-  .pill.running { background: var(--terracotta-soft); border-color: rgba(217, 119, 87, 0.3); color: var(--terracotta-deep); }
-  .pill.done { background: var(--sage-soft); border-color: rgba(76, 122, 97, 0.3); color: var(--sage); }
-  .pill.error { background: rgba(184, 74, 57, 0.12); border-color: rgba(184, 74, 57, 0.3); color: var(--crimson); }
-  .btn-copy {
-    cursor: pointer; background: var(--ink-primary); color: #FAF8F4; border: none;
-    padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 500;
-    transition: opacity 0.15s ease;
-  }
-  .btn-copy:hover { opacity: 0.85; }
-  .meta-ts { font-size: 12px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
-
-  /* Phase Pipeline Stepper */
-  .stepper-card {
-    background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
-    padding: 20px 24px; margin-bottom: 24px; box-shadow: var(--shadow-sm);
-  }
-  .stepper-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
-  .stepper-title { font-size: 13px; font-weight: 600; color: var(--ink-secondary); letter-spacing: 0.02em; }
-  .stepper-pct { font-family: var(--font-serif); font-size: 22px; font-weight: 600; color: var(--ink-primary); font-variant-numeric: tabular-nums; }
-  .progress-track { width: 100%; height: 6px; background: var(--bg-subtle); border-radius: 999px; overflow: hidden; margin-bottom: 18px; }
-  .progress-fill { height: 100%; background: var(--terracotta); border-radius: 999px; transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
-
-  .stages { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
-  .stage-node {
-    padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border);
-    background: var(--bg-canvas); transition: all 0.2s ease;
-  }
-  .stage-node.active { background: var(--bg-surface); border-color: var(--terracotta); box-shadow: 0 0 0 3px var(--terracotta-soft); }
-  .stage-node.completed { background: #F1F5F2; border-color: rgba(76, 122, 97, 0.28); }
-  .stage-num { font-family: var(--font-mono); font-size: 11px; color: var(--ink-muted); }
-  .stage-node.active .stage-num { color: var(--terracotta-deep); font-weight: 600; }
-  .stage-node.completed .stage-num { color: var(--sage); font-weight: 600; }
-  .stage-name { font-size: 13px; font-weight: 600; color: var(--ink-primary); margin-top: 2px; }
-  .stage-sub { font-size: 11px; color: var(--ink-muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
-
-  /* KPI Grid */
-  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
-  .card {
-    background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
-    padding: 20px 22px; box-shadow: var(--shadow-sm);
-  }
-  .card-label { font-size: 12px; font-weight: 500; color: var(--ink-muted); letter-spacing: 0.02em; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
-  .kpi-val { font-family: var(--font-serif); font-size: 28px; font-weight: 600; color: var(--ink-primary); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.15; }
-  .kpi-foot { font-size: 12px; color: var(--ink-secondary); margin-top: 8px; font-variant-numeric: tabular-nums; }
-  .mini-bars { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
-  .mini-bar-row { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
-  .mini-track { flex: 1; height: 5px; background: var(--bg-subtle); border-radius: 99px; overflow: hidden; }
-  .mini-fill { height: 100%; background: var(--terracotta); border-radius: 99px; transition: width 0.4s ease; }
-  .mini-fill.sage { background: var(--sage); }
-
-  /* Section Headings */
-  .section-head {
-    display: flex; justify-content: space-between; align-items: baseline; margin: 32px 0 14px;
-  }
-  .section-title { font-family: var(--font-serif); font-size: 20px; font-weight: 600; color: var(--ink-primary); margin: 0; }
-  .section-note { font-size: 12px; color: var(--ink-muted); }
-
-  /* Charts Grid */
-  .charts-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
-  .chart-card {
-    background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
-    padding: 20px 22px 16px; box-shadow: var(--shadow-sm); position: relative;
-  }
-  .chart-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
-  .chart-title { font-size: 15px; font-weight: 600; color: var(--ink-primary); margin: 0; }
-  .chart-desc { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
-  .chart-badge {
-    font-family: var(--font-mono); font-size: 12px; font-weight: 600; padding: 3px 10px;
-    border-radius: 999px; background: var(--bg-subtle); color: var(--ink-primary); white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-  }
-  .chart-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--ink-secondary); margin-bottom: 10px; }
-  .leg-item { display: inline-flex; align-items: center; gap: 6px; }
-  .leg-swatch { width: 10px; height: 3px; border-radius: 2px; }
-  .canvas-box { position: relative; width: 100%; height: 220px; }
-  .canvas-box canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
-  .tooltip {
-    position: absolute; pointer-events: none; opacity: 0; transition: opacity 0.12s ease;
-    background: rgba(20, 20, 19, 0.94); color: #FAF8F4; padding: 8px 11px;
-    border-radius: 8px; font-size: 12px; font-family: var(--font-mono);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16); z-index: 10; white-space: nowrap;
+  html, body {
+    height: 100%;
+    font-family: var(--sans);
+    background: var(--shell-bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    font-size: 13px;
   }
 
-  /* Tables (Academic Booktabs Style) */
-  .two-col { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; }
-  table.booktabs { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 4px; }
-  table.booktabs thead th {
-    font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
-    color: var(--ink-muted); padding: 8px 10px; border-top: 1.5px solid var(--ink-primary);
-    border-bottom: 1px solid var(--border-strong); text-align: left;
+  /* 顶部极细进度线 */
+  .top-line {
+    position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 80;
+    background: transparent;
   }
-  table.booktabs tbody td {
-    padding: 9px 10px; border-bottom: 1px solid var(--border); color: var(--ink-secondary);
-    vertical-align: middle;
+  .top-line-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #60a5fa, #2563eb, #38bdf8);
+    transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
   }
-  table.booktabs tbody tr:last-child td { border-bottom: 1.5px solid var(--ink-primary); }
-  table.booktabs td.key { color: var(--ink-primary); font-weight: 500; }
-  table.booktabs td.num { font-family: var(--font-mono); text-align: right; color: var(--ink-primary); font-variant-numeric: tabular-nums; }
-  table.booktabs tr.highlight td { background: var(--terracotta-soft); }
 
-  /* Console Drawer */
-  .console-card {
-    background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
-    padding: 18px 22px; box-shadow: var(--shadow-sm);
+  /* 仿参考图：左侧安静浅灰边栏 + 右侧纯白大圆角画布 */
+  .app {
+    display: flex;
+    min-height: 100vh;
+    padding: 8px 8px 8px 0;
+    gap: 0;
   }
-  .console-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-  .console-body {
-    font-family: var(--font-mono); font-size: 12px; line-height: 1.65;
-    background: #F6F3EC; border: 1px solid var(--border); border-radius: var(--radius-md);
-    padding: 14px 16px; height: 220px; overflow-y: auto; white-space: pre-wrap; color: #2D2B27;
-  }
-  .toggle-btn {
-    background: var(--bg-subtle); border: 1px solid var(--border); color: var(--ink-secondary);
-    border-radius: 8px; padding: 4px 10px; font-size: 12px; cursor: pointer;
-  }
-  .toggle-btn:hover { background: var(--border); }
 
-  @media (max-width: 980px) {
-    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-    .charts-grid, .two-col { grid-template-columns: 1fr; }
-    .stages { grid-template-columns: repeat(2, 1fr); }
+  /* 左侧导航栏 */
+  .sidebar {
+    width: 232px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 8px 12px 10px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    user-select: none;
   }
-  @media (max-width: 560px) {
-    .container { padding: 18px 14px 40px; }
-    .title { font-size: 24px; }
-    .kpi-grid { grid-template-columns: 1fr; }
-    .header-right { align-items: flex-start; }
+  .sb-brand {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 8px 14px;
   }
+  .sb-brand-title {
+    font-size: 14px; font-weight: 650; letter-spacing: -0.02em; color: var(--text);
+    display: flex; align-items: center; gap: 7px;
+  }
+  .sb-dot {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+    position: relative;
+  }
+  .sb-dot.live::after {
+    content: ""; position: absolute; inset: -3.5px; border-radius: 50%;
+    border: 1.5px solid var(--accent); opacity: 0.55;
+    animation: quietPulse 2.2s ease-out infinite;
+  }
+  .sb-dot.done { background: var(--ok); }
+  .sb-dot.done::after { animation: none; opacity: 0; }
+  .sb-dot.error { background: var(--bad); }
+  @keyframes quietPulse {
+    0% { transform: scale(0.5); opacity: 0.75; }
+    100% { transform: scale(1.7); opacity: 0; }
+  }
+
+  .sb-new-pill {
+    display: flex; align-items: center; gap: 8px;
+    width: 100%; border: 1px solid #e5e7eb; background: #ffffff;
+    border-radius: 10px; padding: 8px 11px; margin-bottom: 6px;
+    font-size: 12.5px; font-weight: 550; color: var(--text);
+    cursor: pointer; font-family: var(--sans);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .sb-new-pill:hover { border-color: #cbd5e1; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05); }
+  .sb-new-pill.active { border-color: rgba(37, 99, 235, 0.35); color: var(--accent); }
+
+  .sb-nav-item {
+    display: flex; align-items: center; justify-content: space-between;
+    width: 100%; border: none; background: transparent;
+    border-radius: 9px; padding: 7px 10px; margin-bottom: 2px;
+    font-size: 12.5px; font-weight: 500; color: var(--text-2);
+    cursor: pointer; font-family: var(--sans); text-align: left;
+    transition: background 0.16s, color 0.16s;
+  }
+  .sb-nav-item:hover { background: rgba(255, 255, 255, 0.65); color: var(--text); }
+  .sb-nav-item.active {
+    background: #ffffff; color: var(--text); font-weight: 600;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  }
+  .sb-nav-left { display: flex; align-items: center; gap: 8px; }
+  .sb-nav-right { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .sb-ico { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; opacity: 0.78; }
+
+  .sb-sec-label {
+    font-size: 11px; font-weight: 550; color: var(--muted);
+    padding: 18px 10px 6px; letter-spacing: 0.01em;
+  }
+
+  .sb-tier-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6.5px 10px; border-radius: 8px; cursor: pointer;
+    font-size: 12.5px; color: var(--text-2);
+    transition: background 0.16s;
+  }
+  .sb-tier-row:hover { background: rgba(255, 255, 255, 0.65); }
+  .sb-tier-row.selected { background: rgba(255, 255, 255, 0.9); color: var(--text); font-weight: 600; }
+  .sb-tier-dot { width: 5.5px; height: 5.5px; border-radius: 50%; background: #d1d5db; display: inline-block; margin-right: 7px; }
+  .sb-tier-row.running .sb-tier-dot { background: var(--accent); box-shadow: 0 0 0 3px rgba(37,99,235,0.16); }
+  .sb-tier-row.done .sb-tier-dot { background: var(--ok); }
+  .sb-tier-meta { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+  .sb-spacer { flex: 1; }
+
+  .sb-footer { padding-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+  .sb-host-pill {
+    display: flex; align-items: center; justify-content: space-between;
+    background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px;
+    padding: 7px 10px; font-size: 11.5px; color: var(--text);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    margin-top: 4px;
+  }
+  .sb-host-left { display: flex; align-items: center; gap: 7px; font-weight: 550; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .sb-green { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex-shrink: 0; }
+  .sb-rtt { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+
+  /* 右侧纯白主画布 */
+  .canvas {
+    flex: 1;
+    min-width: 0;
+    background: var(--canvas-bg);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 24px 32px 44px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.025);
+    position: relative;
+  }
+
+  /* 顶部极简行 */
+  .canvas-head {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 16px;
+    padding-bottom: 18px; border-bottom: 1px solid var(--line); margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+  .canvas-title {
+    font-size: 21px; font-weight: 600; letter-spacing: -0.025em; color: var(--text);
+    line-height: 1.25;
+  }
+  .canvas-desc {
+    font-size: 12.5px; color: var(--muted); margin-top: 4px;
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .canvas-head-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .pill-btn {
+    border: 1px solid var(--line); background: #fff; color: var(--text-2);
+    border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 500;
+    cursor: pointer; font-family: var(--sans);
+    transition: border-color 0.18s, color 0.18s, background 0.18s;
+  }
+  .pill-btn:hover { border-color: var(--line-strong); color: var(--text); }
+  .pill-btn.active { border-color: rgba(37,99,235,0.4); color: var(--accent); background: var(--accent-soft); }
+
+  /* 3秒一眼看懂：极简一句话总览 */
+  .brief-box {
+    border: 1px solid #e5e7eb;
+    border-radius: 13px;
+    padding: 14px 18px;
+    margin-bottom: 18px;
+    background: #fcfdff;
+    display: flex; flex-direction: column; gap: 10px;
+    animation: fadeSlide 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .brief-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+  .brief-headline { font-size: 14px; font-weight: 550; color: var(--text); line-height: 1.45; letter-spacing: -0.01em; }
+  .brief-headline strong { color: var(--accent); font-weight: 700; }
+  .brief-badge {
+    font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--text-2); background: #fff; white-space: nowrap;
+  }
+  .brief-badge.good { color: #059669; border-color: rgba(16,185,129,0.28); background: #f0fdf8; }
+  .brief-badge.warn { color: #d97706; border-color: rgba(217,119,6,0.28); background: #fffbeb; }
+  .brief-badge.bad  { color: #dc2626; border-color: rgba(220,38,38,0.28); background: #fef2f2; }
+  .brief-facts {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+    padding-top: 10px; border-top: 1px solid #f1f5f9;
+    font-size: 12px;
+  }
+  @media (max-width: 900px) { .brief-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .bf-lbl { display: block; font-size: 10.5px; color: var(--muted); margin-bottom: 2px; }
+  .bf-val { font-weight: 550; color: var(--text); font-family: var(--sans); }
+  .bf-val.mono { font-family: var(--mono); }
+
+  /* 极简蓝边冰纹提示条（致敬参考图底部输入栏的轻蓝质感） */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    background:
+      linear-gradient(180deg, rgba(239, 246, 255, 0.42) 0%, rgba(255, 255, 255, 0.96) 58%, rgba(248, 251, 255, 0.72) 100%);
+    box-shadow: 0 2px 14px -8px rgba(37, 99, 235, 0.12), inset 0 1px 0 rgba(255,255,255,0.9);
+    margin-bottom: 24px;
+    overflow: hidden;
+    animation: fadeSlide 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @media (max-width: 1240px) { .kpi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 720px) { .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  .kpi-cell {
+    padding: 16px 18px 14px;
+    border-right: 1px solid #f1f5f9;
+    position: relative;
+    transition: background 0.25s ease;
+  }
+  .kpi-cell:last-child { border-right: none; }
+  .kpi-cell:hover { background: rgba(239, 246, 255, 0.45); }
+  .kpi-cell.flash-good { animation: cellFlashGood 1.1s ease; }
+  @keyframes cellFlashGood {
+    0% { background: rgba(16, 185, 129, 0.10); }
+    100% { background: transparent; }
+  }
+  .kpi-label {
+    font-size: 11px; font-weight: 550; color: var(--muted);
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 9px;
+  }
+  .kpi-foot {
+    font-size: 11px; color: var(--muted); margin-top: 8px;
+    font-family: var(--mono); display: flex; justify-content: space-between; gap: 6px;
+  }
+
+  /* =========================================================================
+     真 3D 圆柱十棱柱 · 纯白瓷感老虎机物理翻滚数字滚筒
+     ========================================================================= */
+  .slot-counter {
+    display: inline-flex; align-items: center;
+    font-family: var(--mono); font-variant-numeric: tabular-nums;
+    font-weight: 700; color: var(--text);
+    line-height: 1; user-select: none; letter-spacing: -0.02em;
+  }
+  .slot-counter.size-lg { font-size: 26px; --cell-h: 32px; --cell-w: 17.5px; --tz: 49.2px; }
+  .slot-counter.tone-blue { color: var(--accent); }
+  .slot-counter.tone-emerald { color: #059669; }
+  .slot-counter.tone-rose { color: #dc2626; }
+
+  .slot-window {
+    position: relative;
+    width: var(--cell-w);
+    height: var(--cell-h);
+    perspective: 440px;
+    overflow: hidden;
+    border-radius: 5px;
+    background: linear-gradient(180deg, #f3f5f9 0%, #ffffff 32%, #ffffff 68%, #f3f5f9 100%);
+    box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.05), inset 0 -1px 3px rgba(15, 23, 42, 0.05), 0 0 0 1px rgba(15, 23, 42, 0.045);
+    margin: 0 0.8px;
+  }
+  .slot-window::before {
+    content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+    background: linear-gradient(180deg, rgba(248,250,252,0.88) 0%, rgba(255,255,255,0) 28%, rgba(255,255,255,0) 72%, rgba(248,250,252,0.88) 100%);
+  }
+  .slot-window::after {
+    content: ""; position: absolute; top: 0; bottom: 0; left: -120%; width: 65%; z-index: 4; pointer-events: none;
+    background: linear-gradient(105deg, transparent 0%, rgba(96,165,250,0.30) 50%, transparent 100%);
+    transform: skewX(-18deg);
+  }
+  .slot-window.sheen::after { animation: slotSheen 0.6s ease-out; }
+  @keyframes slotSheen { 0% { left: -120%; } 100% { left: 165%; } }
+  .slot-drum {
+    position: relative; width: 100%; height: 100%;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+  .slot-face {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    backface-visibility: hidden; -webkit-backface-visibility: hidden; line-height: 1;
+  }
+  .slot-sep { display: inline-grid; place-items: center; height: var(--cell-h); padding: 0 1px; color: var(--muted); font-weight: 600; }
+  .slot-unit { font-size: 11px; font-weight: 550; color: var(--muted); margin-left: 4px; align-self: flex-end; padding-bottom: 4px; font-family: var(--sans); }
+
+  /* 极简流水线轨迹 */
+  .pipe-strip {
+    display: grid;
+    grid-template-columns: 1fr 56px 1fr 56px 1fr;
+    align-items: center;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    padding: 16px 0;
+    margin-bottom: 24px;
+    animation: fadeSlide 0.6s 0.05s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @media (max-width: 900px) {
+    .pipe-strip { grid-template-columns: 1fr; gap: 12px; }
+    .pipe-svg { display: none; }
+  }
+  .pipe-node {
+    padding: 10px 14px; border-radius: 12px;
+    border: 1px solid transparent;
+    transition: background 0.2s, border-color 0.2s;
+    cursor: pointer;
+  }
+  .pipe-node:hover { background: #f9fafb; }
+  .pipe-node.running {
+    background: #f8fbff;
+    border-color: rgba(37, 99, 235, 0.22);
+  }
+  .pipe-node.done {
+    background: #f9fefb;
+    border-color: rgba(16, 185, 129, 0.22);
+  }
+  .pn-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 3px; }
+  .pn-name { font-size: 13px; font-weight: 650; color: var(--text); }
+  .pn-state { font-size: 11px; font-weight: 550; color: var(--muted); }
+  .pipe-node.running .pn-state { color: var(--accent); }
+  .pipe-node.done .pn-state { color: #059669; }
+  .pn-meta { font-size: 11px; font-family: var(--mono); color: var(--muted); margin-bottom: 8px; }
+  .pn-nums { display: flex; gap: 16px; font-size: 11px; font-family: var(--mono); color: var(--text-2); }
+  .pn-nums strong { color: var(--text); font-weight: 650; }
+  .pn-bar { height: 2.5px; border-radius: 99px; background: #eef2f6; margin-top: 9px; overflow: hidden; }
+  .pn-bar > div { height: 100%; width: 0%; background: var(--accent); transition: width 0.55s cubic-bezier(0.22,1,0.36,1); }
+  .pipe-node.done .pn-bar > div { background: var(--ok); }
+  .pipe-svg { width: 56px; height: 32px; }
+  .pipe-dash { stroke-dasharray: 4 6; animation: dashMove 1.1s linear infinite; }
+  @keyframes dashMove { to { stroke-dashoffset: -20; } }
+
+  /* 画布区块（无厚重卡片，纯靠留白 + 1px 极细底线分隔） */
+  .grid-main { display: grid; grid-template-columns: 1.62fr 1fr; gap: 28px; margin-bottom: 28px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; margin-bottom: 28px; }
+  @media (max-width: 1080px) { .grid-main, .grid-2 { grid-template-columns: 1fr; } }
+
+  .sec-panel {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px 18px 14px;
+    background: #ffffff;
+    animation: fadeSlide 0.65s 0.08s cubic-bezier(0.22, 1, 0.36, 1) both;
+    transition: border-color 0.22s ease;
+  }
+  .sec-panel:hover { border-color: #d7deea; }
+  .sec-hd {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 12px; flex-wrap: wrap;
+  }
+  .sec-title { font-size: 13px; font-weight: 600; color: var(--text); letter-spacing: -0.01em; }
+  .sec-sub { font-size: 11px; color: var(--muted); }
+
+  /* 极简图例 & 开关 */
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .leg-item {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11px; color: var(--text-2); cursor: pointer; user-select: none;
+    transition: opacity 0.16s;
+  }
+  .leg-item.off { opacity: 0.32; text-decoration: line-through; }
+  .leg-line { width: 10px; height: 2px; border-radius: 2px; display: inline-block; }
+
+  .mini-tabs { display: inline-flex; gap: 2px; background: #f3f4f6; padding: 2px; border-radius: 7px; }
+  .mini-btn {
+    border: none; background: transparent; padding: 3px 8px; font-size: 11px; font-weight: 550;
+    color: var(--muted); border-radius: 5px; cursor: pointer; font-family: var(--sans);
+    transition: all 0.16s;
+  }
+  .mini-btn.active { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+
+  .chart-canvas { width: 100%; display: block; cursor: crosshair; }
+
+  /* 极简环形仪表 */
+  .gauges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 4px 0 12px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+  .g-box { text-align: center; }
+  .g-svg { width: 92px; height: 92px; }
+  .g-sub { font-size: 10.5px; color: var(--muted); font-family: var(--mono); margin-top: -4px; }
+
+  /* 极简健康诊断条目 */
+  .alert-list { display: flex; flex-direction: column; gap: 7px; }
+  .alert-row {
+    display: flex; align-items: flex-start; gap: 9px;
+    font-size: 12px; line-height: 1.48; color: var(--text-2);
+    padding: 5px 0; border-bottom: 1px solid #f5f6f8;
+  }
+  .alert-row:last-child { border-bottom: none; }
+  .a-dot { width: 6px; height: 6px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; background: #cbd5e1; }
+  .a-dot.ok { background: var(--ok); }
+  .a-dot.warn { background: var(--warn); }
+  .a-dot.bad { background: var(--bad); }
+  .a-dot.info { background: var(--accent); }
+  .a-tag { font-weight: 600; color: var(--text); margin-right: 4px; }
+
+  /* 红线板 */
+  .rl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+  .rl-item {
+    border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
+    background: #fff;
+  }
+  .rl-item.pass { border-color: rgba(16, 185, 129, 0.35); }
+  .rl-item.miss { border-color: rgba(220, 38, 38, 0.25); }
+  .rl-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .rl-title { font-size: 12px; font-weight: 600; color: var(--text); }
+  .rl-state { font-size: 11px; font-family: var(--mono); color: var(--muted); }
+  .rl-item.pass .rl-state { color: #059669; }
+  .rl-item.miss .rl-state { color: #dc2626; }
+  .rl-val { font-family: var(--mono); font-size: 22px; font-weight: 700; color: var(--text); }
+  .rl-bar { height: 3px; background: #f1f5f9; border-radius: 99px; margin-top: 10px; overflow: hidden; }
+  .rl-bar > div { height: 100%; background: var(--accent); transition: width 0.6s cubic-bezier(.22,1,.36,1); }
+  .rl-item.pass .rl-bar > div { background: var(--ok); }
+  .rl-item.miss .rl-bar > div { background: var(--bad); }
+
+  /* 表格（极简水平线） */
+  .tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .tbl th {
+    text-align: left; padding: 9px 10px; font-size: 11px; font-weight: 550; color: var(--muted);
+    border-bottom: 1px solid var(--line); white-space: nowrap;
+  }
+  .tbl td {
+    padding: 9px 10px; border-bottom: 1px solid #f4f5f7;
+    font-family: var(--mono); font-size: 12px; color: var(--text-2); white-space: nowrap;
+  }
+  .tbl tr:hover td { background: #f9fafb; }
+  .tbl td.col-name { font-family: var(--sans); font-weight: 600; color: var(--text); }
+  .tag-ok { color: #059669; font-weight: 600; font-family: var(--sans); font-size: 11.5px; }
+  .tag-no { color: #dc2626; font-weight: 600; font-family: var(--sans); font-size: 11.5px; }
+  .tag-live { color: var(--accent); font-size: 10px; font-weight: 650; margin-left: 5px; font-family: var(--mono); }
+
+  /* 日志终端（极简白底） */
+  .log-input {
+    border: 1px solid var(--line); border-radius: 8px; padding: 4px 9px;
+    font-size: 12px; font-family: var(--mono); outline: none; width: 180px; color: var(--text);
+  }
+  .log-input:focus { border-color: var(--accent); }
+  .log-view {
+    font-family: var(--mono); font-size: 11.5px; line-height: 1.65;
+    background: #f9fafb; border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px 14px; height: 420px; overflow-y: auto; color: #374151;
+  }
+  .log-view.compact { height: 220px; }
+  .ll { padding: 1px 4px; border-radius: 4px; white-space: pre-wrap; word-break: break-all; }
+  .ll.ep { color: #1d4ed8; font-weight: 600; background: #eff6ff; margin: 2px 0; }
+  .ll.ok { color: #047857; font-weight: 600; }
+  .ll.err { color: #b91c1c; font-weight: 600; background: #fef2f2; }
+  .ll-ts { color: #9ca3af; margin-right: 7px; }
+
+  /* Tooltip */
+  #tooltip {
+    position: fixed; pointer-events: none; z-index: 99;
+    opacity: 0; transform: translateY(4px);
+    transition: opacity 0.12s ease, transform 0.12s ease;
+    background: rgba(255,255,255,0.97);
+    border: 1px solid var(--line-strong);
+    border-radius: 10px; padding: 9px 12px;
+    box-shadow: 0 12px 28px -10px rgba(15,23,42,0.16);
+    font-size: 11.5px; min-width: 175px;
+  }
+  #tooltip.show { opacity: 1; transform: translateY(0); }
+  #tooltip .tt-h { font-family: var(--mono); font-weight: 650; color: var(--text); border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-bottom: 5px; }
+  #tooltip .tt-r { display: flex; justify-content: space-between; gap: 14px; margin: 2px 0; color: var(--text-2); }
+  #tooltip .tt-v { font-family: var(--mono); font-weight: 650; color: var(--text); }
+
+  /* Toast */
+  #toasts { position: fixed; top: 18px; right: 20px; z-index: 95; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+  .toast {
+    pointer-events: auto; background: #ffffff; border: 1px solid var(--line-strong);
+    border-left: 3px solid var(--accent); border-radius: 10px; padding: 10px 13px;
+    box-shadow: 0 12px 28px -12px rgba(15,23,42,0.18); font-size: 12px;
+    animation: toastIn 0.38s cubic-bezier(0.34, 1.36, 0.64, 1);
+  }
+  .toast.good { border-left-color: var(--ok); }
+  .toast-t { font-weight: 650; color: var(--text); }
+  .toast-b { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 2px; }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: translateX(0); } }
+  .toast.out { animation: toastOut 0.25s ease forwards; }
+  @keyframes toastOut { to { opacity: 0; transform: translateX(20px); } }
+
+  /* 视图切换 & 演示模式 */
+  .view { display: none; }
+  .view.active { display: block; animation: fadeSlide 0.28s ease; }
+  @keyframes fadeSlide { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  body.present .sidebar, body.present .hide-present { display: none !important; }
+  body.present .app { padding: 10px; }
+  body.present .canvas { border-radius: 14px; }
+  .present-exit { display: none; }
+  body.present .present-exit { display: inline-flex; }
 </style>
 </head>
 <body>
-<div class="container">
-  <header class="masthead">
-    <div>
-      <div class="brand-eyebrow">
-        <span id="pulseDot" class="pulse-dot"></span>
-        <span>SILVEREYE RESEARCH · MULTIMODAL ANTI-SPOOFING</span>
-      </div>
-      <h1 class="title">SilverEye-Base 训练观测台</h1>
-      <div class="subtitle">银龄慧眼统一基础模型 · 7.20M 端侧轻量化三阶段接力训练与零泄露盲测监控</div>
-    </div>
-    <div class="header-right">
-      <div class="pill-row">
-        <span id="statusPill" class="pill running">连接中</span>
-        <span id="resumePill" class="pill">断点续训就绪</span>
-        <button id="copyUrlBtn" class="btn-copy" style="display:none" onclick="copyPubUrl()">复制公网链接</button>
-      </div>
-      <div class="meta-ts" id="lastUpd">上次同步：--</div>
-    </div>
-  </header>
+<div class="top-line"><div class="top-line-fill" id="topLineFill"></div></div>
+<div id="toasts"></div>
+<div id="tooltip"></div>
 
-  <!-- Five-stage Editorial Stepper -->
-  <section class="stepper-card">
-    <div class="stepper-head">
-      <div class="stepper-title" id="stepperTitle">全局三阶段训练流水线</div>
-      <div class="stepper-pct" id="overallPct">0.0%</div>
+<div class="app">
+  <!-- 左侧极简浅灰边栏 -->
+  <aside class="sidebar">
+    <div class="sb-brand">
+      <div class="sb-brand-title">
+        <span class="sb-dot live" id="sbDot"></span>
+        <span>SilverEye</span>
+      </div>
+      <span class="sb-rtt" id="sbStatusTxt">连接中</span>
     </div>
-    <div class="progress-track"><div id="overallBar" class="progress-fill" style="width:0%"></div></div>
-    <div class="stages">
-      <div class="stage-node" id="st-vision"><div class="stage-num">01 / PHASE 1</div><div class="stage-name">视觉鉴伪底座</div><div class="stage-sub" id="st-vision-sub">待开始</div></div>
-      <div class="stage-node" id="st-audio"><div class="stage-num">02 / PHASE 1</div><div class="stage-name">多声码器声学</div><div class="stage-sub" id="st-audio-sub">待开始</div></div>
-      <div class="stage-node" id="st-text"><div class="stage-num">03 / PHASE 1</div><div class="stage-name">中文文本与场景</div><div class="stage-sub" id="st-text-sub">待开始</div></div>
-      <div class="stage-node" id="st-fusion"><div class="stage-num">04 / PHASE 2</div><div class="stage-name">困难挖掘与门控融合</div><div class="stage-sub" id="st-fusion-sub">待开始</div></div>
-      <div class="stage-node" id="st-eval"><div class="stage-num">05 / PHASE 3</div><div class="stage-name">同FPR盲测与ONNX</div><div class="stage-sub" id="st-eval-sub">待开始</div></div>
-    </div>
-  </section>
 
-  <!-- KPI Summary Strip -->
-  <section class="kpi-grid">
-    <div class="card">
-      <div class="card-label"><span>当前活跃阶段</span><span id="stepRatio" style="font-family:var(--font-mono)">--</span></div>
-      <div class="kpi-val" id="kpiStage">--</div>
-      <div class="kpi-foot" id="kpiEpoch">Epoch -- / --</div>
+    <button class="sb-new-pill active" data-view="live">
+      <svg class="sb-ico" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      <span>实时总览</span>
+    </button>
+
+    <button class="sb-nav-item" data-view="redline">
+      <span class="sb-nav-left"><svg class="sb-ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>红线研判</span>
+      <span class="sb-nav-right" id="sbPassCnt">—</span>
+    </button>
+    <button class="sb-nav-item" data-view="board">
+      <span class="sb-nav-left"><svg class="sb-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>历代榜单</span>
+      <span class="sb-nav-right">8代</span>
+    </button>
+    <button class="sb-nav-item" data-view="logs">
+      <span class="sb-nav-left"><svg class="sb-ico" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>训练日志</span>
+      <span class="sb-nav-right" id="sbLogCnt">0</span>
+    </button>
+
+    <div class="sb-sec-label">v3.2 视觉蒸馏</div>
+    <div id="sbTierList">
+      <div class="sb-tier-row" data-pick="pro"><span><i class="sb-tier-dot"></i>v3.2-pro</span><span class="sb-tier-meta" id="sb-t-pro">等待</span></div>
+      <div class="sb-tier-row" data-pick="mid"><span><i class="sb-tier-dot"></i>v3.2-mid</span><span class="sb-tier-meta" id="sb-t-mid">等待</span></div>
+      <div class="sb-tier-row" data-pick="lite"><span><i class="sb-tier-dot"></i>v3.2-lite</span><span class="sb-tier-meta" id="sb-t-lite">等待</span></div>
     </div>
-    <div class="card">
-      <div class="card-label"><span>实时损失与优化器</span><span id="kpiSpeed" style="font-family:var(--font-mono)">--</span></div>
-      <div class="kpi-val" id="kpiLoss">--</div>
-      <div class="kpi-foot" id="kpiLr">Learning Rate: --</div>
-    </div>
-    <div class="card">
-      <div class="card-label"><span>算力与显存负载</span><span id="kpiTemp" style="font-family:var(--font-mono)">--°C</span></div>
-      <div class="kpi-val" id="kpiGpu">--</div>
-      <div class="mini-bars">
-        <div class="mini-bar-row"><span style="width:30px">显存</span><div class="mini-track"><div id="memBar" class="mini-fill" style="width:0%"></div></div><span id="memTxt">--</span></div>
-        <div class="mini-bar-row"><span style="width:30px">负载</span><div class="mini-track"><div id="utilBar" class="mini-fill sage" style="width:0%"></div></div><span id="utilTxt">--</span></div>
+
+    <div class="sb-sec-label">历史基线</div>
+    <div class="sb-tier-row" style="cursor:default"><span>v3.1-pro</span><span class="sb-tier-meta">0.7683</span></div>
+    <div class="sb-tier-row" style="cursor:default"><span>v3.1-mid</span><span class="sb-tier-meta">0.7088</span></div>
+    <div class="sb-tier-row" style="cursor:default"><span>v3.1-lite</span><span class="sb-tier-meta">0.6334</span></div>
+
+    <div class="sb-spacer"></div>
+
+    <div class="sb-footer">
+      <button class="sb-nav-item" id="btnSound"><span class="sb-nav-left"><svg class="sb-ico" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/></svg><span id="soundTxt">音效：关</span></span></button>
+      <button class="sb-nav-item" id="btnTestRoll"><span class="sb-nav-left"><svg class="sb-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>试滚数字</span></button>
+      <button class="sb-nav-item" id="btnPresent"><span class="sb-nav-left"><svg class="sb-ico" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>演示模式</span></button>
+
+      <div class="sb-host-pill">
+        <span class="sb-host-left"><span class="sb-green"></span><span id="sbGpuName">RTX 4080 SUPER</span></span>
+        <span class="sb-rtt" id="sbRtt">--ms</span>
       </div>
     </div>
-    <div class="card">
-      <div class="card-label"><span>累计耗时与预计完成</span><span style="font-family:var(--font-mono)">ETA</span></div>
-      <div class="kpi-val" id="kpiElapsed">--</div>
-      <div class="kpi-foot" id="kpiEta">预计剩余：计算中</div>
-    </div>
-  </section>
+  </aside>
 
-  <!-- Interactive Metric Charts -->
-  <div class="section-head">
-    <h2 class="section-title">训练动态曲线</h2>
-    <span class="section-note">高分辨率 2× 渲染 · 鼠标悬停任意节点查看精确指标</span>
-  </div>
-  <section class="charts-grid">
-    <div class="chart-card">
-      <div class="chart-top">
-        <div>
-          <h3 class="chart-title">Phase 1 · 视觉模态（Vision）</h3>
-          <div class="chart-desc">MobileNetV3-Small + NPR-Lite · OpenFakeTiny(60%) + CelebDF</div>
+  <!-- 右侧纯白大画布 -->
+  <main class="canvas">
+    <div class="canvas-head">
+      <div>
+        <div class="canvas-title" id="canvasTitle">v3.2 视觉专项训练</div>
+        <div class="canvas-desc">
+          <span id="stageLine">正在同步云端状态...</span>
+          <span>·</span>
+          <span id="updatedLine">--:--:--</span>
         </div>
-        <span class="chart-badge" id="badgeVision">Val AUC --</span>
       </div>
-      <div class="chart-legend">
-        <span class="leg-item"><i class="leg-swatch" style="background:#D97757"></i>Val AUC</span>
-        <span class="leg-item"><i class="leg-swatch" style="background:#4C7A61"></i>Val Acc</span>
-        <span class="leg-item"><i class="leg-swatch" style="background:#847E73"></i>Train Loss</span>
-      </div>
-      <div class="canvas-box"><canvas id="cVision"></canvas><div class="tooltip" id="ttVision"></div></div>
-    </div>
-
-    <div class="chart-card">
-      <div class="chart-top">
-        <div>
-          <h3 class="chart-title">Phase 1 · 声学模态（Audio）</h3>
-          <div class="chart-desc">LiteSpecResNet-SE · 11 种假声码器 + 7 大中文/野外真人库</div>
+      <div class="canvas-head-right">
+        <div class="mini-tabs" id="tierSelector">
+          <button class="mini-btn active" data-tier="auto">当前</button>
+          <button class="mini-btn" data-tier="pro">pro</button>
+          <button class="mini-btn" data-tier="mid">mid</button>
+          <button class="mini-btn" data-tier="lite">lite</button>
         </div>
-        <span class="chart-badge" id="badgeAudio">Val AUC --</span>
+        <button class="pill-btn present-exit" id="btnExitPresent">退出演示</button>
       </div>
-      <div class="chart-legend">
-        <span class="leg-item"><i class="leg-swatch" style="background:#4C7A61"></i>Val AUC</span>
-        <span class="leg-item"><i class="leg-swatch" style="background:#44627B"></i>Val Acc</span>
-        <span class="leg-item"><i class="leg-swatch" style="background:#847E73"></i>Train Loss</span>
-      </div>
-      <div class="canvas-box"><canvas id="cAudio"></canvas><div class="tooltip" id="ttAudio"></div></div>
     </div>
 
-    <div class="chart-card">
-      <div class="chart-top">
-        <div>
-          <h3 class="chart-title">Phase 1 · 文本与场景（Text & Scene）</h3>
-          <div class="chart-desc">2L-192d 共享字符 Transformer · 场景 / AI文本 / 诈骗风险三任务</div>
+    <!-- VIEW 1: 实时总览 -->
+    <section class="view active" id="view-live">
+
+      <!-- 3 秒一眼看懂：一句话总览 -->
+      <div class="brief-box" id="briefBox">
+        <div class="brief-top">
+          <div class="brief-headline" id="briefHeadline">正在汇总实时训练状态...</div>
+          <span class="brief-badge" id="briefBadge">监测中</span>
         </div>
-        <span class="chart-badge" id="badgeText">Composite --</span>
-      </div>
-      <div class="chart-legend">
-        <span class="leg-item"><i class="leg-swatch" style="background:#44627B"></i>Composite</span>
-        <span class="leg-item"><i class="leg-swatch" style="background:#D97757"></i>Risk AUC</span>
-        <span class="leg-item"><i class="leg-swatch" style="background:#4C7A61"></i>Scene Acc</span>
-      </div>
-      <div class="canvas-box"><canvas id="cText"></canvas><div class="tooltip" id="ttText"></div></div>
-    </div>
-
-    <div class="chart-card">
-      <div class="chart-top">
-        <div>
-          <h3 class="chart-title">Phase 2 · 质量门控协同融合（AV Fusion）</h3>
-          <div class="chart-desc">任务注意力隔离 + 真困难样本挖掘 · 22,000 对四组合</div>
+        <div class="brief-facts">
+          <div><span class="bf-lbl">当前阶段</span><span class="bf-val" id="bfStage">—</span></div>
+          <div><span class="bf-lbl">较首轮关键进步</span><span class="bf-val mono" id="bfGain">—</span></div>
+          <div><span class="bf-lbl">下一步自动执行</span><span class="bf-val" id="bfNext">—</span></div>
+          <div><span class="bf-lbl">算力与异常</span><span class="bf-val" id="bfHealth">—</span></div>
         </div>
-        <span class="chart-badge" id="badgeFusion">Val Loss --</span>
       </div>
-      <div class="chart-legend">
-        <span class="leg-item"><i class="leg-swatch" style="background:#D97757"></i>Val Loss</span>
-        <span class="leg-item"><i class="leg-swatch" style="background:#847E73"></i>Train Loss</span>
+
+      <!-- 6 项真 3D 圆柱物理翻滚核心数字条 -->
+      <div class="kpi-strip">
+        <div class="kpi-cell">
+          <div class="kpi-label"><span>总体进度</span><span id="kEpChip">Ep 0/0</span></div>
+          <div id="slotProg"></div>
+          <div class="kpi-foot"><span id="kStepTxt">Batch 0/0</span><span id="kTierTxt">--</span></div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label"><span>实时 Loss</span><span id="kLrChip">LR --</span></div>
+          <div id="slotLoss"></div>
+          <div class="kpi-foot"><span>EMA 平滑</span><span id="kLossDelta">--</span></div>
+        </div>
+        <div class="kpi-cell" id="cellAuc">
+          <div class="kpi-label"><span>最佳 AUC</span><span id="kBestEp">Ep --</span></div>
+          <div id="slotAuc"></div>
+          <div class="kpi-foot"><span>基线 0.997</span><span id="kVidAuc">vid --</span></div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label"><span>视频真误报</span><span id="kFprTag">≤ 5%</span></div>
+          <div id="slotFpr"></div>
+          <div class="kpi-foot"><span>核心红线</span><span id="kFprGap">待首轮</span></div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label"><span>吞吐速度</span><span>BF16</span></div>
+          <div id="slotSpeed"></div>
+          <div class="kpi-foot"><span>样本/秒</span><span>nw=8</span></div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label"><span>预计剩余</span><span id="kFinish">--:--</span></div>
+          <div id="slotEta"></div>
+          <div class="kpi-foot"><span id="kElapsed">已跑 --</span><span>断点保护</span></div>
+        </div>
       </div>
-      <div class="canvas-box"><canvas id="cFusion"></canvas><div class="tooltip" id="ttFusion"></div></div>
-    </div>
-  </section>
 
-  <!-- Benchmarks & Hyperparameters -->
-  <div class="section-head">
-    <h2 class="section-title">实验参数与盲测战报</h2>
-    <span class="section-note">严格同 FPR (5.0%) 基准校准 · 零泄露物理隔离</span>
-  </div>
-  <section class="two-col">
-    <div class="card">
-      <div class="card-label"><span>Phase 3 · 盲测对照与端侧 ONNX 验收</span><span>Booktabs Summary</span></div>
-      <table class="booktabs" id="benchTable">
-        <thead><tr><th>评估项 / 对照方法</th><th style="text-align:right">盲测指标</th></tr></thead>
-        <tbody><tr><td colspan="2" style="color:var(--ink-muted); text-align:center; padding:24px 0">等待 Phase 1 & Phase 2 完成后自动生成 M1 / M2 / M3 与跨未知生成器战报…</td></tr></tbody>
-      </table>
-    </div>
-    <div class="card">
-      <div class="card-label"><span>本次训练配置与数据档案</span><span>Immutable Spec</span></div>
-      <table class="booktabs" id="cfgTable">
-        <thead><tr><th>参数项</th><th style="text-align:right">设定值</th></tr></thead>
-        <tbody></tbody>
-      </table>
-    </div>
-  </section>
+      <!-- 极简蒸馏流水线 -->
+      <div class="pipe-strip">
+        <div class="pipe-node" id="pn-pro" data-jump="pro">
+          <div class="pn-top"><span class="pn-name">v3.2-pro</span><span class="pn-state" id="ps-pro">排队中</span></div>
+          <div class="pn-meta">DINOv2-Base · 86.0M · 8 Ep</div>
+          <div class="pn-nums"><span>AUC <strong id="pna-pro">—</strong></span><span>误报 <strong id="pnf-pro">—</strong></span><span>FP16 <strong id="pnm-pro">—</strong></span></div>
+          <div class="pn-bar"><div id="pnb-pro"></div></div>
+        </div>
 
-  <!-- Clean Warm Terminal Log -->
-  <div class="section-head">
-    <h2 class="section-title">运行日志流</h2>
-    <button class="toggle-btn" id="autoScrollBtn" onclick="toggleAutoScroll()">自动滚动：开</button>
-  </div>
-  <section class="console-card">
-    <div class="console-body" id="logBox">正在连接训练进程日志…</div>
-  </section>
+        <svg class="pipe-svg" viewBox="0 0 56 32" aria-hidden="true">
+          <line x1="2" y1="16" x2="50" y2="16" stroke="#e5e7eb" stroke-width="1.6"/>
+          <line id="pl1" x1="2" y1="16" x2="50" y2="16" stroke="#2563eb" stroke-width="1.6" opacity="0.25"/>
+          <polyline points="45,12 51,16 45,20" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle id="pd1" r="2.6" fill="#2563eb" opacity="0">
+            <animateMotion dur="1.4s" repeatCount="indefinite" path="M 2 16 L 50 16"/>
+          </circle>
+        </svg>
+
+        <div class="pipe-node" id="pn-mid" data-jump="mid">
+          <div class="pn-top"><span class="pn-name">v3.2-mid</span><span class="pn-state" id="ps-mid">排队中</span></div>
+          <div class="pn-meta">DINOv2-Small · 21.8M · 10 Ep</div>
+          <div class="pn-nums"><span>AUC <strong id="pna-mid">—</strong></span><span>误报 <strong id="pnf-mid">—</strong></span><span>FP16 <strong id="pnm-mid">—</strong></span></div>
+          <div class="pn-bar"><div id="pnb-mid"></div></div>
+        </div>
+
+        <svg class="pipe-svg" viewBox="0 0 56 32" aria-hidden="true">
+          <line x1="2" y1="16" x2="50" y2="16" stroke="#e5e7eb" stroke-width="1.6"/>
+          <line id="pl2" x1="2" y1="16" x2="50" y2="16" stroke="#2563eb" stroke-width="1.6" opacity="0.25"/>
+          <polyline points="45,12 51,16 45,20" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle id="pd2" r="2.6" fill="#2563eb" opacity="0">
+            <animateMotion dur="1.4s" repeatCount="indefinite" path="M 2 16 L 50 16"/>
+          </circle>
+        </svg>
+
+        <div class="pipe-node" id="pn-lite" data-jump="lite">
+          <div class="pn-top"><span class="pn-name">v3.2-lite</span><span class="pn-state" id="ps-lite">排队中</span></div>
+          <div class="pn-meta">ConvNeXt-Atto · 3.55M · 12 Ep</div>
+          <div class="pn-nums"><span>AUC <strong id="pna-lite">—</strong></span><span>误报 <strong id="pnf-lite">—</strong></span><span>FP32 <strong id="pnm-lite">—</strong></span></div>
+          <div class="pn-bar"><div id="pnb-lite"></div></div>
+        </div>
+      </div>
+
+      <!-- 主图 1: Step 级双轴实时脉搏 + 算力遥测与研判 -->
+      <div class="grid-main">
+        <div class="sec-panel">
+          <div class="sec-hd">
+            <div>
+              <div class="sec-title">Step 级收敛脉搏</div>
+              <div class="sec-sub">原始 Loss · EMA 平滑 · 右轴学习率 · 底部吞吐柱</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <div class="legend" id="legStep"></div>
+              <div class="mini-tabs" id="stepWin">
+                <button class="mini-btn active" data-win="all">全程</button>
+                <button class="mini-btn" data-win="120">120点</button>
+                <button class="mini-btn" data-win="40">40点</button>
+              </div>
+            </div>
+          </div>
+          <canvas id="cStep" class="chart-canvas" height="240"></canvas>
+        </div>
+
+        <div class="sec-panel">
+          <div class="sec-hd">
+            <div class="sec-title">算力遥测与研判</div>
+            <span class="sec-sub" id="gpuShort">—</span>
+          </div>
+          <div class="gauges">
+            <div class="g-box">
+              <svg class="g-svg" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="39" fill="none" stroke="#f1f5f9" stroke-width="5.5"/>
+                <circle id="arcUtil" cx="50" cy="50" r="39" fill="none" stroke="#2563eb" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="245.04" stroke-dashoffset="245.04" transform="rotate(-90 50 50)" style="transition:stroke-dashoffset .7s cubic-bezier(.22,1,.36,1)"/>
+                <text id="txtUtil" x="50" y="50" text-anchor="middle" font-family="ui-monospace,monospace" font-size="16" font-weight="700" fill="#111827">0%</text>
+                <text x="50" y="65" text-anchor="middle" font-size="9" fill="#8a94a6">算力</text>
+              </svg>
+              <div class="g-sub">GPU Util</div>
+            </div>
+            <div class="g-box">
+              <svg class="g-svg" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="39" fill="none" stroke="#f1f5f9" stroke-width="5.5"/>
+                <circle id="arcMem" cx="50" cy="50" r="39" fill="none" stroke="#60a5fa" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="245.04" stroke-dashoffset="245.04" transform="rotate(-90 50 50)" style="transition:stroke-dashoffset .7s cubic-bezier(.22,1,.36,1)"/>
+                <text id="txtMem" x="50" y="50" text-anchor="middle" font-family="ui-monospace,monospace" font-size="15" font-weight="700" fill="#111827">0%</text>
+                <text x="50" y="65" text-anchor="middle" font-size="9" fill="#8a94a6">显存</text>
+              </svg>
+              <div class="g-sub" id="subMem">0/0G</div>
+            </div>
+            <div class="g-box">
+              <svg class="g-svg" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="39" fill="none" stroke="#f1f5f9" stroke-width="5.5"/>
+                <circle id="arcTemp" cx="50" cy="50" r="39" fill="none" stroke="#10b981" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="245.04" stroke-dashoffset="245.04" transform="rotate(-90 50 50)" style="transition:stroke-dashoffset .7s cubic-bezier(.22,1,.36,1), stroke .35s"/>
+                <text id="txtTemp" x="50" y="50" text-anchor="middle" font-family="ui-monospace,monospace" font-size="16" font-weight="700" fill="#111827">--°</text>
+                <text x="50" y="65" text-anchor="middle" font-size="9" fill="#8a94a6">温度</text>
+              </svg>
+              <div class="g-sub" id="subTemp">&lt; 82°C</div>
+            </div>
+          </div>
+          <div class="alert-list" id="healthMini"></div>
+        </div>
+      </div>
+
+      <!-- 主图 2 & 3: Epoch 精度 × 基线（双 Y 轴联动） & 误报率安全走廊 -->
+      <div class="grid-2">
+        <div class="sec-panel">
+          <div class="sec-hd">
+            <div>
+              <div class="sec-title">Epoch 精度 × v3.1 基线</div>
+              <div class="sec-sub">左轴 AUC · 右轴 Loss · 与右图十字准星联动</div>
+            </div>
+            <div class="legend" id="legAuc"></div>
+          </div>
+          <canvas id="cAuc" class="chart-canvas" height="240"></canvas>
+        </div>
+
+        <div class="sec-panel">
+          <div class="sec-hd">
+            <div>
+              <div class="sec-title">误报率压降与 5% 安全走廊</div>
+              <div class="sec-sub">视频真误报为主攻坚指标 · 阴影区为通关带</div>
+            </div>
+            <div class="legend" id="legFpr"></div>
+          </div>
+          <canvas id="cFpr" class="chart-canvas" height="240"></canvas>
+        </div>
+      </div>
+
+      <!-- 主图 4 & 5: 六维能力雷达 & 端侧选型帕累托前沿 -->
+      <div class="grid-2" style="margin-bottom:20px">
+        <div class="sec-panel">
+          <div class="sec-hd">
+            <div>
+              <div class="sec-title">三档能力六维雷达</div>
+              <div class="sec-sub">实时对照 v3.1-mid 实拍短板</div>
+            </div>
+            <div class="legend" id="legRadar"></div>
+          </div>
+          <canvas id="cRadar" class="chart-canvas" height="260"></canvas>
+        </div>
+
+        <div class="sec-panel">
+          <div class="sec-hd">
+            <div>
+              <div class="sec-title">精度–体积帕累托前沿</div>
+              <div class="sec-sub">空心灰圈 = v3.1 盲测 · 实心蓝点 = v3.2 实时</div>
+            </div>
+            <span class="sec-sub" style="font-family:var(--mono)">面积 = 参数量</span>
+          </div>
+          <canvas id="cPareto" class="chart-canvas" height="260"></canvas>
+        </div>
+      </div>
+
+      <!-- 极简底部日志预览（演示模式自动隐藏） -->
+      <div class="sec-panel hide-present">
+        <div class="sec-hd">
+          <div class="sec-title">实时日志流</div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <button class="pill-btn" id="btnGoFullLog">展开全部日志</button>
+          </div>
+        </div>
+        <div class="log-view compact" id="logMini">等待云端输出...</div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: 红线研判 -->
+    <section class="view" id="view-redline">
+      <div class="rl-grid" id="rlGrid" style="margin-bottom:24px"></div>
+      <div class="grid-2">
+        <div class="sec-panel">
+          <div class="sec-hd"><div class="sec-title">自动健康诊断规则输出</div></div>
+          <div class="alert-list" id="healthFull"></div>
+        </div>
+        <div class="sec-panel">
+          <div class="sec-hd"><div class="sec-title">Epoch 历史明细</div></div>
+          <div style="overflow-x:auto">
+            <table class="tbl" id="epTable">
+              <thead><tr><th>档位</th><th>Ep</th><th>Loss</th><th>AUC</th><th>Gen</th><th>Vid</th><th>视频误报</th><th>UI误报</th><th>加工准</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: 历代榜单 -->
+    <section class="view" id="view-board">
+      <div class="sec-panel" style="margin-bottom:22px">
+        <div class="sec-hd">
+          <div class="sec-title">终极 Blind Test 零样本盲测 · 8 档横评</div>
+          <span class="sec-sub" style="font-family:var(--mono)">reports/v3_five_gen_leaderboard_blind.md</span>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="tbl" id="tblBlind">
+            <thead><tr><th>版本</th><th>定位</th><th>视觉 AUC</th><th>真机 ROI</th><th>声学 AUC</th><th>未知真人误报</th><th>文本 AUC</th><th>文本 F1</th><th>隔离</th><th>总体积</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="sec-panel">
+        <div class="sec-hd">
+          <div class="sec-title">Val 验证卷 · v3.1 vs v3.2 视觉实时对照</div>
+          <span class="sec-sub">随云端训练自动填入</span>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="tbl" id="tblCmp">
+            <thead><tr><th>版本</th><th>骨干</th><th>参数</th><th>全量 AUC</th><th>通用场景</th><th>视频域 AUC</th><th>视频误报</th><th>UI误报</th><th>加工准</th><th>th_alert</th><th>ONNX</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: 训练日志 -->
+    <section class="view" id="view-logs">
+      <div class="sec-panel">
+        <div class="sec-hd">
+          <div class="sec-title">完整训练日志</div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <div class="mini-tabs" id="logFilter">
+              <button class="mini-btn active" data-lf="all">全部</button>
+              <button class="mini-btn" data-lf="ep">Epoch</button>
+              <button class="mini-btn" data-lf="warn">告警</button>
+            </div>
+            <input class="log-input" id="logSearch" placeholder="过滤关键词..." />
+            <button class="pill-btn" id="btnLogPause">锁定滚动</button>
+            <button class="pill-btn" id="btnLogCopy">复制</button>
+          </div>
+        </div>
+        <div class="log-view" id="logFull">等待日志流...</div>
+      </div>
+    </section>
+  </main>
 </div>
 
 <script>
-let autoScroll = true;
-let cachedPublicUrl = "";
-const chartRegistry = {};
-
-function toggleAutoScroll() {
-  autoScroll = !autoScroll;
-  document.getElementById("autoScrollBtn").textContent = "自动滚动：" + (autoScroll ? "开" : "关");
+// =============================================================================
+// 1. 音效与工具（零外部文件）
+// =============================================================================
+let soundOn = false, audioCtx = null;
+function ensureAudio() {
+  if (!soundOn) return null;
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
 }
-
-function copyPubUrl() {
-  const url = cachedPublicUrl || window.location.href;
-  if (navigator.clipboard) {
-    navigator.clipboard.writeText(url).then(() => {
-      const btn = document.getElementById("copyUrlBtn");
-      btn.textContent = "已复制公网地址";
-      setTimeout(() => btn.textContent = "复制公网链接", 1800);
-    });
-  }
+function playTick() {
+  const ctx = ensureAudio(); if (!ctx) return;
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(640 + Math.random() * 120, ctx.currentTime);
+  o.frequency.exponentialRampToValueAtTime(240, ctx.currentTime + 0.022);
+  g.gain.setValueAtTime(0.026, ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.025);
+  o.connect(g); g.connect(ctx.destination);
+  o.start(); o.stop(ctx.currentTime + 0.028);
 }
-
+function playChime() {
+  const ctx = ensureAudio(); if (!ctx) return;
+  [523.25, 659.25, 783.99].forEach((f, i) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine';
+    const t0 = ctx.currentTime + i * 0.06;
+    o.frequency.setValueAtTime(f, t0);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(0.045, t0 + 0.014);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.34);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(t0); o.stop(t0 + 0.36);
+  });
+}
 function fmtSec(s) {
-  if (s == null || !isFinite(s)) return "--";
+  if (s == null || !isFinite(s)) return '--';
   s = Math.max(0, Math.floor(s));
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-  if (h > 0) return `${h}h ${String(m).padStart(2,"0")}m`;
-  if (m > 0) return `${m}m ${String(sec).padStart(2,"0")}s`;
-  return `${sec}s`;
+  return h > 0 ? `${h}h ${m}m` : (m > 0 ? `${m}m ${String(sec).padStart(2,'0')}s` : `${sec}s`);
+}
+function fmtClock(sec) {
+  if (sec == null || !isFinite(sec) || sec <= 0) return '--:--';
+  const d = new Date(Date.now() + sec * 1000);
+  return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function toast(t, b, good = false) {
+  const w = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast' + (good ? ' good' : '');
+  el.innerHTML = `<div class="toast-t">${esc(t)}</div><div class="toast-b">${esc(b)}</div>`;
+  w.appendChild(el);
+  if (good) playChime();
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 280); }, 4200);
 }
 
-function renderRetinaChart(canvasId, tooltipId, seriesList, hoverIdx = null) {
-  const canvas = document.getElementById(canvasId);
-  if (!canvas) return;
-  const box = canvas.parentElement;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const W = Math.max(280, box.clientWidth);
-  const H = Math.max(180, box.clientHeight);
-  canvas.width = Math.round(W * dpr);
-  canvas.height = Math.round(H * dpr);
-  const ctx = canvas.getContext("2d");
+// =============================================================================
+// 2. 真 3D 圆柱十棱柱 · 二阶阻尼弹簧老虎机滚筒引擎
+// =============================================================================
+const _drums = new Set();
+let _raf = false;
+function _stepDrums(now) {
+  let alive = false;
+  for (const d of _drums) {
+    const dt = Math.min(0.032, Math.max(0.004, (now - (d.lastT || now)) / 1000));
+    d.lastT = now;
+    if (now < d.startAt) { alive = true; continue; }
+    const diff = d.target - d.angle;
+    const acc = diff * d.k - d.v * d.c;
+    d.v += acc * dt;
+    d.angle += d.v * dt;
+    const slot = Math.round(d.angle / 36);
+    if (slot !== d.lastSlot && d.tick && Math.abs(d.v) > 130) { d.lastSlot = slot; playTick(); }
+    d.el.style.transform = `translateZ(calc(-1 * var(--tz))) rotateX(${-d.angle.toFixed(2)}deg)`;
+    if (Math.abs(diff) < 0.25 && Math.abs(d.v) < 1.2) {
+      d.angle = d.target; d.v = 0;
+      d.el.style.transform = `translateZ(calc(-1 * var(--tz))) rotateX(${-d.angle.toFixed(2)}deg)`;
+      if (d.win) { d.win.classList.remove('sheen'); void d.win.offsetWidth; d.win.classList.add('sheen'); }
+      _drums.delete(d);
+    } else alive = true;
+  }
+  if (alive) requestAnimationFrame(_stepDrums); else _raf = false;
+}
+
+class SlotOdometer {
+  constructor(sel, { template = '00.0', unit = '', tone = '', tick = false } = {}) {
+    this.mount = document.querySelector(sel);
+    this.template = template; this.unit = unit; this.tone = tone; this.tick = tick;
+    this.lastStr = null; this.drums = [];
+    this._build(template);
+  }
+  _build(tpl) {
+    this.mount.innerHTML = '';
+    const root = document.createElement('div');
+    root.className = `slot-counter size-lg ${this.tone ? 'tone-' + this.tone : ''}`;
+    this.root = root; this.drums = [];
+    for (let i = 0; i < tpl.length; i++) {
+      const ch = tpl[i];
+      if (/\d/.test(ch)) {
+        const win = document.createElement('div'); win.className = 'slot-window';
+        const drum = document.createElement('div'); drum.className = 'slot-drum';
+        for (let n = 0; n < 10; n++) {
+          const f = document.createElement('div'); f.className = 'slot-face';
+          f.textContent = n;
+          f.style.transform = `rotateX(${n * 36}deg) translateZ(var(--tz))`;
+          drum.appendChild(f);
+        }
+        win.appendChild(drum); root.appendChild(win);
+        this.drums.push({ el: drum, win, angle: 0, target: 0, v: 0, k: 170, c: 16, startAt: 0, lastT: 0, lastSlot: 0, tick: this.tick && i >= tpl.length - 2 });
+      } else {
+        const sep = document.createElement('span'); sep.className = 'slot-sep'; sep.textContent = ch; root.appendChild(sep);
+      }
+    }
+    if (this.unit) {
+      const u = document.createElement('span'); u.className = 'slot-unit'; u.textContent = this.unit; root.appendChild(u);
+    }
+    this.mount.appendChild(root);
+  }
+  setTone(tone) {
+    this.tone = tone;
+    if (this.root) this.root.className = `slot-counter size-lg ${tone ? 'tone-' + tone : ''}`;
+  }
+  setValue(str, { extraSpins = false, forceRoll = false } = {}) {
+    if (!str) return;
+    if (str.length !== this.template.length) {
+      this.template = str.replace(/\d/g, '0'); this._build(this.template); this.lastStr = null;
+    }
+    const digs = [...str].filter(c => /\d/.test(c)).map(c => parseInt(c, 10));
+    if (this.lastStr === str && !forceRoll) return;
+    this.lastStr = str;
+    const now = performance.now();
+    digs.forEach((dg, i) => {
+      const d = this.drums[i]; if (!d) return;
+      const cur = ((Math.round(d.target / 36) % 10) + 10) % 10;
+      let delta = dg - cur; if (delta < 0) delta += 10;
+      if (delta === 0 && !forceRoll && !extraSpins) return;
+      const fromR = this.drums.length - 1 - i;
+      const spins = forceRoll ? (fromR < 2 ? 2 : 1) : (extraSpins && fromR === 0 ? 1 : 0);
+      d.target += (spins * 10 + delta) * 36;
+      d.k = 148 + fromR * 18;
+      d.c = 14.5 + fromR * 1.1;
+      d.startAt = now + i * 42;
+      d.lastT = now;
+      _drums.add(d);
+    });
+    if (!_raf && _drums.size) { _raf = true; requestAnimationFrame(_stepDrums); }
+  }
+}
+
+const odos = {
+  prog:  new SlotOdometer('#slotProg',  { template: '00.0', unit: '%', tone: 'blue', tick: true }),
+  loss:  new SlotOdometer('#slotLoss',  { template: '0.000' }),
+  auc:   new SlotOdometer('#slotAuc',   { template: '0.000' }),
+  fpr:   new SlotOdometer('#slotFpr',   { template: '00.0', unit: '%' }),
+  speed: new SlotOdometer('#slotSpeed', { template: '000', unit: '/s' }),
+  eta:   new SlotOdometer('#slotEta',   { template: '00:00' }),
+};
+
+// =============================================================================
+// 3. 侧栏导航、筛选与演示模式
+// =============================================================================
+let state = null, stepWin = 'all', tierMode = 'auto', logFilter = 'all', logPaused = false;
+let hoverEp = null, hidden = new Set();
+
+const V31_BASE = {
+  pro:  { auc_all: 0.9975, auc_general_v31: 0.9860, real_fpr_alert: 0.0114, ui_poster_fpr: 0.0, d03_effect_acc: 0.8627, params_m: 86.02, onnx_mb: 164.24, backbone: 'DINOv2-Base+NPR' },
+  mid:  { auc_all: 0.9970, auc_general_v31: 0.9827, real_fpr_alert: 0.0175, ui_poster_fpr: 0.0, d03_effect_acc: 0.8316, params_m: 21.82, onnx_mb: 41.79,  backbone: 'DINOv2-Small+NPR' },
+  lite: { auc_all: 0.9877, auc_general_v31: 0.9772, real_fpr_alert: 0.0215, ui_poster_fpr: 0.0, d03_effect_acc: 0.7693, params_m: 3.55,  onnx_mb: 13.62,  backbone: 'ConvNeXt-Atto+NPR' },
+};
+
+function switchView(name) {
+  document.querySelectorAll('[data-view]').forEach(el => el.classList.toggle('active', el.dataset.view === name));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
+  setTimeout(renderCharts, 30);
+}
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => switchView(b.dataset.view));
+document.getElementById('btnGoFullLog').onclick = () => switchView('logs');
+
+function setTierMode(t) {
+  tierMode = t;
+  document.querySelectorAll('#tierSelector .mini-btn').forEach(b => b.classList.toggle('active', b.dataset.tier === t));
+  document.querySelectorAll('#sbTierList .sb-tier-row').forEach(r => r.classList.toggle('selected', r.dataset.pick === t));
+  if (state) { renderRedlines(state); renderCharts(); }
+}
+document.querySelectorAll('#tierSelector .mini-btn').forEach(b => b.onclick = () => setTierMode(b.dataset.tier));
+document.querySelectorAll('#sbTierList .sb-tier-row').forEach(r => r.onclick = () => setTierMode(r.dataset.pick));
+document.querySelectorAll('.pipe-node').forEach(n => n.onclick = () => setTierMode(n.dataset.jump));
+document.querySelectorAll('#stepWin .mini-btn').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#stepWin .mini-btn').forEach(x => x.classList.remove('active'));
+  b.classList.add('active'); stepWin = b.dataset.win; drawStep();
+});
+document.querySelectorAll('#logFilter .mini-btn').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#logFilter .mini-btn').forEach(x => x.classList.remove('active'));
+  b.classList.add('active'); logFilter = b.dataset.lf; if (state) renderLogs(state.logs || []);
+});
+document.getElementById('logSearch').oninput = () => { if (state) renderLogs(state.logs || []); };
+document.getElementById('btnLogPause').onclick = function() { logPaused = !logPaused; this.classList.toggle('active', logPaused); this.textContent = logPaused ? '恢复滚动' : '锁定滚动'; };
+document.getElementById('btnLogCopy').onclick = async () => {
+  await navigator.clipboard.writeText((state && state.logs ? state.logs.join('\n') : ''));
+  toast('已复制日志', `${state && state.logs ? state.logs.length : 0} 行`);
+};
+document.getElementById('btnSound').onclick = () => {
+  soundOn = !soundOn;
+  document.getElementById('soundTxt').textContent = soundOn ? '音效：开' : '音效：关';
+  if (soundOn) playChime();
+};
+document.getElementById('btnPresent').onclick = () => { document.body.classList.add('present'); setTimeout(renderCharts, 40); };
+document.getElementById('btnExitPresent').onclick = () => { document.body.classList.remove('present'); setTimeout(renderCharts, 40); };
+document.getElementById('btnTestRoll').onclick = () => {
+  odos.prog.setValue((Math.random()*99).toFixed(1).padStart(4,'0'), { forceRoll: true });
+  odos.loss.setValue((Math.random()*1.6).toFixed(3), { forceRoll: true });
+  odos.auc.setValue((0.88+Math.random()*0.11).toFixed(3), { forceRoll: true });
+  odos.fpr.setValue((Math.random()*20).toFixed(1).padStart(4,'0'), { forceRoll: true });
+  odos.speed.setValue(String(Math.floor(120+Math.random()*320)).padStart(3,'0'), { forceRoll: true });
+  odos.eta.setValue(`${String(Math.floor(Math.random()*45)).padStart(2,'0')}:${String(Math.floor(Math.random()*59)).padStart(2,'0')}`, { forceRoll: true });
+  toast('3D 滚筒物理测试', '十棱柱二阶阻尼弹簧翻滚正常', true);
+};
+window.addEventListener('resize', renderCharts);
+
+// =============================================================================
+// 4. 极简印刷级 HiDPI Canvas 图表引擎（克制灰蓝配色 + 联动准星）
+// =============================================================================
+function hiCanvas(id, h) {
+  const c = document.getElementById(id); if (!c) return null;
+  const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+  const w = Math.max(240, c.parentElement.clientWidth - 36);
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+    c.style.width = w + 'px'; c.style.height = h + 'px';
+  }
+  const ctx = c.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, W, H);
+  ctx.clearRect(0, 0, w, h);
+  return { ctx, w, h };
+}
+function setLegend(id, items) {
+  const el = document.getElementById(id); if (!el) return;
+  el.innerHTML = items.map(it =>
+    `<span class="leg-item ${hidden.has(it.k)?'off':''}" data-k="${it.k}"><i class="leg-line" style="background:${it.dash?'transparent':it.c}${it.dash?';border-top:1.8px dashed '+it.c+';height:0':''}"></i>${it.l}</span>`
+  ).join('');
+  el.querySelectorAll('.leg-item').forEach(x => x.onclick = () => {
+    const k = x.dataset.k;
+    if (hidden.has(k)) hidden.delete(k); else hidden.add(k);
+    renderCharts();
+  });
+}
+function showTT(e, title, rows) {
+  const tt = document.getElementById('tooltip');
+  tt.innerHTML = `<div class="tt-h">${esc(title)}</div>` + rows.map(r =>
+    `<div class="tt-r"><span style="display:flex;align-items:center;gap:6px"><i class="leg-line" style="background:${r.c}"></i>${esc(r.k)}</span><span class="tt-v">${esc(r.v)}</span></div>`
+  ).join('');
+  let x = e.clientX + 14, y = e.clientY + 14;
+  if (x + 210 > window.innerWidth) x = e.clientX - 210;
+  if (y + 180 > window.innerHeight) y = e.clientY - 170;
+  tt.style.left = x + 'px'; tt.style.top = y + 'px'; tt.classList.add('show');
+}
+function hideTT() { document.getElementById('tooltip').classList.remove('show'); }
+function ema(arr, a = 0.22) {
+  const o = []; let p = null;
+  for (const v of arr) { if (v == null || !isFinite(v)) { o.push(p); continue; } p = p == null ? v : a*v+(1-a)*p; o.push(p); }
+  return o;
+}
+function curTier() { return tierMode === 'auto' ? (state && state.active_tier ? state.active_tier : 'pro') : tierMode; }
 
-  chartRegistry[canvasId] = { tooltipId, seriesList };
+let _gStep = null, _gAuc = null, _gFpr = null;
 
-  const pad = { l: 42, r: 16, t: 14, b: 26 };
-  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+function drawStep() {
+  const o = hiCanvas('cStep', 240); if (!o) return;
+  const { ctx, w, h } = o;
+  const t = curTier();
+  setLegend('legStep', [
+    { k: 's_raw', l: '原始', c: '#cbd5e1' },
+    { k: 's_ema', l: 'EMA', c: '#111827' },
+    { k: 's_lr',  l: 'LR', c: '#2563eb', dash: true },
+    { k: 's_spd', l: '吞吐', c: 'rgba(147,197,253,0.75)' },
+  ]);
+  // 严格按当前选定/活跃档位过滤，绝不把 pro / mid / lite 的不同 Loss 量纲混拼在一起！
+  let pts = ((state && state.step_history) ? state.step_history : []).filter(p => (p.tier || 'pro') === t);
+  if (stepWin !== 'all') pts = pts.slice(-parseInt(stepWin, 10));
+  const pad = { l: 42, r: 48, t: 18, b: 24 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
 
-  const allY = [];
-  let maxX = 1;
-  seriesList.forEach(s => (s.data || []).forEach(p => {
-    if (p.y != null && isFinite(p.y)) allY.push(p.y);
-    if (p.x > maxX) maxX = p.x;
-  }));
+  // 右上角淡灰角标标明当前单模型隔离视图
+  ctx.fillStyle = '#9ca3af'; ctx.font = '10px ui-monospace,monospace'; ctx.textAlign = 'right';
+  ctx.fillText(`单模型视图: v3.2-${t}`, w - pad.r, 11); ctx.textAlign = 'left';
 
-  // Subtle dashed horizontal grid
-  ctx.strokeStyle = "#E7E2D5";
-  ctx.lineWidth = 1;
-  ctx.setLineDash([3, 3]);
-  for (let i = 0; i <= 4; i++) {
-    const y = Math.round(pad.t + (ph * i) / 4) + 0.5;
-    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+  ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) { const y = pad.t + ph * i / 4; ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke(); }
+
+  if (!pts.length) {
+    ctx.fillStyle = '#9ca3af'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(`暂无 v3.2-${t} Step 采样（切换档位可查看其他模型）`, pad.l + pw / 2, pad.t + ph / 2); ctx.textAlign = 'left';
+    _gStep = null; return;
   }
-  ctx.setLineDash([]);
+  const ls = pts.map(p => p.loss).filter(v => v != null);
+  let lMin = Math.min(...ls), lMax = Math.max(...ls);
+  if (lMax - lMin < 0.05) { lMin = Math.max(0, lMin - 0.15); lMax += 0.15; }
+  else { const m = (lMax - lMin) * 0.14; lMin = Math.max(0, lMin - m); lMax += m; }
+  const lrMax = Math.max(1e-6, ...pts.map(p => p.lr || 0)) * 1.15;
+  const spdMax = Math.max(10, ...pts.map(p => p.speed || 0)) * 1.4;
+  const xAt = i => pts.length <= 1 ? pad.l + pw / 2 : pad.l + (i / (pts.length - 1)) * pw;
+  const yL = v => pad.t + (1 - (v - lMin) / (lMax - lMin)) * ph;
+  const yR = v => pad.t + (1 - v / lrMax) * ph;
 
-  if (allY.length === 0) {
-    ctx.fillStyle = "#9A9488";
-    ctx.font = "13px -apple-system, sans-serif";
-    ctx.fillText("等待该阶段产出首个 Epoch 指标…", pad.l + 12, pad.t + ph / 2 + 4);
-    return;
+  if (!hidden.has('s_spd')) {
+    const bw = Math.max(2, Math.min(8, (pw / Math.max(1, pts.length)) * 0.52));
+    ctx.fillStyle = 'rgba(191,219,254,0.55)';
+    pts.forEach((p, i) => { if (!p.speed) return; const bh = (p.speed / spdMax) * ph * 0.34; ctx.fillRect(xAt(i) - bw/2, pad.t + ph - bh, bw, bh); });
   }
-
-  let minY = Math.min(...allY), maxY = Math.max(...allY);
-  if (Math.abs(maxY - minY) < 1e-4) { minY = Math.max(0, minY - 0.1); maxY += 0.1; }
-  else { const m = (maxY - minY) * 0.15; minY = Math.max(0, minY - m); maxY += m; }
-
-  // Y axis ticks
-  ctx.fillStyle = "#847E73";
-  ctx.font = "11px ui-monospace, monospace";
-  ctx.textAlign = "right";
-  for (let i = 0; i <= 4; i++) {
-    const val = maxY - ((maxY - minY) * i) / 4;
-    const y = pad.t + (ph * i) / 4 + 4;
-    ctx.fillText(val.toFixed(2), pad.l - 8, y);
-  }
-
-  // X axis labels
-  ctx.textAlign = "left";
-  ctx.fillText("Ep 1", pad.l, H - 6);
-  if (maxX > 1) {
-    ctx.textAlign = "right";
-    ctx.fillText(`Ep ${maxX}`, W - pad.r, H - 6);
-    if (maxX >= 4) {
-      ctx.textAlign = "center";
-      ctx.fillText(`Ep ${Math.round((1 + maxX) / 2)}`, pad.l + pw / 2, H - 6);
-    }
-  }
-
-  const xPos = x => pad.l + (maxX <= 1 ? pw * 0.5 : ((x - 1) / (maxX - 1)) * pw);
-  const yPos = y => pad.t + (1 - (y - minY) / (maxY - minY)) * ph;
-
-  // Draw area fill for primary series (index 0)
-  const primary = seriesList[0];
-  const pPts = (primary.data || []).filter(p => p.y != null && isFinite(p.y));
-  if (pPts.length >= 2) {
-    const grad = ctx.createLinearGradient(0, pad.t, 0, pad.t + ph);
-    grad.addColorStop(0, primary.fill || "rgba(217, 119, 87, 0.16)");
-    grad.addColorStop(1, "rgba(252, 251, 248, 0.0)");
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.moveTo(xPos(pPts[0].x), pad.t + ph);
-    pPts.forEach(p => ctx.lineTo(xPos(p.x), yPos(p.y)));
-    ctx.lineTo(xPos(pPts[pPts.length - 1].x), pad.t + ph);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  // Draw lines & crisp markers
-  seriesList.forEach((s, si) => {
-    const pts = (s.data || []).filter(p => p.y != null && isFinite(p.y));
-    if (!pts.length) return;
-    ctx.strokeStyle = s.color;
-    ctx.lineWidth = si === 0 ? 2.4 : 1.7;
-    if (s.dashed) ctx.setLineDash([4, 3]);
-    ctx.beginPath();
-    pts.forEach((p, idx) => {
-      const x = xPos(p.x), y = yPos(p.y);
-      if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    });
+  if (!hidden.has('s_raw')) {
+    ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.2; ctx.beginPath();
+    pts.forEach((p, i) => i ? ctx.lineTo(xAt(i), yL(p.loss ?? lMin)) : ctx.moveTo(xAt(i), yL(p.loss ?? lMin)));
     ctx.stroke();
-    ctx.setLineDash([]);
-
-    pts.forEach(p => {
-      const x = xPos(p.x), y = yPos(p.y);
-      const isHover = hoverIdx != null && p.x === hoverIdx;
-      ctx.beginPath();
-      ctx.arc(x, y, isHover ? 5.0 : (si === 0 ? 3.2 : 2.5), 0, Math.PI * 2);
-      ctx.fillStyle = "#FCFBF8";
-      ctx.fill();
-      ctx.lineWidth = isHover ? 2.4 : 1.8;
-      ctx.strokeStyle = s.color;
-      ctx.stroke();
-    });
-  });
-
-  // Hover vertical guide
-  if (hoverIdx != null && hoverIdx >= 1 && hoverIdx <= maxX) {
-    const hx = xPos(hoverIdx);
-    ctx.strokeStyle = "rgba(20, 20, 19, 0.22)";
-    ctx.lineWidth = 1;
-    ctx.setLineDash([3, 3]);
-    ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, pad.t + ph); ctx.stroke();
-    ctx.setLineDash([]);
   }
+  const em = ema(pts.map(p => p.loss), 0.22);
+  if (!hidden.has('s_ema')) {
+    const g = ctx.createLinearGradient(0, pad.t, 0, pad.t + ph);
+    g.addColorStop(0, 'rgba(37,99,235,0.08)'); g.addColorStop(1, 'rgba(37,99,235,0.0)');
+    ctx.beginPath();
+    pts.forEach((_, i) => i ? ctx.lineTo(xAt(i), yL(em[i] ?? lMin)) : ctx.moveTo(xAt(i), yL(em[i] ?? lMin)));
+    ctx.lineTo(xAt(pts.length-1), pad.t+ph); ctx.lineTo(xAt(0), pad.t+ph); ctx.closePath(); ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = '#111827'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.beginPath();
+    pts.forEach((_, i) => i ? ctx.lineTo(xAt(i), yL(em[i] ?? lMin)) : ctx.moveTo(xAt(i), yL(em[i] ?? lMin)));
+    ctx.stroke();
+    // 呼吸点
+    const lx = xAt(pts.length-1), ly = yL(em[pts.length-1] ?? lMin);
+    const pulse = (Math.sin(performance.now() / 360) + 1) * 0.5;
+    ctx.beginPath(); ctx.arc(lx, ly, 4 + pulse * 6, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(37,99,235,${0.22 - pulse*0.18})`; ctx.fill();
+    ctx.beginPath(); ctx.arc(lx, ly, 3.2, 0, Math.PI*2);
+    ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#111827'; ctx.lineWidth = 1.8; ctx.stroke();
+  }
+  if (!hidden.has('s_lr')) {
+    ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 1.3; ctx.beginPath();
+    pts.forEach((p, i) => i ? ctx.lineTo(xAt(i), yR(p.lr || 0)) : ctx.moveTo(xAt(i), yR(p.lr || 0)));
+    ctx.stroke(); ctx.restore();
+  }
+  ctx.fillStyle = '#9ca3af'; ctx.font = '10px ui-monospace,monospace';
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + ph * i / 4 + 3.5;
+    ctx.textAlign = 'right'; ctx.fillText((lMax - (lMax-lMin)*i/4).toFixed(2), pad.l - 6, y);
+    ctx.textAlign = 'left'; ctx.fillText((lrMax * (1 - i/4)).toExponential(1), w - pad.r + 6, y);
+  }
+  ctx.textAlign = 'left'; ctx.fillText(pts[0].label || '', pad.l, h - 6);
+  ctx.textAlign = 'right'; ctx.fillText(pts[pts.length-1].label || '', w - pad.r, h - 6);
+  ctx.textAlign = 'left';
+  _gStep = { pts, em, xAt };
 }
 
-function bindChartHover(canvasId) {
-  const c = document.getElementById(canvasId);
-  if (!c) return;
-  c.addEventListener("mousemove", e => {
-    const meta = chartRegistry[canvasId];
-    if (!meta) return;
-    const pts0 = (meta.seriesList[0].data || []);
-    if (!pts0.length) return;
-    const rect = c.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const padL = 42, padR = 16, pw = rect.width - padL - padR;
-    const maxX = Math.max(...pts0.map(p => p.x), 1);
-    const estEpoch = maxX <= 1 ? 1 : Math.round(1 + Math.max(0, Math.min(1, (mx - padL) / pw)) * (maxX - 1));
-    renderRetinaChart(canvasId, meta.tooltipId, meta.seriesList, estEpoch);
+function drawAuc() {
+  const o = hiCanvas('cAuc', 240); if (!o) return;
+  const { ctx, w, h } = o;
+  const t = curTier(), eps = (state && state.tier_epochs && state.tier_epochs[t]) || [], base = V31_BASE[t];
+  setLegend('legAuc', [
+    { k: 'a_all', l: '全量', c: '#111827' },
+    { k: 'a_vid', l: '视频域', c: '#2563eb' },
+    { k: 'a_gen', l: '通用', c: '#60a5fa' },
+    { k: 'a_loss', l: 'Loss', c: '#94a3b8', dash: true },
+  ]);
+  const pad = { l: 44, r: 42, t: 16, b: 24 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+  ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) { const y = pad.t + ph * i / 4; ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke(); }
+  const maxEp = Math.max(eps.length, t === 'pro' ? 8 : (t === 'mid' ? 10 : 12));
+  const xAt = ep => maxEp <= 1 ? pad.l + pw/2 : pad.l + ((ep - 1)/(maxEp - 1))*pw;
 
-    const tt = document.getElementById(meta.tooltipId);
-    const lines = [`Epoch ${estEpoch}`];
-    meta.seriesList.forEach(s => {
-      const found = (s.data || []).find(p => p.x === estEpoch);
-      if (found && found.y != null) lines.push(`${s.name}: ${Number(found.y).toFixed(4)}`);
-    });
-    tt.textContent = lines.join("\n");
-    tt.style.whiteSpace = "pre";
-    tt.style.opacity = "1";
-    const left = Math.min(rect.width - 150, Math.max(8, mx + 12));
-    tt.style.left = left + "px";
-    tt.style.top = "10px";
-  });
-  c.addEventListener("mouseleave", () => {
-    const meta = chartRegistry[canvasId];
-    if (!meta) return;
-    document.getElementById(meta.tooltipId).style.opacity = "0";
-    renderRetinaChart(canvasId, meta.tooltipId, meta.seriesList, null);
-  });
-}
+  const vals = [base.auc_all];
+  eps.forEach(e => [e.auc_all, e.auc_video_v32, e.auc_general_v31].forEach(v => { if (v > 0) vals.push(v); }));
+  let aMin = Math.max(0.4, Math.min(...vals) - 0.04), aMax = Math.min(1, Math.max(...vals) + 0.015);
+  if (aMax - aMin < 0.08) aMin = Math.max(0.4, aMax - 0.08);
+  const yA = v => pad.t + (1 - (v - aMin)/(aMax - aMin))*ph;
 
-["cVision", "cAudio", "cText", "cFusion"].forEach(bindChartHover);
+  // v3.1 极淡灰虚线（文字放在线下方避开黑线重叠）
+  const by = yA(base.auc_all);
+  ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = '#d1d5db'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(pad.l, by); ctx.lineTo(w - pad.r, by); ctx.stroke(); ctx.restore();
+  ctx.fillStyle = '#9ca3af'; ctx.font = '10px ui-monospace,monospace'; ctx.textAlign = 'right';
+  ctx.fillText(`v3.1-${t} ${base.auc_all.toFixed(4)}`, w - pad.r - 4, Math.min(pad.t + ph - 4, by + 12));
+  ctx.textAlign = 'left';
 
-function updateStepper(d) {
-  const order = ["vision", "audio", "text", "fusion", "eval"];
-  const curIdx = d.status === "done" ? 5 : Math.max(0, order.indexOf(d.stage));
-  const h = d.history || {};
-  const bestOf = (arr, k, fn = Math.max) => {
-    const vals = (arr || []).map(x => x[k]).filter(v => v != null && isFinite(v));
-    return vals.length ? fn(...vals) : null;
-  };
+  if (!eps.length) {
+    ctx.fillStyle = '#9ca3af'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(`等待 v3.2-${t} 完成首个 Epoch（点击左侧 v3.2-pro 可回看教师曲线）`, pad.l + pw/2, pad.t + ph/2); ctx.textAlign = 'left';
+    _gAuc = null; return;
+  }
+  const lv = eps.map(e => e.loss).filter(v => v != null);
+  const lMin = lv.length ? Math.max(0, Math.min(...lv)*0.85) : 0, lMax = lv.length ? Math.max(lMin+0.2, Math.max(...lv)*1.12) : 2;
+  const yL = v => pad.t + (1 - (v - lMin)/(lMax - lMin))*ph;
 
-  order.forEach((st, idx) => {
-    const el = document.getElementById("st-" + st);
-    const sub = document.getElementById("st-" + st + "-sub");
-    el.className = "stage-node" + (idx < curIdx ? " completed" : (idx === curIdx && d.status !== "done" ? " active" : ""));
-    if (st === "vision") {
-      const b = bestOf(h.vision, "val_auc");
-      sub.textContent = b != null ? `Best AUC ${b.toFixed(4)}` : (idx === curIdx ? `Ep ${d.epoch}/${d.epoch_total}` : "待开始");
-    } else if (st === "audio") {
-      const b = bestOf(h.audio, "val_auc");
-      sub.textContent = b != null ? `Best AUC ${b.toFixed(4)}` : (idx === curIdx ? `Ep ${d.epoch}/${d.epoch_total}` : "待开始");
-    } else if (st === "text") {
-      const b = bestOf(h.text, "composite");
-      sub.textContent = b != null ? `Comp ${b.toFixed(4)}` : (idx === curIdx ? `Ep ${d.epoch}/${d.epoch_total}` : "待开始");
-    } else if (st === "fusion") {
-      const b = bestOf(h.fusion, "val_loss", Math.min);
-      sub.textContent = b != null ? `Min Loss ${b.toFixed(4)}` : (idx === curIdx ? `Ep ${d.epoch}/${d.epoch_total}` : "待开始");
-    } else {
-      sub.textContent = d.status === "done" ? "4 ONNX 校验通过" : (idx === curIdx ? "评测与导出中" : "待开始");
+  const line = (k, getter, c, dash=false, yF=yA, fill=false) => {
+    if (hidden.has(k)) return;
+    const ps = eps.map(e => ({ ep: e.epoch, v: getter(e) })).filter(p => p.v != null && (yF !== yA || p.v > 0));
+    if (!ps.length) return;
+    if (fill && ps.length >= 2) {
+      const g = ctx.createLinearGradient(0, pad.t, 0, pad.t + ph);
+      g.addColorStop(0, 'rgba(37,99,235,0.08)'); g.addColorStop(1, 'rgba(37,99,235,0)');
+      ctx.beginPath(); ps.forEach((p, i) => i ? ctx.lineTo(xAt(p.ep), yF(p.v)) : ctx.moveTo(xAt(p.ep), yF(p.v)));
+      ctx.lineTo(xAt(ps[ps.length-1].ep), pad.t+ph); ctx.lineTo(xAt(ps[0].ep), pad.t+ph); ctx.closePath(); ctx.fillStyle = g; ctx.fill();
     }
+    ctx.save(); if (dash) ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = c; ctx.lineWidth = dash ? 1.4 : 2; ctx.beginPath();
+    ps.forEach((p, i) => i ? ctx.lineTo(xAt(p.ep), yF(p.v)) : ctx.moveTo(xAt(p.ep), yF(p.v)));
+    ctx.stroke(); ctx.restore();
+    ps.forEach(p => {
+      ctx.beginPath(); ctx.arc(xAt(p.ep), yF(p.v), hoverEp === p.ep ? 4.5 : 2.6, 0, Math.PI*2);
+      ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 1.7; ctx.stroke();
+    });
+  };
+  line('a_loss', e => e.loss, '#94a3b8', true, yL);
+  line('a_gen',  e => e.auc_general_v31, '#60a5fa');
+  line('a_vid',  e => e.auc_video_v32, '#2563eb', false, yA, true);
+  line('a_all',  e => e.auc_all, '#111827');
+
+  if (hoverEp != null) {
+    ctx.save(); ctx.setLineDash([3,3]); ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(xAt(hoverEp), pad.t); ctx.lineTo(xAt(hoverEp), pad.t+ph); ctx.stroke(); ctx.restore();
+  }
+  ctx.fillStyle = '#9ca3af'; ctx.font = '10px ui-monospace,monospace';
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + ph*i/4 + 3.5;
+    ctx.textAlign = 'right'; ctx.fillText((aMax - (aMax-aMin)*i/4).toFixed(3), pad.l - 6, y);
+    ctx.textAlign = 'left'; ctx.fillText((lMax - (lMax-lMin)*i/4).toFixed(2), w - pad.r + 6, y);
+  }
+  ctx.textAlign = 'center';
+  for (let ep = 1; ep <= maxEp; ep++) { if (maxEp > 10 && ep % 2 === 0 && ep !== maxEp) continue; ctx.fillText('E'+ep, xAt(ep), h - 6); }
+  ctx.textAlign = 'left';
+  _gAuc = { eps, t, xAt };
+}
+
+function drawFpr() {
+  const o = hiCanvas('cFpr', 240); if (!o) return;
+  const { ctx, w, h } = o;
+  const t = curTier(), eps = (state && state.tier_epochs && state.tier_epochs[t]) || [];
+  setLegend('legFpr', [
+    { k: 'f_vid', l: '视频真误报', c: '#2563eb' },
+    { k: 'f_all', l: '全量真人', c: '#64748b' },
+    { k: 'f_ui',  l: 'UI/海报', c: '#10b981' },
+  ]);
+  const pad = { l: 44, r: 18, t: 16, b: 24 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+  const vals = [0.08]; eps.forEach(e => [e.real_video_fpr, e.real_fpr_alert, e.ui_poster_fpr].forEach(v => { if (v != null) vals.push(v); }));
+  const yMax = Math.min(1, Math.max(0.1, Math.max(...vals)*1.18));
+  const yF = v => pad.t + (1 - v/yMax)*ph;
+
+  // 淡冰绿 5% 安全走廊
+  const y5 = yF(0.05);
+  ctx.fillStyle = 'rgba(16,185,129,0.06)'; ctx.fillRect(pad.l, y5, pw, pad.t + ph - y5);
+  ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(16,185,129,0.6)'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(pad.l, y5); ctx.lineTo(w - pad.r, y5); ctx.stroke(); ctx.restore();
+  ctx.fillStyle = '#059669'; ctx.font = '10px sans-serif'; ctx.fillText('目标 ≤ 5%', pad.l + 5, Math.min(pad.t + ph - 5, y5 + 12));
+
+  ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) { const y = pad.t + ph*i/4; ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke(); }
+
+  const maxEp = Math.max(eps.length, t === 'pro' ? 8 : (t === 'mid' ? 10 : 12));
+  const xAt = ep => maxEp <= 1 ? pad.l + pw/2 : pad.l + ((ep - 1)/(maxEp - 1))*pw;
+  if (!eps.length) {
+    ctx.fillStyle = '#9ca3af'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(`等待 v3.2-${t} 完成首个 Epoch`, pad.l + pw/2, pad.t + ph/2); ctx.textAlign = 'left';
+    _gFpr = null; return;
+  }
+  const drawL = (k, getter, c, fill=false) => {
+    if (hidden.has(k)) return;
+    const ps = eps.map(e => ({ ep: e.epoch, v: getter(e) })).filter(p => p.v != null);
+    if (!ps.length) return;
+    if (fill && ps.length >= 2) {
+      const g = ctx.createLinearGradient(0, pad.t, 0, pad.t + ph);
+      g.addColorStop(0, 'rgba(37,99,235,0.10)'); g.addColorStop(1, 'rgba(37,99,235,0)');
+      ctx.beginPath(); ps.forEach((p, i) => i ? ctx.lineTo(xAt(p.ep), yF(p.v)) : ctx.moveTo(xAt(p.ep), yF(p.v)));
+      ctx.lineTo(xAt(ps[ps.length-1].ep), pad.t+ph); ctx.lineTo(xAt(ps[0].ep), pad.t+ph); ctx.closePath(); ctx.fillStyle = g; ctx.fill();
+    }
+    ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath();
+    ps.forEach((p, i) => i ? ctx.lineTo(xAt(p.ep), yF(p.v)) : ctx.moveTo(xAt(p.ep), yF(p.v)));
+    ctx.stroke();
+    ps.forEach(p => {
+      ctx.beginPath(); ctx.arc(xAt(p.ep), yF(p.v), hoverEp === p.ep ? 4.5 : 2.6, 0, Math.PI*2);
+      ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 1.7; ctx.stroke();
+    });
+  };
+  drawL('f_ui',  e => e.ui_poster_fpr, '#10b981');
+  drawL('f_all', e => e.real_fpr_alert, '#64748b');
+  drawL('f_vid', e => e.real_video_fpr, '#2563eb', true);
+
+  if (hoverEp != null) {
+    ctx.save(); ctx.setLineDash([3,3]); ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(xAt(hoverEp), pad.t); ctx.lineTo(xAt(hoverEp), pad.t+ph); ctx.stroke(); ctx.restore();
+  }
+  ctx.fillStyle = '#9ca3af'; ctx.font = '10px ui-monospace,monospace';
+  for (let i = 0; i <= 4; i++) {
+    ctx.textAlign = 'right'; ctx.fillText((yMax*(1-i/4)*100).toFixed(1)+'%', pad.l - 5, pad.t + ph*i/4 + 3.5);
+  }
+  ctx.textAlign = 'center';
+  for (let ep = 1; ep <= maxEp; ep++) { if (maxEp > 10 && ep % 2 === 0 && ep !== maxEp) continue; ctx.fillText('E'+ep, xAt(ep), h - 6); }
+  ctx.textAlign = 'left';
+  _gFpr = { eps, t, xAt };
+}
+
+function drawRadar() {
+  const o = hiCanvas('cRadar', 260); if (!o) return;
+  const { ctx, w, h } = o;
+  setLegend('legRadar', [
+    { k: 'r_pro', l: 'pro', c: '#111827' },
+    { k: 'r_mid', l: 'mid', c: '#2563eb' },
+    { k: 'r_lite', l: 'lite', c: '#60a5fa' },
+    { k: 'r_base', l: 'v3.1-mid', c: '#cbd5e1', dash: true },
+  ]);
+  const dims = ['全量 AUC', '视频 AUC', '通用场景', '视频真值率', '加工识别', '轻量紧凑'];
+  const cx = w/2, cy = h/2 + 4, R = Math.min(w, h) * 0.34;
+  const ang = i => -Math.PI/2 + Math.PI*2*i/dims.length;
+  for (let lv = 1; lv <= 4; lv++) {
+    ctx.beginPath();
+    dims.forEach((_, i) => { const x = cx + Math.cos(ang(i))*R*lv/4, y = cy + Math.sin(ang(i))*R*lv/4; i ? ctx.lineTo(x,y) : ctx.moveTo(x,y); });
+    ctx.closePath(); ctx.strokeStyle = '#eef2f6'; ctx.lineWidth = 1; ctx.stroke();
+  }
+  dims.forEach((lbl, i) => {
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ang(i))*R, cy + Math.sin(ang(i))*R);
+    ctx.strokeStyle = '#f1f5f9'; ctx.stroke();
+    ctx.fillStyle = '#6b7280'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(lbl, cx + Math.cos(ang(i))*(R+24), cy + Math.sin(ang(i))*(R+18) + 3);
+  });
+  const compact = mb => Math.max(0.15, Math.min(1, 1 - Math.log10(Math.max(5, mb)) / 2.6));
+  const best = t => {
+    const a = (state && state.tier_epochs && state.tier_epochs[t]) || [];
+    return a.length ? a.reduce((x, y) => (y.auc_all - 1.2*(y.real_video_fpr||0)) > (x.auc_all - 1.2*(x.real_video_fpr||0)) ? y : x, a[0]) : null;
+  };
+  const poly = (k, vals, c, fa, dash=false) => {
+    if (hidden.has(k) || !vals) return;
+    ctx.save(); ctx.beginPath();
+    vals.forEach((v, i) => { const nv = Math.max(0.05, Math.min(1, v)); const x = cx+Math.cos(ang(i))*R*nv, y = cy+Math.sin(ang(i))*R*nv; i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+    ctx.closePath();
+    if (!dash) { ctx.fillStyle = fa; ctx.fill(); }
+    if (dash) ctx.setLineDash([4,4]);
+    ctx.strokeStyle = c; ctx.lineWidth = dash ? 1.3 : 1.9; ctx.stroke(); ctx.restore();
+  };
+  poly('r_base', [0.997, 0.7088, 0.9827, 0.31, 0.8316, compact(41.79)], '#cbd5e1', '', true);
+  [['pro','#111827','rgba(17,24,39,0.06)',164.24], ['mid','#2563eb','rgba(37,99,235,0.10)',41.79], ['lite','#60a5fa','rgba(96,165,250,0.12)',13.62]].forEach(([t,c,fa,mb]) => {
+    const b = best(t); if (!b) return;
+    poly('r_'+t, [b.auc_all, b.auc_video_v32||0, b.auc_general_v31||0, 1-(b.real_video_fpr||0), b.d03_effect_acc||0, compact(mb)], c, fa);
+  });
+  ctx.textAlign = 'left';
+}
+
+function drawPareto() {
+  const o = hiCanvas('cPareto', 260); if (!o) return;
+  const { ctx, w, h } = o;
+  const pad = { l: 44, r: 22, t: 20, b: 30 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+  const logMin = Math.log10(6), logMax = Math.log10(260);
+  const xMB = mb => pad.l + ((Math.log10(Math.max(6, mb)) - logMin)/(logMax - logMin))*pw;
+  const yS = v => pad.t + (1 - (v - 0.50)/0.52)*ph;
+
+  ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 1;
+  [0.6, 0.7, 0.8, 0.9, 1.0].forEach(v => {
+    const y = yS(v); ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w-pad.r, y); ctx.stroke();
+    ctx.fillStyle = '#9ca3af'; ctx.font = '10px ui-monospace,monospace'; ctx.textAlign = 'right'; ctx.fillText(v.toFixed(1), pad.l-6, y+3);
+  });
+  [10, 20, 40, 80, 160].forEach(mb => {
+    const x = xMB(mb); ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t+ph); ctx.stroke();
+    ctx.fillStyle = '#9ca3af'; ctx.textAlign = 'center'; ctx.fillText(mb+'M', x, h-10);
+  });
+  ctx.textAlign = 'left';
+
+  const refs = [{ n:'v3.1-lite', mb:13.62, y:0.6334, r:7 }, { n:'v3.1-mid', mb:41.79, y:0.7088, r:11 }, { n:'v3.1-pro', mb:164.24, y:0.7683, r:15 }];
+  ctx.save(); ctx.setLineDash([4,4]); ctx.strokeStyle = '#d1d5db'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); refs.forEach((p,i) => i?ctx.lineTo(xMB(p.mb),yS(p.y)):ctx.moveTo(xMB(p.mb),yS(p.y))); ctx.stroke(); ctx.restore();
+  refs.forEach(p => {
+    const x = xMB(p.mb), y = yS(p.y);
+    ctx.beginPath(); ctx.arc(x, y, p.r, 0, Math.PI*2); ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.fillStyle = '#9ca3af'; ctx.font = '10px ui-monospace,monospace'; ctx.fillText(p.n, x+p.r+4, y+3);
+  });
+
+  const live = [];
+  [['lite',13.62,7,'#60a5fa'], ['mid',41.79,11,'#2563eb'], ['pro',164.24,15,'#111827']].forEach(([t,mb,r,c]) => {
+    const arr = (state && state.tier_epochs && state.tier_epochs[t]) || []; if (!arr.length) return;
+    const b = arr.reduce((x,y) => (y.auc_video_v32||0) > (x.auc_video_v32||0) ? y : x, arr[0]);
+    live.push({ n:`v3.2-${t}`, mb, y:b.auc_video_v32||0.5, r, c });
+  });
+  if (live.length >= 2) {
+    ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 1.6; ctx.beginPath();
+    live.forEach((p,i) => i?ctx.lineTo(xMB(p.mb),yS(p.y)):ctx.moveTo(xMB(p.mb),yS(p.y))); ctx.stroke();
+  }
+  live.forEach(p => {
+    const x = xMB(p.mb), y = yS(p.y);
+    ctx.beginPath(); ctx.arc(x, y, p.r, 0, Math.PI*2); ctx.fillStyle = p.c; ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#111827'; ctx.font = '600 10.5px ui-monospace,monospace';
+    ctx.fillText(`${p.n} ${p.y.toFixed(3)}`, x - p.r, y - p.r - 5);
   });
 }
 
-function renderKVTable(tableId, obj, highlightKeys = []) {
-  const tb = document.querySelector(`#${tableId} tbody`);
-  if (!obj || Object.keys(obj).length === 0) return;
-  tb.innerHTML = Object.entries(obj).map(([k, v]) => {
-    const hi = highlightKeys.some(hk => k.includes(hk)) ? ' class="highlight"' : "";
-    const txt = typeof v === "object" ? JSON.stringify(v) : v;
-    return `<tr${hi}><td class="key">${k}</td><td class="num">${txt}</td></tr>`;
-  }).join("");
+function renderCharts() { drawStep(); drawAuc(); drawFpr(); drawRadar(); drawPareto(); }
+
+// 鼠标联动
+document.getElementById('cStep').addEventListener('pointermove', e => {
+  if (!_gStep) return;
+  const mx = e.clientX - e.target.getBoundingClientRect().left;
+  let bi = 0, bd = 1e9;
+  _gStep.pts.forEach((_, i) => { const d = Math.abs(_gStep.xAt(i) - mx); if (d < bd) { bd = d; bi = i; } });
+  const p = _gStep.pts[bi];
+  showTT(e, p.label || `#${bi+1}`, [
+    { k: '原始 Loss', v: p.loss != null ? p.loss.toFixed(4) : '--', c: '#cbd5e1' },
+    { k: 'EMA Loss', v: _gStep.em[bi] != null ? _gStep.em[bi].toFixed(4) : '--', c: '#111827' },
+    { k: '学习率', v: p.lr != null ? p.lr.toExponential(2) : '--', c: '#2563eb' },
+    { k: '吞吐', v: p.speed ? p.speed.toFixed(1)+' img/s' : '--', c: '#60a5fa' },
+  ]);
+});
+document.getElementById('cStep').addEventListener('pointerleave', hideTT);
+
+function bindEp(id, gg) {
+  const el = document.getElementById(id);
+  el.addEventListener('pointermove', e => {
+    const g = gg(); if (!g || !g.eps.length) return;
+    const mx = e.clientX - el.getBoundingClientRect().left;
+    let best = g.eps[0], bd = 1e9;
+    g.eps.forEach(ep => { const d = Math.abs(g.xAt(ep.epoch) - mx); if (d < bd) { bd = d; best = ep; } });
+    if (hoverEp !== best.epoch) { hoverEp = best.epoch; drawAuc(); drawFpr(); }
+    showTT(e, `v3.2-${g.t} · Epoch ${best.epoch}`, [
+      { k: '全量 AUC', v: best.auc_all.toFixed(4), c: '#111827' },
+      { k: '视频域 AUC', v: (best.auc_video_v32||0).toFixed(4), c: '#2563eb' },
+      { k: '通用 AUC', v: (best.auc_general_v31||0).toFixed(4), c: '#60a5fa' },
+      { k: '视频真误报', v: ((best.real_video_fpr||0)*100).toFixed(2)+'%', c: '#2563eb' },
+      { k: '全量真人', v: ((best.real_fpr_alert||0)*100).toFixed(2)+'%', c: '#64748b' },
+      { k: 'UI/海报', v: ((best.ui_poster_fpr||0)*100).toFixed(2)+'%', c: '#10b981' },
+      { k: '加工准', v: ((best.d03_effect_acc||0)*100).toFixed(1)+'%', c: '#6b7280' },
+    ]);
+  });
+  el.addEventListener('pointerleave', () => { hoverEp = null; hideTT(); drawAuc(); drawFpr(); });
+}
+bindEp('cAuc', () => _gAuc); bindEp('cFpr', () => _gFpr);
+
+// =============================================================================
+// 5. 研判 / 红线 / 榜单 / 日志
+// =============================================================================
+function renderBrief(d) {
+  const act = d.active_tier || 'pro';
+  const totMap = { pro: 8, mid: 10, lite: 12 };
+  const nextMap = {
+    pro: '蒸馏 v3.2-mid（端侧主力 DINOv2-Small）',
+    mid: '蒸馏 v3.2-lite（极速 ConvNeXt-Atto）',
+    lite: '导出全三档 ONNX 并打包回拉',
+  };
+  const eps = (d.tier_epochs && d.tier_epochs[act]) || [];
+  const g = d.gpu || {};
+  const alerts = d.health_alerts || [];
+  const badAlert = alerts.find(a => a.level === 'bad');
+  const warnAlert = alerts.find(a => a.level === 'warn');
+
+  const badge = document.getElementById('briefBadge');
+  const hl = document.getElementById('briefHeadline');
+  if (d.status === 'done') {
+    badge.className = 'brief-badge good'; badge.textContent = '全部完成';
+    hl.innerHTML = '三档视觉模型均已训练完成并通过零 ConvInteger ONNX 门禁，可立即回拉验收。';
+  } else if (badAlert) {
+    badge.className = 'brief-badge bad'; badge.textContent = '需要关注';
+    hl.textContent = `${badAlert.tag}：${badAlert.msg}`;
+  } else if (eps.length) {
+    const first = eps[0], last = eps[eps.length - 1];
+    const fprDrop = ((first.real_video_fpr || 0) - (last.real_video_fpr || 0)) * 100;
+    const vidGain = (last.auc_video_v32 || 0) - (first.auc_video_v32 || 0);
+    const etaClock = d.eta_sec ? fmtClock(d.eta_sec) : '--:--';
+    badge.className = warnAlert ? 'brief-badge warn' : 'brief-badge good';
+    badge.textContent = warnAlert ? '轻度波动' : (last.real_video_fpr <= 0.05 ? '核心红线已达标' : '收敛良好');
+    hl.innerHTML = `正在训练 <strong>v3.2-${act}</strong>（Ep ${d.epoch||last.epoch}/${totMap[act]}）：视频真误报从 <strong>${((first.real_video_fpr||0)*100).toFixed(1)}%</strong> 降至 <strong>${((last.real_video_fpr||0)*100).toFixed(1)}%</strong>${fprDrop > 0 ? `（↓${fprDrop.toFixed(1)} pt）` : ''}，视频域 AUC ${vidGain >= 0 ? '升' : '变'}至 <strong>${(last.auc_video_v32||0).toFixed(3)}</strong>，预计 <strong>${etaClock}</strong> 全部完工。`;
+    document.getElementById('bfGain').textContent = `误报 ${fprDrop >= 0 ? '−' : '+'}${Math.abs(fprDrop).toFixed(1)}pt · AUC ${vidGain >= 0 ? '+' : ''}${vidGain.toFixed(3)}`;
+  } else {
+    badge.className = 'brief-badge'; badge.textContent = '首轮预热';
+    hl.innerHTML = `正在跑 <strong>v3.2-${act}</strong> 首轮（Batch ${d.step||0}/${d.step_total||0}），Loss <strong>${d.current_loss != null ? Number(d.current_loss).toFixed(3) : '--'}</strong>，首轮结束即给出视频误报基准。`;
+    document.getElementById('bfGain').textContent = '等待 Ep 1 汇总';
+  }
+
+  document.getElementById('bfStage').textContent = `v3.2-${act} · 第 ${d.epoch||0}/${totMap[act]} 轮（总进度 ${((d.overall_progress||0)*100).toFixed(1)}%）`;
+  document.getElementById('bfNext').textContent = nextMap[act] || '完成打包';
+  document.getElementById('bfHealth').textContent = badAlert
+    ? badAlert.tag
+    : (warnAlert ? warnAlert.tag : `正常 · GPU ${g.util_pct ?? '--'}% / ${g.temp_c ?? '--'}°C`);
+}
+
+function renderHealth(alerts) {
+  const list = (alerts && alerts.length) ? alerts : [{ level:'info', tag:'监测中', msg:'正在采集训练指标...' }];
+  const html = arr => arr.map(a => `<div class="alert-row"><span class="a-dot ${a.level}"></span><span><span class="a-tag">${esc(a.tag)}</span>${esc(a.msg)}</span></div>`).join('');
+  document.getElementById('healthMini').innerHTML = html(list.slice(0, 3));
+  document.getElementById('healthFull').innerHTML = html(list);
+}
+
+function renderRedlines(d) {
+  const t = curTier(), eps = (d.tier_epochs && d.tier_epochs[t]) || [], le = eps.length ? eps[eps.length-1] : null;
+  const specs = [
+    { n:'视频真误报', tgt:0.05, low:true, v:le?le.real_video_fpr:null, fmt:v=>(v*100).toFixed(2)+'%', tt:'≤ 5.0%', sc:0.25 },
+    { n:'视频域 AUC', tgt:0.90, low:false, v:le?le.auc_video_v32:null, fmt:v=>v.toFixed(4), tt:'≥ 0.900', sc:1 },
+    { n:'全量 AUC', tgt:0.985, low:false, v:le?le.auc_all:null, fmt:v=>v.toFixed(4), tt:'≥ 0.985', sc:1 },
+    { n:'通用大场景 AUC', tgt:0.94, low:false, v:le?le.auc_general_v31:null, fmt:v=>v.toFixed(4), tt:'≥ 0.940', sc:1 },
+    { n:'UI/海报误报', tgt:0.02, low:true, v:le?le.ui_poster_fpr:null, fmt:v=>(v*100).toFixed(2)+'%', tt:'≤ 2.0%', sc:0.10 },
+    { n:'D03 加工识别准', tgt:0.80, low:false, v:le?le.d03_effect_acc:null, fmt:v=>(v*100).toFixed(1)+'%', tt:'≥ 80%', sc:1 },
+  ];
+  let passCnt = 0;
+  document.getElementById('rlGrid').innerHTML = specs.map(s => {
+    let pass = false, pct = 0, st = '待首轮';
+    if (s.v != null && isFinite(s.v)) {
+      pass = s.low ? s.v <= s.tgt : s.v >= s.tgt;
+      if (pass) passCnt++;
+      pct = s.low ? Math.max(6, Math.min(100, (1 - s.v/s.sc)*100)) : Math.max(6, Math.min(100, s.v*100));
+      st = pass ? 'PASS' : `差 ${Math.abs((s.v - s.tgt)*100).toFixed(1)}pt`;
+    }
+    return `<div class="rl-item ${s.v==null?'':(pass?'pass':'miss')}">
+      <div class="rl-top"><span class="rl-title">${s.n}</span><span class="rl-state">${st}</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <span class="rl-val">${s.v==null?'—':s.fmt(s.v)}</span>
+        <span style="font-size:11px;color:var(--muted)">目标 ${s.tt}</span>
+      </div>
+      <div class="rl-bar"><div style="width:${pct}%"></div></div>
+    </div>`;
+  }).join('');
+  document.getElementById('sbPassCnt').textContent = le ? `${passCnt}/6` : '—';
+
+  const rows = [];
+  ['pro','mid','lite'].forEach(tk => ((d.tier_epochs && d.tier_epochs[tk]) || []).forEach(e => {
+    rows.push(`<tr><td class="col-name">v3.2-${tk}</td><td>${e.epoch}</td><td>${e.loss!=null?e.loss.toFixed(4):'—'}</td><td style="color:#111827;font-weight:650">${e.auc_all.toFixed(4)}</td><td>${(e.auc_general_v31||0).toFixed(4)}</td><td>${(e.auc_video_v32||0).toFixed(4)}</td><td style="color:${e.real_video_fpr<=0.05?'#059669':'#dc2626'};font-weight:600">${((e.real_video_fpr||0)*100).toFixed(2)}%</td><td>${((e.ui_poster_fpr||0)*100).toFixed(2)}%</td><td>${((e.d03_effect_acc||0)*100).toFixed(1)}%</td></tr>`);
+  }));
+  document.querySelector('#epTable tbody').innerHTML = rows.reverse().join('') || '<tr><td colspan="9" style="text-align:center;color:var(--muted)">暂无 Epoch 数据</td></tr>';
+}
+
+const BLIND = [
+  ['v1.0','早期初代','0.6143','0.904','0.1081','96.9%','0.7198','0.6747',true,'28.91 MB'],
+  ['v2.0','第二代基座','0.5973','0.653','0.0057','96.2%','0.7444','0.6826',true,'42.48 MB'],
+  ['v2.1.1','上线基线','0.5963','0.656','0.0112','74.9%','0.8356','0.5572',false,'11.07 MB'],
+  ['v3-lite','轻量蒸馏','0.5955','0.599','0.7926','0.5%','0.9923','0.9569',true,'34.62 MB'],
+  ['v3-pro','云端满血','0.7455','0.565','0.9559','0.1%','0.9909','0.9583',true,'299.55 MB'],
+  ['v3.1-lite','极速轻量','0.6334','0.625','0.9107','0.0%','0.9898','0.9401',true,'48.17 MB'],
+  ['v3.1-mid','旗舰主力','0.7088','0.066','0.9226','0.0%','0.9898','0.9401',true,'151.39 MB'],
+  ['v3.1-pro','云端教师','0.7683','0.049','0.9685','0.0%','0.9876','0.9657',true,'448.39 MB'],
+];
+document.querySelector('#tblBlind tbody').innerHTML = BLIND.map(r =>
+  `<tr><td class="col-name">${r[0]}</td><td style="font-family:var(--sans)">${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td><td>${r[6]}</td><td>${r[7]}</td><td>${r[8]?'<span class="tag-ok">PASS</span>':'<span class="tag-no">FAIL</span>'}</td><td>${r[9]}</td></tr>`
+).join('');
+
+function renderCompare(d) {
+  const rows = [];
+  ['pro','mid','lite'].forEach(t => {
+    const b = V31_BASE[t];
+    rows.push(`<tr><td class="col-name">v3.1-${t}</td><td style="font-family:var(--sans)">${b.backbone}</td><td>${b.params_m}M</td><td>${b.auc_all.toFixed(4)}</td><td>${b.auc_general_v31.toFixed(4)}</td><td>—</td><td><span class="tag-no">偏高</span></td><td>${(b.ui_poster_fpr*100).toFixed(1)}%</td><td>${(b.d03_effect_acc*100).toFixed(1)}%</td><td>${t==='lite'?'0.532':'0.350'}</td><td>${b.onnx_mb} MB</td></tr>`);
+    const eps = (d.tier_epochs && d.tier_epochs[t]) || [];
+    const best = eps.length ? eps.reduce((a,x) => x.auc_all-1.2*(x.real_video_fpr||0) > a.auc_all-1.2*(a.real_video_fpr||0) ? x : a, eps[0]) : null;
+    const onnx = (d.tier_onnx && d.tier_onnx[t]) || {}, cal = (d.tier_calib && d.tier_calib[t]) || {};
+    rows.push(`<tr style="background:#f8fbff"><td class="col-name">v3.2-${t}<span class="tag-live">LIVE</span></td><td style="font-family:var(--sans);color:var(--accent)">${b.backbone}</td><td>${b.params_m}M</td><td style="color:var(--text);font-weight:650">${best?best.auc_all.toFixed(4):'—'}</td><td>${best?(best.auc_general_v31||0).toFixed(4):'—'}</td><td style="color:var(--accent);font-weight:650">${best?(best.auc_video_v32||0).toFixed(4):'—'}</td><td style="color:${best&&best.real_video_fpr<=0.05?'#059669':'#dc2626'};font-weight:600">${best?((best.real_video_fpr||0)*100).toFixed(2)+'%':'—'}</td><td>${best?((best.ui_poster_fpr||0)*100).toFixed(2)+'%':'—'}</td><td>${best?((best.d03_effect_acc||0)*100).toFixed(1)+'%':'—'}</td><td>${cal.th_alert!=null?cal.th_alert.toFixed(3):'—'}</td><td>${onnx.fp16_mb?onnx.fp16_mb+' MB':(onnx.fp32_mb?onnx.fp32_mb+' MB':'—')}</td></tr>`);
+  });
+  document.querySelector('#tblCmp tbody').innerHTML = rows.join('');
+}
+
+function renderLogs(lines) {
+  document.getElementById('sbLogCnt').textContent = lines.length;
+  const fmt = arr => arr.map(line => {
+    let cls = '';
+    if (/ERR|FAIL|Exception|Traceback/i.test(line)) cls = 'err';
+    else if (/ONNX|ALL DONE|PASS/.test(line)) cls = 'ok';
+    else if (/\[Vis v3\.2-/.test(line)) cls = 'ep';
+    const m = line.match(/^(\[\d\d:\d\d:\d\d\])\s*(.*)$/);
+    return `<div class="ll ${cls}">${m ? `<span class="ll-ts">${esc(m[1])}</span>${esc(m[2])}` : esc(line)}</div>`;
+  }).join('') || '<div class="ll">暂无匹配日志</div>';
+
+  const mini = document.getElementById('logMini');
+  const full = document.getElementById('logFull');
+  mini.innerHTML = fmt(lines.slice(-18));
+  mini.scrollTop = mini.scrollHeight;
+
+  const q = (document.getElementById('logSearch').value || '').trim().toLowerCase();
+  const filt = lines.filter(l => {
+    if (logFilter === 'ep' && !/\[Vis v3\.2-|ONNX|ALL DONE/.test(l)) return false;
+    if (logFilter === 'warn' && !/WARN|ERR|FAIL|Exception|Traceback/i.test(l)) return false;
+    if (q && !l.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const atBot = full.scrollTop + full.clientHeight >= full.scrollHeight - 28;
+  full.innerHTML = fmt(filt);
+  if (!logPaused && atBot) full.scrollTop = full.scrollHeight;
+}
+
+// =============================================================================
+// 6. 轮询更新
+// =============================================================================
+let prevEp = { pro: 0, mid: 0, lite: 0 }, prevOnnx = new Set(), prevBest = 0;
+function setArc(id, pct) {
+  const el = document.getElementById(id); if (!el) return;
+  el.style.strokeDashoffset = (245.04 * (1 - Math.max(0, Math.min(1, pct)))).toFixed(2);
 }
 
 async function poll() {
+  const t0 = performance.now();
   try {
-    const r = await fetch("/api/status", { cache: "no-store" });
+    const r = await fetch('/api/status', { cache: 'no-store' });
     const d = await r.json();
+    state = d;
+    const rtt = Math.round(performance.now() - t0);
 
-    const st = d.status || "running";
-    const pill = document.getElementById("statusPill");
-    pill.textContent = st === "done" ? "训练已完成" : (st === "error" ? "异常中断" : "训练运行中");
-    pill.className = "pill " + st;
-    document.getElementById("pulseDot").className = "pulse-dot " + st;
-    document.getElementById("resumePill").textContent = d.resume_note ? `断点：${d.resume_note}` : "Epoch 级断点已启用";
-    document.getElementById("lastUpd").textContent = "上次同步：" + (d.updated_at || "--");
+    document.getElementById('sbRtt').textContent = rtt + 'ms';
+    const dot = document.getElementById('sbDot');
+    dot.className = 'sb-dot ' + (d.status === 'done' ? 'done' : (d.status === 'error' ? 'error' : 'live'));
+    document.getElementById('sbStatusTxt').textContent = d.status === 'done' ? '已完成' : (d.status === 'error' ? '异常' : '运行中');
+    document.getElementById('stageLine').textContent = d.stage_label || d.stage || '--';
+    document.getElementById('updatedLine').textContent = (d.updated_at || '').slice(-8);
 
-    if (d.public_url) {
-      cachedPublicUrl = d.public_url;
-      document.getElementById("copyUrlBtn").style.display = "inline-flex";
-    } else if (window.location.hostname.includes("trycloudflare.com")) {
-      cachedPublicUrl = window.location.href;
-      document.getElementById("copyUrlBtn").style.display = "inline-flex";
+    const prog = Math.min(100, Math.max(0, (d.overall_progress || 0) * 100));
+    document.getElementById('topLineFill').style.width = prog.toFixed(1) + '%';
+    odos.prog.setValue(prog.toFixed(1).padStart(4, '0'));
+    document.getElementById('kEpChip').textContent = `Ep ${d.epoch||0}/${d.epoch_total||0}`;
+    document.getElementById('kStepTxt').textContent = `Batch ${d.step||0}/${d.step_total||0}`;
+    document.getElementById('kTierTxt').textContent = d.active_tier || '--';
+
+    if (d.current_loss != null && isFinite(d.current_loss)) {
+      odos.loss.setValue(Math.min(9.999, Math.max(0, d.current_loss)).toFixed(3));
+    }
+    document.getElementById('kLrChip').textContent = d.current_lr != null ? Number(d.current_lr).toExponential(1) : '--';
+    if (d.loss_delta != null) {
+      const el = document.getElementById('kLossDelta');
+      el.textContent = `${d.loss_delta <= 0 ? '−' : '+'}${Math.abs(d.loss_delta).toFixed(3)}`;
+      el.style.color = d.loss_delta <= 0 ? '#059669' : '#dc2626';
+    }
+    const sm = String(d.iter_speed || '').match(/[\d.]+/);
+    if (sm) odos.speed.setValue(String(Math.min(999, Math.round(parseFloat(sm[0])))).padStart(3, '0'));
+    if (d.eta_sec != null && isFinite(d.eta_sec)) {
+      odos.eta.setValue(`${String(Math.min(99, Math.floor(d.eta_sec/60))).padStart(2,'0')}:${String(Math.floor(d.eta_sec%60)).padStart(2,'0')}`);
+      document.getElementById('kFinish').textContent = fmtClock(d.eta_sec);
+    }
+    document.getElementById('kElapsed').textContent = fmtSec(d.elapsed_sec);
+
+    const act = d.active_tier || 'pro', aEps = (d.tier_epochs && d.tier_epochs[act]) || [];
+    if (aEps.length) {
+      const best = aEps.reduce((a, b) => b.auc_all > a.auc_all ? b : a, aEps[0]);
+      const le = aEps[aEps.length - 1];
+      odos.auc.setValue(best.auc_all.toFixed(3), { extraSpins: best.auc_all > prevBest });
+      document.getElementById('kBestEp').textContent = `Ep ${best.epoch}`;
+      document.getElementById('kVidAuc').textContent = `vid ${(le.auc_video_v32||0).toFixed(3)}`;
+      if (best.auc_all > prevBest && prevBest > 0) {
+        const c = document.getElementById('cellAuc'); c.classList.remove('flash-good'); void c.offsetWidth; c.classList.add('flash-good');
+      }
+      prevBest = Math.max(prevBest, best.auc_all);
+      const fp = (le.real_video_fpr || 0) * 100;
+      odos.fpr.setValue(Math.min(99.9, fp).toFixed(1).padStart(4, '0'), { extraSpins: true });
+      odos.fpr.setTone(fp <= 5 ? 'emerald' : 'rose');
+      document.getElementById('kFprTag').textContent = fp <= 5 ? 'PASS' : '≤ 5%';
+      document.getElementById('kFprGap').textContent = fp <= 5 ? `余 ${(5-fp).toFixed(1)}%` : `差 ${(fp-5).toFixed(1)}%`;
     }
 
-    const pct = Math.min(100, Math.max(0, (d.overall_progress || 0) * 100));
-    document.getElementById("overallPct").textContent = pct.toFixed(1) + "%";
-    document.getElementById("overallBar").style.width = pct + "%";
-    document.getElementById("stepperTitle").textContent = d.stage_label || "三阶段训练流水线";
-    updateStepper(d);
+    const tot = { pro: 8, mid: 10, lite: 12 }, ts = d.tier_status || {};
+    ['pro','mid','lite'].forEach(t => {
+      const st = ts[t] || 'queued';
+      const node = document.getElementById('pn-'+t);
+      node.className = 'pipe-node ' + (st === 'running' ? 'running' : (st === 'done' ? 'done' : ''));
+      document.getElementById('ps-'+t).textContent = st === 'done' ? '已完成' : (st === 'running' ? '训练中' : '排队');
+      const srow = document.querySelector(`#sbTierList [data-pick="${t}"]`);
+      if (srow) srow.className = 'sb-tier-row ' + st + (tierMode === t ? ' selected' : '');
+      const eps = (d.tier_epochs && d.tier_epochs[t]) || [];
+      document.getElementById('sb-t-'+t).textContent = st === 'done' ? '完成' : (st === 'running' ? `E${d.epoch||1}/${tot[t]}` : '等待');
+      if (eps.length) {
+        const b = eps.reduce((a, x) => x.auc_all > a.auc_all ? x : a, eps[0]);
+        document.getElementById('pna-'+t).textContent = b.auc_all.toFixed(4);
+        document.getElementById('pnf-'+t).textContent = ((b.real_video_fpr||0)*100).toFixed(1)+'%';
+      }
+      const ox = (d.tier_onnx && d.tier_onnx[t]) || {};
+      const mb = t === 'lite' ? ox.fp32_mb : ox.fp16_mb;
+      if (mb) document.getElementById('pnm-'+t).textContent = mb + 'M';
+      let pct = st === 'done' ? 100 : (eps.length / tot[t]) * 100;
+      if (st === 'running' && d.step_total > 0) pct = ((Math.max(0,(d.epoch||1)-1) + d.step/d.step_total)/tot[t])*100;
+      document.getElementById('pnb-'+t).style.width = Math.min(100, pct).toFixed(1) + '%';
+      if (eps.length > (prevEp[t] || 0)) {
+        const ne = eps[eps.length-1];
+        if (prevEp[t] > 0) toast(`v3.2-${t} Epoch ${ne.epoch}`, `AUC ${ne.auc_all.toFixed(4)} · 视频误报 ${((ne.real_video_fpr||0)*100).toFixed(2)}%`, ne.real_video_fpr <= 0.05);
+        prevEp[t] = eps.length;
+      }
+      if (st === 'done' && !prevOnnx.has(t) && mb) { prevOnnx.add(t); toast(`v3.2-${t} ONNX 就绪`, `${mb} MB · 零 ConvInteger`, true); }
+    });
 
-    document.getElementById("kpiStage").textContent = (d.stage || "--").toUpperCase();
-    document.getElementById("kpiEpoch").textContent = `Epoch ${d.epoch || 0} / ${d.epoch_total || 0}`;
-    document.getElementById("stepRatio").textContent = `Batch ${d.step || 0}/${d.step_total || 0}`;
-
-    document.getElementById("kpiLoss").textContent = d.current_loss != null ? Number(d.current_loss).toFixed(4) : "--";
-    document.getElementById("kpiLr").textContent = `LR: ${d.current_lr != null ? Number(d.current_lr).toExponential(2) : "--"}`;
-    document.getElementById("kpiSpeed").textContent = d.iter_speed || "--";
+    const mR = ts.mid === 'running', lR = ts.lite === 'running';
+    document.getElementById('pl1').classList.toggle('pipe-dash', mR);
+    document.getElementById('pd1').setAttribute('opacity', mR ? '1' : '0');
+    document.getElementById('pl1').setAttribute('opacity', (mR || ts.mid === 'done') ? '1' : '0.2');
+    document.getElementById('pl2').classList.toggle('pipe-dash', lR);
+    document.getElementById('pd2').setAttribute('opacity', lR ? '1' : '0');
+    document.getElementById('pl2').setAttribute('opacity', (lR || ts.lite === 'done') ? '1' : '0.2');
 
     const g = d.gpu || {};
-    document.getElementById("kpiGpu").textContent = g.name ? g.name.replace("NVIDIA GeForce ", "") : "CPU";
-    document.getElementById("kpiTemp").textContent = g.temp_c != null ? `${g.temp_c}°C` : "--";
-    const memPct = g.mem_total_mb ? Math.min(100, (g.mem_used_mb / g.mem_total_mb) * 100) : 0;
-    const utilPct = g.util_pct != null ? Math.min(100, g.util_pct) : 0;
-    document.getElementById("memBar").style.width = memPct + "%";
-    document.getElementById("memTxt").textContent = g.mem_total_mb ? `${(g.mem_used_mb/1024).toFixed(1)}/${(g.mem_total_mb/1024).toFixed(0)}G` : "--";
-    document.getElementById("utilBar").style.width = utilPct + "%";
-    document.getElementById("utilTxt").textContent = g.util_pct != null ? `${g.util_pct}%` : "--";
-
-    document.getElementById("kpiElapsed").textContent = fmtSec(d.elapsed_sec);
-    document.getElementById("kpiEta").textContent = st === "done" ? "已完成全流程验收" : `预计剩余：${d.eta_sec != null ? fmtSec(d.eta_sec) : "计算中"}`;
-
-    const h = d.history || {};
-    const lastV = (h.vision || []).slice(-1)[0];
-    if (lastV) document.getElementById("badgeVision").textContent = `Val AUC ${lastV.val_auc.toFixed(4)}`;
-    renderRetinaChart("cVision", "ttVision", [
-      { name: "Val AUC", color: "#D97757", fill: "rgba(217,119,87,0.16)", data: (h.vision || []).map(x => ({ x: x.epoch, y: x.val_auc })) },
-      { name: "Val Acc", color: "#4C7A61", data: (h.vision || []).map(x => ({ x: x.epoch, y: x.val_acc })) },
-      { name: "Train Loss", color: "#847E73", dashed: true, data: (h.vision || []).map(x => ({ x: x.epoch, y: x.train_loss })) },
-    ]);
-
-    const lastA = (h.audio || []).slice(-1)[0];
-    if (lastA) document.getElementById("badgeAudio").textContent = `Val AUC ${lastA.val_auc.toFixed(4)}`;
-    renderRetinaChart("cAudio", "ttAudio", [
-      { name: "Val AUC", color: "#4C7A61", fill: "rgba(76,122,97,0.16)", data: (h.audio || []).map(x => ({ x: x.epoch, y: x.val_auc })) },
-      { name: "Val Acc", color: "#44627B", data: (h.audio || []).map(x => ({ x: x.epoch, y: x.val_acc })) },
-      { name: "Train Loss", color: "#847E73", dashed: true, data: (h.audio || []).map(x => ({ x: x.epoch, y: x.train_loss })) },
-    ]);
-
-    const lastT = (h.text || []).slice(-1)[0];
-    if (lastT) document.getElementById("badgeText").textContent = `Comp ${lastT.composite.toFixed(4)}`;
-    renderRetinaChart("cText", "ttText", [
-      { name: "Composite", color: "#44627B", fill: "rgba(68,98,123,0.16)", data: (h.text || []).map(x => ({ x: x.epoch, y: x.composite })) },
-      { name: "Risk AUC", color: "#D97757", data: (h.text || []).map(x => ({ x: x.epoch, y: x.risk_auc })) },
-      { name: "Scene Acc", color: "#4C7A61", data: (h.text || []).map(x => ({ x: x.epoch, y: x.scene_acc })) },
-    ]);
-
-    const lastF = (h.fusion || []).slice(-1)[0];
-    if (lastF) document.getElementById("badgeFusion").textContent = `Val Loss ${lastF.val_loss.toFixed(4)}`;
-    renderRetinaChart("cFusion", "ttFusion", [
-      { name: "Val Loss", color: "#D97757", fill: "rgba(217,119,87,0.16)", data: (h.fusion || []).map(x => ({ x: x.epoch, y: x.val_loss })) },
-      { name: "Train Loss", color: "#847E73", dashed: true, data: (h.fusion || []).map(x => ({ x: x.epoch, y: x.train_loss })) },
-    ]);
-
-    renderKVTable("cfgTable", d.config);
-    if (d.benchmarks && Object.keys(d.benchmarks).length > 0) {
-      renderKVTable("benchTable", d.benchmarks, ["M3 Gated", "Unseen"]);
+    if (g.name) {
+      const short = g.name.replace('NVIDIA GeForce ', '');
+      document.getElementById('sbGpuName').textContent = short;
+      document.getElementById('gpuShort').textContent = short;
+      const u = g.util_pct || 0, mp = g.mem_total_mb ? g.mem_used_mb/g.mem_total_mb : 0, tv = g.temp_c || 0;
+      setArc('arcUtil', u/100); document.getElementById('txtUtil').textContent = u+'%';
+      setArc('arcMem', mp); document.getElementById('txtMem').textContent = Math.round(mp*100)+'%';
+      document.getElementById('subMem').textContent = `${(g.mem_used_mb/1024).toFixed(1)}/${(g.mem_total_mb/1024).toFixed(0)}G`;
+      setArc('arcTemp', Math.min(1, tv/95)); document.getElementById('txtTemp').textContent = tv ? tv+'°' : '--°';
+      document.getElementById('arcTemp').style.stroke = tv >= 82 ? '#dc2626' : (tv >= 74 ? '#d97706' : '#10b981');
     }
 
-    const logBox = document.getElementById("logBox");
-    if (d.logs && d.logs.length > 0) {
-      logBox.textContent = d.logs.join("\n");
-      if (autoScroll) logBox.scrollTop = logBox.scrollHeight;
-    }
+    renderBrief(d);
+    renderHealth(d.health_alerts);
+    renderRedlines(d);
+    renderCompare(d);
+    renderLogs(d.logs || []);
+    renderCharts();
   } catch (e) {
-    document.getElementById("statusPill").textContent = "等待重连…";
+    document.getElementById('sbStatusTxt').textContent = '重连中';
+    document.getElementById('sbRtt').textContent = '离线';
   }
 }
 
-window.addEventListener("resize", () => poll());
+setInterval(() => { if (state && document.getElementById('view-live').classList.contains('active')) drawStep(); }, 220);
 poll();
-setInterval(poll, 3000);
+setInterval(poll, 1600);
 </script>
 </body>
 </html>

@@ -1,0 +1,17 @@
+{
+  "version": "v3.2-vision",
+  "created_at": "2026-12-19 12:32:14",
+  "bundle_path": "D:\\SilverEye-Workspace\\04_packed\\silvereye_v32_vision_bundle.tar",
+  "bundle_gb": 1.12,
+  "run_script": "D:\\SilverEye-Workspace\\04_packed\\run_v32_cloud.sh",
+  "file_count": 43998,
+  "missing_files": 0,
+  "vision_train_val_calib": 43956,
+  "privacy_excluded": [
+    "02_cleaned_v3/eco_val",
+    "blind_test",
+    "regression",
+    "audio",
+    "text"
+  ]
+}
