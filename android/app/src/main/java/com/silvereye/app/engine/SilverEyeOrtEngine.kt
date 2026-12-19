@@ -782,11 +782,26 @@ class SilverEyeOrtEngine(private val context: Context) {
             for (f in feats) if (d < f.size) acc += f[d]
             acc / feats.size
         }
-        val aggLogit = percentile(logits, 75f)
+        val rawAggLogit = percentile(logits, 75f)
         val (effId, effConf) = argmaxWithConf(averageProbs(effProbList))
         val (strId, _) = argmaxWithConf(averageProbs(strProbList))
         val effName = if (isAudioWaveformV3) AUDIO_EFFECT_CN.getOrElse(effId) { "无明显后期" } else "未支持(v2)"
         val strName = if (isAudioWaveformV3 && effId > 0) AUDIO_STRENGTH_CN.getOrElse(strId) { "" } else ""
+
+        // 强 BGM / 嘈杂环境声温和置信度保护：
+        // 当 Silero VAD 发现人声被明显掩蔽（活跃置信度偏低或人声占比低）且声学后期头提示 BGM/复合混音或低 SNR 时，
+        // 对正向可疑分做温和阻尼，抑制嘈杂真人短视频误报，同时对清晰 AI 配音（VAD 均分 >0.90）保持零衰减！
+        var aggLogit = rawAggLogit
+        if (isAudioWaveformV3 && aggLogit > 0f) {
+            val isBgmOrMix = (effId == 5 || effId == 10) && effConf >= 0.45f
+            val lowVadConf = prep.vadActiveMeanProb < 0.80f
+            val lowSnrSparse = prep.snrDb < 7.0f && prep.vadSpeechRatio < 0.55f
+            if (lowVadConf && (isBgmOrMix || lowSnrSparse)) {
+                aggLogit *= 0.62f
+            } else if (lowVadConf || (isBgmOrMix && prep.vadSpeechRatio < 0.62f)) {
+                aggLogit *= 0.78f
+            }
+        }
         return AudioResult(
             available = true,
             featA = meanFeat,

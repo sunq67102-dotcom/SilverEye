@@ -279,6 +279,8 @@ object SignalDsp {
         val speechRatio: Float = 0f,
         val snrDb: Float = 0f,
         val specBandwidthHz: Float = 0f,
+        val vadSpeechRatio: Float = 1.0f,
+        val vadActiveMeanProb: Float = 1.0f,
     )
 
     private fun percentile(arr: FloatArray, p: Float): Float {
@@ -454,32 +456,7 @@ object SignalDsp {
             (min(0.5f, max(0f, zcr)) / 0.5f).coerceIn(0f, 2f),
         )
 
-        val winSamples = 3 * TARGET_SR
-        val chunks = mutableListOf<FloatArray>()
-        if (trimmed.size <= winSamples) {
-            val padded = FloatArray(winSamples) { trimmed[it % trimmed.size] }
-            chunks.add(padded)
-        } else {
-            val nWin = min(maxWindows, max(1, ceil(trimmed.size.toDouble() / winSamples).toInt()))
-            for (wIdx in 0 until nWin) {
-                val st = if (nWin == 1) 0 else ((trimmed.size - winSamples).toLong() * wIdx / (nWin - 1)).toInt()
-                chunks.add(trimmed.copyOfRange(st, st + winSamples))
-            }
-        }
-
-        // 为 v3 波形声学分支生成严格对齐 Python fix_audio_length (RMS=0.08, clip[-1,1]) 的 3s 原始波形窗口
-        val rawWindows = chunks.map { ch ->
-            var sq = 0.0
-            for (v in ch) sq += v.toDouble() * v.toDouble()
-            val rms = sqrt(sq / ch.size + 1e-8).toFloat()
-            if (rms > 1e-4f) {
-                val g = 0.08f / rms
-                FloatArray(ch.size) { idx -> (ch[idx] * g).coerceIn(-1f, 1f) }
-            } else {
-                ch.copyOf()
-            }
-        }
-        val specs = if (computeMelSpecs) chunks.map { extractLogMelDelta3Ch(it) } else emptyList()
+        val (rawWindows, specs) = buildAudioWindows(trimmed, maxWindows = maxWindows, computeMelSpecs = computeMelSpecs)
         return VadPreparedAudio(
             hasVoice = true,
             trimmedPcm = trimmed,
@@ -492,6 +469,41 @@ object SignalDsp {
             snrDb = snrDb,
             specBandwidthHz = specBw,
         )
+    }
+
+    /**
+     * 将提纯后的人声 PCM 切分为最多 maxWindows 段 3s 窗口，并按 Python fix_audio_length 对齐做 RMS=0.08 归一化。
+     */
+    fun buildAudioWindows(
+        pcm: FloatArray,
+        maxWindows: Int = 4,
+        computeMelSpecs: Boolean = false,
+    ): Pair<List<FloatArray>, List<FloatArray>> {
+        val winSamples = 3 * TARGET_SR
+        val chunks = mutableListOf<FloatArray>()
+        if (pcm.size <= winSamples) {
+            val padded = FloatArray(winSamples) { pcm[it % pcm.size] }
+            chunks.add(padded)
+        } else {
+            val nWin = min(maxWindows, max(1, ceil(pcm.size.toDouble() / winSamples).toInt()))
+            for (wIdx in 0 until nWin) {
+                val st = if (nWin == 1) 0 else ((pcm.size - winSamples).toLong() * wIdx / (nWin - 1)).toInt()
+                chunks.add(pcm.copyOfRange(st, st + winSamples))
+            }
+        }
+        val rawWindows = chunks.map { ch ->
+            var sq = 0.0
+            for (v in ch) sq += v.toDouble() * v.toDouble()
+            val rms = sqrt(sq / ch.size + 1e-8).toFloat()
+            if (rms > 1e-4f) {
+                val g = 0.08f / rms
+                FloatArray(ch.size) { idx -> (ch[idx] * g).coerceIn(-1f, 1f) }
+            } else {
+                ch.copyOf()
+            }
+        }
+        val specs = if (computeMelSpecs) chunks.map { extractLogMelDelta3Ch(it) } else emptyList()
+        return Pair(rawWindows, specs)
     }
 
     /**

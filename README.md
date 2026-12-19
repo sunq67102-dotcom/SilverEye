@@ -1,19 +1,24 @@
 # 银龄慧眼（SilverEye）—— 面向老年群体的全离线多模态短视频 AI 合成鉴伪与风险提示系统
 
 <p align="center">
-  <strong>全离线端侧多模态 AI 合成鉴伪底模（<code>SilverEye-Base v2.1</code>） × 开源 OCR/ASR 全链路 Android 实时守护系统</strong>
+  <strong>全离线端侧多模态 AI 合成鉴伪底模（最新封版 <code>v3.2.1-mid-vad</code> / 历史轻量基线 <code>v2.1</code>） × 开源 OCR/ASR/Silero VAD 全链路 Android 实时守护系统</strong>
 </p>
 
 <p align="center">
-  <img alt="Params" src="https://img.shields.io/badge/Core_Params-10.587M-3E7B5E?style=flat-square" />
-  <img alt="INT8 Size" src="https://img.shields.io/badge/Core_INT8_ONNX-10.56_MB_(≤15MB)-3E5C76?style=flat-square" />
-  <img alt="Latency" src="https://img.shields.io/badge/SM8975_Live_Latency-64.3_ms-D97757?style=flat-square" />
-  <img alt="Text FPR" src="https://img.shields.io/badge/Normal_Text_FPR@0.80-0.00%25-3E7B5E?style=flat-square" />
+  <img alt="Latest Release" src="https://img.shields.io/badge/Latest_Release-v3.2.1--mid--vad-2563EB?style=flat-square" />
+  <img alt="Vision Realshot" src="https://img.shields.io/badge/13_Real_ShortVideo_ROI_FPR-0%2F13_(0%25)-3E7B5E?style=flat-square" />
+  <img alt="Audio BGM Guard" src="https://img.shields.io/badge/Real_Noise_/_BGM_FPR-0.0%25_/_4.2%25-3E7B5E?style=flat-square" />
+  <img alt="Blind Vision" src="https://img.shields.io/badge/v3.2--mid_Blind_AUC-0.7445_(FPR_0.5%25)-3E5C76?style=flat-square" />
   <img alt="Android 15/16" src="https://img.shields.io/badge/Android-16KB_Page_Aligned-6D5A87?style=flat-square" />
   <img alt="Privacy" src="https://img.shields.io/badge/Inference-100%25_Offline_On--Device-141413?style=flat-square" />
 </p>
 
-> **项目核心定位**：针对短视频平台中日益泛滥的“AI 换脸假医生 / AI 克隆配音带货 / 虚假健康养生与金融理财诈骗”，**银龄慧眼（SilverEye）** 构建了一套**完全在手机本地断网运行、严格保护隐私、可实时跨应用守护**的多模态 AI 合成鉴伪与适老化风险提示系统。项目贯通 **零泄露多模态数据集构建 → 三代通用轻量底模演进与独立打假审计 → 端侧量化与执行后端深度调优 → 跨应用实时守护工程落地** 完整闭环（预编译离线 APK 与 ONNX 模型包见 [Releases](https://github.com/sunq67102-dotcom/SilverEye/releases)）。
+> **最新正式版 [`v3.2.1-mid-vad`](https://github.com/sunq67102-dotcom/SilverEye/releases/tag/v3.2.1-mid-vad) 里程碑摘要**（详载 [docs/v32_vision_iteration_report.md](docs/v32_vision_iteration_report.md) 与 [reports/v32_comparison_board.md](reports/v32_comparison_board.md)）：
+> - **视觉 `v3.2-mid`（`DINOv2-Small FP16`, `41.79 MB`）**：消除 `v3.1` 视频帧单类捷径，13 张真实小红书/抖音短视频 ROI 误报从 **`9/13 (69%)` 清零至 `0/13 (0%)`**，`Blind Test (Tiny-GenImage)` AUC 跃升至 **`0.7445`（`FPR 0.5%`）**，单视频单主框优化显著压降推理耗时；
+> - **声学 `v3.1-mid`（`WavLM-6L MM8`, `76.60 MB`）+ `Silero VAD v5`（`2.14 MB`）**：端侧全子图零 `ConvInteger` 工业级人声门控与句间 BGM 空档剥离，未见真实环境音效误报从 **`87.5% → 0.0%`**，未见真实多流派音乐误报从 **`58.3% → 4.2%`**；
+> - **文本 `v3.1`（`MiniRBT-h256 INT8`, `25.98 MB`）**：架构级物理隔离双轨决策（音画真伪轨与涉老话术风险轨零串扰），21,128 词零碰撞 WordPiece + 7 类涉老骗局细分。
+
+> **项目核心定位**：针对短视频平台中日益泛滥的“AI 换脸假医生 / AI 克隆配音带货 / 虚假健康养生与金融理财诈骗”，**银龄慧眼（SilverEye）** 构建了一套**完全在手机本地断网运行、严格保护隐私、可实时跨应用守护**的多模态 AI 合成鉴伪与适老化风险提示系统。项目贯通 **零泄露多模态数据集构建 → 多代通用底模演进与独立打假审计 → 端侧量化与执行后端深度调优 → 跨应用实时守护工程落地** 完整闭环（预编译离线签名 Release APK 见 [Releases](https://github.com/sunq67102-dotcom/SilverEye/releases)）。
 
 ![三代底模全维度演进](docs/charts/01_evolution_auc_bars.png)
 

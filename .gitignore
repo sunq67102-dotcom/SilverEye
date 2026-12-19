@@ -56,3 +56,13 @@ desktop.ini
 /checkpoints/android_assets_v2_backup/
 reports/v3_cloud_*.log
 reports/v31_cloud_*.log
+reports/v31_live/
+reports/v32_live/
+reports/v32_live_proxy_cache.json
+/checkpoints/v32_runs/
+
+# Android 本地正式签名证书与密钥属性（绝不入库）
+*.jks
+*.keystore
+android/keystore.properties
+SHA256SUMS.txt

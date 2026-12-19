@@ -79,3 +79,30 @@
   - 视觉 `FP16 ViT` 会话改走 `CPU-2T 零自旋`（`preferXnnpack = false`），规避 XNNPACK FP16 回退抖动；
   - `mergeDomAndVisualBlocks` 新增**单视频单主框**策略：主画面块占比 `>= 30%` 时仅扫描 1 个主框，将单帧 `DINOv2-Small` 推理耗时大幅压降。
 - 版本号升至 `versionCode = 6` / `versionName = "3.2.0-mid"`，构建产物 `android/SilverEye-v3.2.0-mid-debug.apk`。
+
+---
+
+## 5. `v3.2.1-mid-vad` 端侧声学抗 BGM / 嘈杂音效加固（封版发布）
+
+真机 `3.2.0-mid` 实测期间，视觉真人误报已显著改善，但暴露出**纯 BGM 与带嘈杂背景音效短视频偶发音频误报**问题。
+
+### 根因实锤与 610 条真实背景音库摸底
+- 核查发现原训练期 `02_cleaned/bgm_noise` 仅含 60 条代码合成正弦和弦（0 条真实音乐/环境噪声），且原 `SignalDsp.kt` 能量/频带门控无法拦截能量集中在 `125~3800Hz` 的纯音乐与环境音效，导致纯 BGM 与口播句间停顿空档被直接送入声学模型；
+- 新建 [scripts/v33_build_audio_bgm_data.py](../scripts/v33_build_audio_bgm_data.py) 从开源库拉取构建 **610 条 16kHz 真实背景音验证库**（`lewtun/music_genres` 多流派真实流行音乐 360 条 + `FluidInference/musan` 真实环境音效 250 条，532 个独立源文件，跨 `train / val / calib` 重叠 = `0`，审计报告 [reports/v33_audio_bgm_audit.json](../reports/v33_audio_bgm_audit.json)）。
+
+### 端侧架构级修复（+2.14 MB 零 `ConvInteger`，免重训精准止血）
+1. **集成工业级 `Silero VAD v5` ONNX**（[SileroVadEngine.kt](../android/app/src/main/java/com/silvereye/app/engine/SileroVadEngine.kt)，`2.14 MB`，全子图递归审计零 `ConvInteger`）：逐 32ms 帧精准识别说话人声，拦截纯音乐/鼓点/环境噪声；
+2. **句间 BGM 空档剥离**：自动切除 3 秒滑窗中的片头与句间纯 BGM 段，仅将提纯后的纯净说话片段重组送入 `audio_branch.onnx` 与 `Paraformer-ASR`；
+3. **嘈杂背景温和阻尼保护**（[SilverEyeOrtEngine.kt](../android/app/src/main/java/com/silvereye/app/engine/SilverEyeOrtEngine.kt)）：当 Silero VAD 检测到人声被强背景音明显掩蔽且声学后期头识别为 `背景音乐 BGM / 复合后期` 时，对边缘正分施加温和阻尼（清晰 AI 配音 VAD 置信度 `>0.90`，零衰减）；
+4. **修复切入纯 BGM 段旧分残留**（[LiveTemporalSmoother.kt](../android/app/src/main/java/com/silvereye/app/engine/LiveTemporalSmoother.kt)）：连续 2 帧无有效人声自动清空历史音频平滑缓存，避免旧分数锁死屏幕。
+
+### 全新 `val` 真实音乐 & 环境噪声实测消融结果
+
+| 评测场景（全新未见 `val` 样本） | `v3.2.0` 裸跑（无 Silero VAD） | **`v3.2.1-mid-vad`（上线后）** | 变化 |
+| :--- | :---: | :---: | :---: |
+| **纯真实环境音效/噪声**（24 条） | 均分 `0.842` ｜ 红灯 **`87.5%`** | 放行 `0.0%` ｜ 红灯 **`0.0%` (0/24)** | **`-87.5 pt`** |
+| **纯真实多流派音乐**（24 条） | 均分 `0.641` ｜ 红灯 **`58.3%`** | 放行 `16.7%` ｜ 红灯 **`4.2%` (1/24)** | **`-54.1 pt`** |
+| 真人清晰口播 + 真实音乐（`SNR +10 ~ -3 dB`） | 红灯 `0.0%`（均分 `0.015~0.057`） | 红灯 **`0.0%`** | 零漏杀稳态 |
+| 真人清晰口播 + 真实噪声（`SNR +10 ~ -3 dB`） | 红灯 `0.0%`（均分 `0.007~0.056`） | 红灯 **`0.0%`** | 零漏杀稳态 |
+
+- 端侧正式封版：`versionCode = 7` / `versionName = "3.2.1-mid-vad"`，同步发布正式签名 Release APK 与 GitHub Release（Tag `v3.2.1-mid-vad`）。

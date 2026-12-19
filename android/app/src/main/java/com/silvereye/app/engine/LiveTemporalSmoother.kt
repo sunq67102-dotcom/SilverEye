@@ -36,6 +36,7 @@ class LiveTemporalSmoother(
     private var downgradeStreak = 0
     private var pendingTarget: VerdictLevel? = null
     private var textRiskStreak = 0
+    private var noAudioStreak = 0
 
     @Synchronized
     fun reset() {
@@ -49,6 +50,7 @@ class LiveTemporalSmoother(
         downgradeStreak = 0
         pendingTarget = null
         textRiskStreak = 0
+        noAudioStreak = 0
     }
 
     @Synchronized
@@ -61,7 +63,17 @@ class LiveTemporalSmoother(
         val vRaw = raw.visionProbGated
         val aRaw = raw.audioProbGated
         if (vRaw != null) pushWindow(vHist, vRaw)
-        if (aRaw != null) pushWindow(aHist, aRaw)
+        if (aRaw != null) {
+            noAudioStreak = 0
+            pushWindow(aHist, aRaw)
+        } else {
+            // 连续 2 帧无有效人声（如切入纯 BGM/静音段）立即清空旧音频缓存，防止旧高分残留锁死显示
+            noAudioStreak++
+            if (noAudioStreak >= 2) {
+                aHist.clear()
+                emaA = null
+            }
+        }
 
         // 稳帧预热期：前 2~3 帧仅收集样本不急着给出结论，彻底杜绝滑屏残影、片头黑场与低码率首帧锁死后续数秒评分！
         val warmupReady = frameCount >= warmupMinFrames || (frameCount >= 2 && aRaw != null)
