@@ -1,7 +1,8 @@
 <resources>
     <style name="Theme.SilverEye" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:statusBarColor">#F4F1EA</item>
-        <item name="android:navigationBarColor">#F4F1EA</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">#F4F6FA</item>
     </style>
 </resources>

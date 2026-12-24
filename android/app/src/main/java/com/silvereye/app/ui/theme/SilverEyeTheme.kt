@@ -1,7 +1,7 @@
 package com.silvereye.app.ui.theme
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -9,78 +9,113 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import io.github.neoruaa.glasmio.core.GlasmioTheme
 
 /**
- * Anthropic Editorial 暖纸适老设计系统：
- * 温润暖宣纸底色降低长辈长时间阅读眩光，高对比度墨黑文字与陶土橙/鼠尾草绿/绛红语义色一目了然。
+ * 银龄慧眼「白 · 灰 · 清透科技蓝」现代平铺内容设计系统：
+ * - 内容层保持极简、纯平、高可读性的白灰蓝排版，绝不滥用花哨底纹与背景模糊；
+ * - 液态玻璃严格限定于悬浮交互层（顶栏操作胶囊、底栏 Dock、悬浮主按钮、视频浮层），
+ *   以此凸显光学折射交互层的层次职能，同时兼顾长辈清晰阅读。
  */
 object SilverEyeColors {
-    val CanvasWarm = Color(0xFFF4F1EA)
-    val SurfaceIvory = Color(0xFFFCFBF8)
-    val SubtleSand = Color(0xFFEDE8DC)
-    val BorderHairline = Color(0xFFE2DDD0)
-    val BorderStrong = Color(0xFFCFC8B8)
+    // 平铺内容画布与纯平面层
+    val Canvas = Color(0xFFF3F5F9)
+    val SurfacePure = Color(0xFFFFFFFF)
+    val SurfaceSubtle = Color(0xFFEDF1F7)
+    val SurfaceMuted = Color(0xFFE6ECF4)
+    val Hairline = Color(0xFFE3E8F1)
+    val Outline = Color(0xFFCFD8E6)
 
-    val InkPrimary = Color(0xFF141413)
-    val InkSecondary = Color(0xFF534F47)
-    val InkMuted = Color(0xFF847E73)
+    // 高对比度中性灰阶文字
+    val InkPrimary = Color(0xFF0F172A)
+    val InkSecondary = Color(0xFF475569)
+    val InkMuted = Color(0xFF8391A6)
 
-    val Terracotta = Color(0xFFD97757)
-    val TerracottaDeep = Color(0xFFB8593B)
-    val TerracottaSoft = Color(0xFFFDF3EE)
+    // 清透科技蓝主色调（爽朗通透、现代可信）
+    val TechBlue = Color(0xFF007AFF)
+    val TechBlueDeep = Color(0xFF005ED6)
+    val TechBlueBright = Color(0xFF369BFF)
+    val TechBlueSoft = Color(0xFFEBF4FF)
+    val TechBlueTint = Color(0x1F007AFF)
 
-    val Sage = Color(0xFF4C7A61)
-    val SageSoft = Color(0xFFF1F7F4)
+    // 克制的语义状态色（仅用于风险等级胶囊与安全指示点）
+    val SafeGreen = Color(0xFF16A34A)
+    val SafeGreenSoft = Color(0xFFECFDF3)
 
-    val Crimson = Color(0xFFB84A39)
-    val CrimsonSoft = Color(0xFFFDF2F0)
+    val WarnAmber = Color(0xFFD97706)
+    val WarnAmberSoft = Color(0xFFFFF7EB)
 
-    val Slate = Color(0xFF44627B)
-    val SlateSoft = Color(0xFFEEF3F7)
+    val AlertRed = Color(0xFFE11D48)
+    val AlertRedSoft = Color(0xFFFFF1F4)
+
+    // 沉浸深色视频页覆层色阶
+    val VideoBackdrop = Color(0xFF070A10)
+    val VideoSurface = Color(0xFF121824)
 }
 
-private val SilverEyeColorScheme = lightColorScheme(
-    primary = SilverEyeColors.Terracotta,
+private val SilverEyeLightColorScheme = lightColorScheme(
+    primary = SilverEyeColors.TechBlue,
     onPrimary = Color.White,
-    primaryContainer = SilverEyeColors.TerracottaSoft,
-    onPrimaryContainer = SilverEyeColors.TerracottaDeep,
-    secondary = SilverEyeColors.Sage,
+    primaryContainer = SilverEyeColors.TechBlueSoft,
+    onPrimaryContainer = SilverEyeColors.TechBlueDeep,
+    secondary = SilverEyeColors.InkSecondary,
     onSecondary = Color.White,
-    secondaryContainer = SilverEyeColors.SageSoft,
-    onSecondaryContainer = SilverEyeColors.Sage,
-    error = SilverEyeColors.Crimson,
+    secondaryContainer = SilverEyeColors.SurfaceSubtle,
+    onSecondaryContainer = SilverEyeColors.InkPrimary,
+    error = SilverEyeColors.AlertRed,
     onError = Color.White,
-    errorContainer = SilverEyeColors.CrimsonSoft,
-    onErrorContainer = SilverEyeColors.Crimson,
-    background = SilverEyeColors.CanvasWarm,
+    errorContainer = SilverEyeColors.AlertRedSoft,
+    onErrorContainer = SilverEyeColors.AlertRed,
+    background = SilverEyeColors.Canvas,
     onBackground = SilverEyeColors.InkPrimary,
-    surface = SilverEyeColors.SurfaceIvory,
+    surface = SilverEyeColors.SurfacePure,
     onSurface = SilverEyeColors.InkPrimary,
-    surfaceVariant = SilverEyeColors.SubtleSand,
+    surfaceVariant = SilverEyeColors.SurfaceSubtle,
     onSurfaceVariant = SilverEyeColors.InkSecondary,
-    outline = SilverEyeColors.BorderStrong,
-    outlineVariant = SilverEyeColors.BorderHairline,
+    outline = SilverEyeColors.Outline,
+    outlineVariant = SilverEyeColors.Hairline,
+)
+
+private val SilverEyeDarkColorScheme = darkColorScheme(
+    primary = SilverEyeColors.TechBlueBright,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFF0E2A4A),
+    onPrimaryContainer = Color(0xFFCAE3FF),
+    secondary = Color(0xFF94A3B8),
+    onSecondary = Color(0xFF0F172A),
+    error = Color(0xFFFF5C7C),
+    onError = Color.White,
+    background = SilverEyeColors.VideoBackdrop,
+    onBackground = Color(0xFFF8FAFC),
+    surface = SilverEyeColors.VideoSurface,
+    onSurface = Color(0xFFF8FAFC),
+    surfaceVariant = Color(0xFF1B2434),
+    onSurfaceVariant = Color(0xFFCBD5E1),
+    outline = Color(0xFF334155),
+    outlineVariant = Color(0xFF1E293B),
 )
 
 private val SilverEyeTypography = Typography(
-    // 绝不在此写死 color，交由 MaterialTheme LocalContentColor 与 Button contentColor 自动控制，彻底杜绝黑底黑字！
     headlineMedium = TextStyle(
-        fontFamily = FontFamily.Serif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 24.sp,
-        lineHeight = 32.sp,
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Bold,
+        fontSize = 26.sp,
+        lineHeight = 33.sp,
+        letterSpacing = (-0.4).sp,
     ),
     titleLarge = TextStyle(
-        fontFamily = FontFamily.Serif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 20.sp,
-        lineHeight = 27.sp,
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Bold,
+        fontSize = 21.sp,
+        lineHeight = 28.sp,
+        letterSpacing = (-0.25).sp,
     ),
     titleMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
         lineHeight = 22.sp,
+        letterSpacing = (-0.1).sp,
     ),
     bodyLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -109,9 +144,13 @@ private val SilverEyeTypography = Typography(
 )
 
 @Composable
-fun SilverEyeTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = SilverEyeColorScheme,
+fun SilverEyeTheme(
+    isDark: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    GlasmioTheme(
+        isDark = isDark,
+        colorScheme = if (isDark) SilverEyeDarkColorScheme else SilverEyeLightColorScheme,
         typography = SilverEyeTypography,
         content = content,
     )

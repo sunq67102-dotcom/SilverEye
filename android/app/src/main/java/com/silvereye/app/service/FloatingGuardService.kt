@@ -1,7 +1,9 @@
 package com.silvereye.app.service
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.Dialog
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -13,7 +15,6 @@ import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -30,18 +31,21 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.speech.tts.TextToSpeech
 import android.util.DisplayMetrics
 import android.util.Log
-import android.util.TypedValue
+import android.view.ContextThemeWrapper
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
+import android.view.Window
 import android.view.WindowManager
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
+import android.view.animation.DecelerateInterpolator
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.ComposeView
 import androidx.core.app.NotificationCompat
+import com.silvereye.app.R
 import com.silvereye.app.MainActivity
 import com.silvereye.app.SilverEyeApplication
 import com.silvereye.app.config.AppMode
@@ -109,24 +113,23 @@ class FloatingGuardService : Service() {
 
     private var windowManager: WindowManager? = null
     private var devOverlayView: DevElementOverlayView? = null
-    private var rootContainer: LinearLayout? = null
-    private var miniPill: LinearLayout? = null
-    private var miniDot: TextView? = null
-    private var miniText: TextView? = null
-    private var miniArrow: TextView? = null
-
-    private var expandedPanel: LinearLayout? = null
-    private var panelHeaderTitle: TextView? = null
-    private var panelBodyPrimary: TextView? = null
-    private var panelBodyMetrics: TextView? = null
-    private var panelBodyTexts: TextView? = null
-    private var panelBtnSpeak: TextView? = null
-    private var panelBtnActionRow: LinearLayout? = null
+    private var overlayLifecycleOwner: OverlayWindowLifecycleOwner? = null
+    private var overlayDialog: Dialog? = null
+    private var overlayGlassBgDrawable: GradientDrawable? = null
+    private var dismissOverlayView: ComposeView? = null
+    private val overlayUiState = MutableStateFlow(OverlayUiState())
 
     private var overlayParams: WindowManager.LayoutParams? = null
+    private var morphAnimator: ValueAnimator? = null
+    private var snapAnimator: ValueAnimator? = null
+    private var hideDismissRunnable: Runnable? = null
+    private var wakeLock: PowerManager.WakeLock? = null
     private var isExpanded: Boolean = false
-    private var dockedRight: Boolean = false
+    @Volatile private var expandedByUser: Boolean = false
+    @Volatile private var lastOverlayMorphAtMs: Long = 0L
+    private var dockedRight: Boolean = true
     private var screenWidthPx: Int = 1080
+    private var screenHeightPx: Int = 2400
     private var statusBarHeightPx: Int = 96
 
     private var mediaProjection: MediaProjection? = null
@@ -147,11 +150,33 @@ class FloatingGuardService : Service() {
         super.onCreate()
         createNotificationChannel()
         statusBarHeightPx = resolveStatusBarHeight()
-        tts = TextToSpeech(this) { status ->
+        initTtsEngine()
+    }
+
+    private fun initTtsEngine() {
+        runCatching { tts?.stop(); tts?.shutdown() }
+        ttsReady = false
+        tts = TextToSpeech(applicationContext) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                tts?.language = Locale.SIMPLIFIED_CHINESE
+                val engine = tts ?: return@TextToSpeech
+                val candidates = listOf(Locale.SIMPLIFIED_CHINESE, Locale.CHINESE, Locale.getDefault())
+                for (loc in candidates) {
+                    val res = engine.setLanguage(loc)
+                    if (res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED) {
+                        break
+                    }
+                }
+                engine.setSpeechRate(0.95f)
                 ttsReady = true
             }
+        }
+    }
+
+    private fun speakText(text: String, utteranceId: String = "se_overlay") {
+        if (ttsReady && tts != null) {
+            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        } else {
+            initTtsEngine()
         }
     }
 
@@ -196,12 +221,13 @@ class FloatingGuardService : Service() {
         }
 
         showFloatingOverlay()
+        acquireKeepAliveWakeLock()
         _running.value = true
         watchSettingsChanges()
         startContinuousAudioCapture()
         startRealTimeElementTrackers()
         startMonitorLoop()
-        return START_NOT_STICKY
+        return START_REDELIVER_INTENT
     }
 
     private fun setupProjection(resultCode: Int, data: Intent): Boolean {
@@ -226,6 +252,7 @@ class FloatingGuardService : Service() {
             @Suppress("DEPRECATION")
             (getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(dm)
             screenWidthPx = dm.widthPixels.coerceAtLeast(720)
+            screenHeightPx = dm.heightPixels.coerceAtLeast(1280)
 
             val scale = (540f / max(1, dm.widthPixels)).coerceAtMost(1.0f)
             val capW = max(320, (dm.widthPixels * scale).toInt() and 0xFFFE)
@@ -491,6 +518,7 @@ class FloatingGuardService : Service() {
                     } else {
                         renderOverlayForState(rep, isDev)
                     }
+                    syncOverlayWindowAppearance(isDev = isDev, expanded = isExpanded, animate = false)
                 }
             }
         }
@@ -513,14 +541,15 @@ class FloatingGuardService : Service() {
                 if (isInNonMediaStandby || SilverEyeAccessibilityService.snapshot.value.isNonMediaUiPage) {
                     withContext(Dispatchers.Main) {
                         devOverlayView?.clearBoxes()
+                        devOverlayView?.visibility = View.GONE
                     }
                     return@collect
                 }
                 val updatedAlerts = app.coordinator.elementTracker.onDomBoxesUpdated(domBoxes)
                 val thHigh = app.coordinator.ortEngine.calibration.th_m3_v
                 withContext(Dispatchers.Main) {
-                    devOverlayView?.visibility = View.VISIBLE
                     devOverlayView?.updateBoxes(updatedAlerts, thHigh, 0.50f)
+                    devOverlayView?.visibility = if (updatedAlerts.isNotEmpty()) View.VISIBLE else View.GONE
                 }
             }
         }
@@ -541,8 +570,8 @@ class FloatingGuardService : Service() {
                 if (shiftedAlerts != null) {
                     val thHigh = app.coordinator.ortEngine.calibration.th_m3_v
                     withContext(Dispatchers.Main) {
-                        devOverlayView?.visibility = View.VISIBLE
                         devOverlayView?.updateBoxes(shiftedAlerts, thHigh, 0.50f)
+                        devOverlayView?.visibility = if (shiftedAlerts.isNotEmpty()) View.VISIBLE else View.GONE
                     }
                 }
             }
@@ -553,15 +582,22 @@ class FloatingGuardService : Service() {
         monitorJob?.cancel()
         val app = application as SilverEyeApplication
         monitorJob = scope.launch {
-            // 先预热模型并在悬浮窗告知进度
+            // 先预热模型并同步悬浮状态
             withContext(Dispatchers.Main) {
-                setMiniStatus("#D97757", "加载模型中…", darkStyle = app.settingsRepo.state.value.appMode == AppMode.DEVELOPER)
+                overlayUiState.value = overlayUiState.value.copy(
+                    isDev = app.settingsRepo.state.value.appMode == AppMode.DEVELOPER,
+                    isStandby = false,
+                    report = null,
+                )
             }
             runCatching { app.coordinator.warmupModels() }
                 .onFailure { e ->
                     Log.e(TAG, "warmupModels failed", e)
                     withContext(Dispatchers.Main) {
-                        setMiniStatus("#B85042", "模型加载失败", darkStyle = app.settingsRepo.state.value.appMode == AppMode.DEVELOPER)
+                        overlayUiState.value = overlayUiState.value.copy(
+                            isStandby = true,
+                            standbyReason = "模型加载异常",
+                        )
                     }
                 }
 
@@ -588,7 +624,7 @@ class FloatingGuardService : Service() {
                         lastSceneSignature = null
                     }
                     withContext(Dispatchers.Main) {
-                        renderStandbyOverlay(reasonLabel, isDev)
+                        renderStandbyOverlay(reasonLabel, isDev, enteringStandby = enteringStandby)
                     }
                     delay(450L)
                     continue
@@ -614,11 +650,14 @@ class FloatingGuardService : Service() {
                     val nowSw = System.currentTimeMillis()
                     videoSwitchedAtMs = nowSw
                     settleUntilMs = nowSw + 420L
-                    val reason = a11y.lastSwitchReason.ifBlank { "切屏" }
                     withContext(Dispatchers.Main) {
                         devOverlayView?.clearBoxes()
-                        if (!isDev && isExpanded) toggleExpanded(false)
-                        setMiniStatus("#64748B", if (isDev) "采样稳帧中 · ${reason}" else "采样分析中…", darkStyle = isDev)
+                        if (!isDev && isExpanded && !expandedByUser) toggleExpanded(false, byUser = false)
+                        overlayUiState.value = overlayUiState.value.copy(
+                            isDev = isDev,
+                            isStandby = false,
+                            report = null,
+                        )
                     }
                     delay(180L)
                     continue
@@ -636,7 +675,8 @@ class FloatingGuardService : Service() {
                     val sig = VisionQuality.computeFrameSignature(bmp)
                     val sceneDiff = VisionQuality.signatureDiff(lastSceneSignature, sig)
                     val isMultiFeed = a11y.mediaElements.size >= 2
-                    if (!isMultiFeed && lastSceneSignature != null && sceneDiff > 0.25f) {
+                    val justMorphedOverlay = (System.currentTimeMillis() - lastOverlayMorphAtMs) < 900L
+                    if (!isMultiFeed && !justMorphedOverlay && lastSceneSignature != null && sceneDiff > 0.25f) {
                         currentVideoKey += 1L
                         audioRouteResetToken += 1L
                         app.coordinator.resetLiveContext()
@@ -649,8 +689,12 @@ class FloatingGuardService : Service() {
                         bmp.recycle()
                         withContext(Dispatchers.Main) {
                             devOverlayView?.clearBoxes()
-                            if (!isDev && isExpanded) toggleExpanded(false)
-                            setMiniStatus("#64748B", if (isDev) "采样稳帧中 · 切画" else "采样分析中…", darkStyle = isDev)
+                            if (!isDev && isExpanded && !expandedByUser) toggleExpanded(false, byUser = false)
+                            overlayUiState.value = overlayUiState.value.copy(
+                                isDev = isDev,
+                                isStandby = false,
+                                report = null,
+                            )
                         }
                         delay(180L)
                         continue
@@ -691,9 +735,9 @@ class FloatingGuardService : Service() {
                             val isRisk = report.verdict.level == VerdictLevel.HIGH || report.verdict.level == VerdictLevel.MEDIUM
                             if (!isDev && isRisk && (!settings.alertOncePerVideo || lastAlertVideoKey != currentVideoKey)) {
                                 lastAlertVideoKey = currentVideoKey
-                                toggleExpanded(true)
-                                if (report.verdict.level == VerdictLevel.HIGH && settings.ttsAutoReadHighRisk && ttsReady) {
-                                    tts?.speak(report.verdict.headline, TextToSpeech.QUEUE_FLUSH, null, "se_alert")
+                                if (!isExpanded) toggleExpanded(true, byUser = false)
+                                if (report.verdict.level == VerdictLevel.HIGH && settings.ttsAutoReadHighRisk) {
+                                    speakText(report.verdict.headline, "se_alert")
                                 }
                             }
                         }
@@ -707,246 +751,201 @@ class FloatingGuardService : Service() {
     }
 
     /** 命中非媒体纯 UI 页面时的静默待机态渲染：清空全部红框，胶囊柔和提示已暂停。 */
-    private fun renderStandbyOverlay(reason: String, isDev: Boolean) {
-        if (rootContainer == null) return
+    private fun renderStandbyOverlay(reason: String, isDev: Boolean, enteringStandby: Boolean = false) {
+        if (overlayDialog == null) return
         devOverlayView?.clearBoxes()
         devOverlayView?.visibility = View.GONE
-        if (!isDev && isExpanded) toggleExpanded(false)
-        setMiniStatus(
-            dotHex = "#847E73",
-            label = if (isDev) "待机 · $reason · 画-- 音--" else "静默待机 · $reason",
-            darkStyle = isDev,
-        )
-        panelHeaderTitle?.text = if (isDev) "SilverEye · 非媒体页待机" else "🛡 银龄慧眼 · 静默待机"
-        panelBodyPrimary?.apply {
-            text = "当前处于「$reason」非内容消费页面，已自动暂停画面与音频检测（零红框打扰），切回短视频、视频号或图文大图后将自动恢复实时守护。"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (isDev) 12f else 14f)
-            typeface = if (isDev) Typeface.MONOSPACE else Typeface.DEFAULT
+        // 绝不强行合拢用户手动点开的卡片；仅在从媒体页刚切进待机页时收起高风险自动弹窗
+        if (enteringStandby && !isDev && isExpanded && !expandedByUser) {
+            toggleExpanded(false, byUser = false)
         }
-        panelBodyMetrics?.visibility = View.GONE
-        panelBodyTexts?.visibility = View.GONE
-        panelBtnSpeak?.visibility = View.GONE
-        applyExpandedCardStyle(VerdictLevel.INSUFFICIENT, isDev = isDev)
+        overlayUiState.value = overlayUiState.value.copy(
+            isDev = isDev,
+            isStandby = true,
+            standbyReason = reason,
+        )
     }
 
     private fun renderOverlayForState(report: FullDetectionReport?, isDev: Boolean) {
-        if (rootContainer == null) return
+        if (overlayDialog == null) return
         if (report == null) {
-            devOverlayView?.visibility = if (isDev) View.VISIBLE else View.GONE
             devOverlayView?.clearBoxes()
-            setMiniStatus("#4C7A61", if (isDev) "AI --% · 监测中" else "守护中 · 等待画面", darkStyle = isDev)
-            panelHeaderTitle?.text = if (isDev) "SilverEye v3 · DEV 实时面板" else "银龄慧眼 v3 · 守护状态"
-            panelBodyPrimary?.text = "正在离线采集屏幕画面与音频，请打开任意短视频播放即可实时显示结果。"
-            panelBodyMetrics?.text = ""
-            panelBodyTexts?.text = ""
+            devOverlayView?.visibility = View.GONE
+            overlayUiState.value = overlayUiState.value.copy(
+                isDev = isDev,
+                isStandby = false,
+                report = null,
+            )
             return
         }
 
         val v = report.verdict
-        val t = report.telemetry
         val pv = v.visionProbGated
         val pa = v.audioProbGated
-        val maxAi = max(pv ?: 0f, pa ?: 0f)
-        val pvPct = pv?.let { "${(it * 100).toInt()}%" } ?: "--"
-        val paPct = pa?.let { "${(it * 100).toInt()}%" } ?: "--"
-        val maxPct = "${(maxAi * 100).toInt()}%"
-
-        val dotCol = when {
-            v.level == VerdictLevel.HIGH -> "#E05A47"
-            v.textRiskFlagged -> "#F59E0B"
-            v.level == VerdictLevel.MEDIUM -> "#E69156"
-            v.level == VerdictLevel.LOW -> "#57A67D"
-            else -> "#9E978B"
-        }
 
         if (isDev) {
             val isWarmup = v.level == VerdictLevel.INSUFFICIENT && pv == null && pa == null
             val allElems = report.vision?.pageElements.orEmpty()
-            // 统一单视频红框与平滑总分口径：
-            // 1) 预热期或单视频未达观察线/处于 LOW 状态时不画红框；
-            // 2) 单视频仅 1 个框时同步显示平滑后视觉分 pv，消除胶囊与红框数字打架。
             val allowDrawBoxes = !isWarmup && (allElems.size >= 2 || (pv != null && pv >= v.visionWatchThreshold && v.level != VerdictLevel.LOW))
             val alertElems = if (allowDrawBoxes) {
                 allElems.map { e ->
                     if (allElems.size == 1 && pv != null) e.copy(prob = pv) else e
                 }.filter { it.prob >= v.visionWatchThreshold }
             } else emptyList()
-            devOverlayView?.visibility = View.VISIBLE
             devOverlayView?.updateBoxes(alertElems, v.visionThreshold, v.visionWatchThreshold)
-
-            // 开发者胶囊边框色与显示分严格对齐，避免出现“绿框写 AI 80%”视觉冲突
-            val maxRaw = maxOf(pv ?: 0f, pa ?: 0f)
-            val devDotCol = when {
-                isWarmup -> "#9E978B"
-                v.level == VerdictLevel.HIGH || maxRaw >= minOf(v.visionThreshold, v.audioThreshold) -> "#E05A47"
-                v.textRiskFlagged -> "#F59E0B"
-                v.level == VerdictLevel.MEDIUM || maxRaw >= minOf(v.visionWatchThreshold, v.audioWatchThreshold) -> "#E69156"
-                else -> "#57A67D"
-            }
-
-            val elemCountTag = if (alertElems.isNotEmpty()) " · 圈${alertElems.size}/${allElems.size}" else if (allElems.size > 1) " · 扫${allElems.size}图" else ""
-            val riskChip = if (v.textRiskFlagged) " · 话术高危" else ""
-            val devMini = if (isWarmup) "采样稳帧中… · ${t.totalMs}ms" else "AI $maxPct · 画$pvPct 音$paPct$elemCountTag$riskChip · ${t.totalMs}ms"
-            setMiniStatus(devDotCol, devMini, darkStyle = true)
-            panelHeaderTitle?.text = if (v.isV3Isolated) "SilverEye v3 · 开发者监控 (零串扰)" else "SilverEye v2.1 · 开发者悬浮监控"
-            val elemSummary = if (allElems.isNotEmpty()) {
-                "元素(≥50%圈${alertElems.size}/共${allElems.size}): " + allElems.take(6).joinToString(" | ") { e ->
-                    val mark = if (e.prob >= 0.50f) "★" else ""
-                    "$mark#${e.index}${e.label}(${(e.areaRatio * 100).toInt()}%) ${(e.prob * 100).toInt()}%"
-                } + "\n"
-            } else ""
-            val vEffStr = report.vision?.takeIf { it.available }?.let { "${it.effectName}(${(it.effectConf * 100).toInt()}%)" } ?: "--"
-            val aEffStr = report.audio?.takeIf { it.available }?.let { "${it.effectName}(${(it.effectConf * 100).toInt()}%)" } ?: "--"
-            panelBodyPrimary?.apply {
-                text = "综合最高 AI: $maxPct   |   结论: ${v.level.name}\n" +
-                    elemSummary +
-                    "画面: $pvPct (红线 ${(v.visionThreshold * 100).toInt()}%) | 加工: $vEffStr\n" +
-                    "声音: $paPct (红线 ${(v.audioThreshold * 100).toInt()}%) | 加工: $aEffStr\n" +
-                    "物理隔离: ${if (v.isV3Isolated) "v3双轨硬隔离(0.0)" else "v2门控"} | M3:${if (v.m3GatedAlert) "触发" else "否"}"
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                typeface = Typeface.MONOSPACE
-            }
-            panelBodyMetrics?.apply {
-                visibility = View.VISIBLE
-                text = "快通道 ${t.totalMs}ms  [V:${t.visionMs} A:${t.audioMs} T+F:${t.textMs + t.fusionMs}]\n" +
-                    "异步语义 [OCR:${t.ocrMs}ms  ASR:${t.asrMs}ms]  |  ${t.activeTierName}\n" +
-                    "PSS ${t.pssMemoryMb.toInt()} MB  |  温度 ${"%.1f".format(t.batteryTempC)}°C  |  ${t.activeBackendLabel}"
-            }
-            val ocrTxt = report.ocr?.mergedText?.ifBlank { "无" }?.take(48) ?: "跳过"
-            val asrTxt = report.asr?.transcript?.ifBlank { "无" }?.take(48) ?: "跳过"
-            val a11yTxt = report.text?.a11yText?.ifBlank { "无" }?.take(48) ?: "无"
-            val sceneTxt = report.text?.let {
-                val ft = if (it.riskFlagged) " / 套路:${it.fraudTypeName}" else ""
-                "${it.sceneName}(风险${(it.riskProb * 100).toInt()}%$ft)"
-            } ?: "无文本"
-            panelBodyTexts?.apply {
-                visibility = View.VISIBLE
-                text = "场景/话术: $sceneTxt\nOCR字幕: $ocrTxt\nASR口播: $asrTxt\n无障碍: $a11yTxt"
-            }
-            panelBtnSpeak?.visibility = View.GONE
-            applyExpandedCardStyle(v.level, isDev = true)
+            // 无框时彻底 GONE，避免空闲全屏穿透窗触发 Android 12+ Untrusted Touch 拦截
+            devOverlayView?.visibility = if (alertElems.isNotEmpty()) View.VISIBLE else View.GONE
         } else {
             devOverlayView?.visibility = View.GONE
             devOverlayView?.clearBoxes()
-            val effMini = listOfNotNull(
-                report.vision?.takeIf { it.available && it.effectId > 0 && it.effectConf >= 0.55f }?.effectName,
-                report.audio?.takeIf { it.available && it.effectId > 0 && it.effectConf >= 0.55f }?.effectName,
-            ).firstOrNull()
-            val shortFraudTag = when {
-                v.textFraudTypeName == null -> "高危话术"
-                v.textFraudTypeName.contains("公检法") || v.textFraudTypeName.contains("客服") -> "仿冒诈骗"
-                v.textFraudTypeName.contains("理财") || v.textFraudTypeName.contains("荐股") -> "理财骗局"
-                v.textFraudTypeName.contains("杀猪盘") || v.textFraudTypeName.contains("情感") -> "情感诱导"
-                v.textFraudTypeName.contains("刷单") || v.textFraudTypeName.contains("购物") -> "刷单返利"
-                v.textFraudTypeName.contains("神医") || v.textFraudTypeName.contains("养生") -> "神医神药"
-                v.textFraudTypeName.contains("引流") || v.textFraudTypeName.contains("赌博") -> "虚假引流"
-                else -> "高危话术"
+        }
+
+        overlayUiState.value = overlayUiState.value.copy(
+            isDev = isDev,
+            isStandby = false,
+            report = report,
+        )
+    }
+
+    private fun targetSizePx(isDev: Boolean, expanded: Boolean): Pair<Int, Int> = when {
+        expanded && isDev -> Pair(dp(306), dp(334))
+        expanded -> Pair(dp(294), dp(314))
+        isDev -> Pair(dp(122), dp(38))
+        else -> Pair(dp(40), dp(40))
+    }
+
+    private fun updateWindowGlassBackground(isDev: Boolean, cornerRadiusPx: Float, rebindWindow: Boolean = true) {
+        val bg = overlayGlassBgDrawable ?: return
+        bg.cornerRadius = cornerRadiusPx
+        // 给 SurfaceFlinger 硬件局部背景模糊提供极清透玻璃底色（确保圆角轮廓完整进入硬件模糊区域，窗外 100% 透明！）
+        bg.setColor(if (isDev) Color.parseColor("#8C0F172A") else Color.parseColor("#78F8FAFF"))
+        bg.invalidateSelf()
+        if (!rebindWindow) return
+        val win = overlayDialog?.window ?: return
+        runCatching {
+            win.setBackgroundDrawable(bg)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                win.setBackgroundBlurRadius(dp(26))
             }
-            val miniLabel = when {
-                v.level == VerdictLevel.HIGH -> "警惕！疑似 AI 合成"
-                v.textRiskFlagged -> "⚠ 警惕：$shortFraudTag"
-                v.level == VerdictLevel.MEDIUM -> "提示 · 建议核实"
-                v.level == VerdictLevel.LOW && effMini != null -> "守护中 · $effMini"
-                v.level == VerdictLevel.LOW -> "守护中 · 暂未见异常"
-                v.headline.contains("采样") -> "采样分析中…"
-                else -> "守护中 · 等待声音/画面"
-            }
-            setMiniStatus(dotCol, miniLabel, darkStyle = false)
-            panelHeaderTitle?.text = when {
-                v.level == VerdictLevel.HIGH -> "⚠ 高风险防骗提醒（AI 伪造）"
-                v.textRiskFlagged -> "⚠ 高危话术防骗提醒"
-                v.level == VerdictLevel.MEDIUM -> "！谨慎核实提醒"
-                else -> "🛡 银龄慧眼守护状态"
-            }
-            panelBodyPrimary?.apply {
-                text = "${v.headline}\n\n${v.elderAdvice}"
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-                typeface = Typeface.DEFAULT_BOLD
-            }
-            panelBodyMetrics?.apply {
-                visibility = View.VISIBLE
-                val tipStr = v.verifyTips.joinToString("\n") { "• $it" }
-                text = if (tipStr.isNotBlank()) "核实建议：\n$tipStr" else ""
-            }
-            panelBodyTexts?.visibility = View.GONE
-            panelBtnSpeak?.visibility = View.VISIBLE
-            panelBtnSpeak?.setOnClickListener {
-                if (ttsReady) {
-                    tts?.speak("${v.headline}。${v.elderAdvice}", TextToSpeech.QUEUE_FLUSH, null, "se_panel")
-                }
-            }
-            applyExpandedCardStyle(v.level, isDev = false)
         }
     }
 
-    private fun setMiniStatus(dotHex: String, label: String, darkStyle: Boolean) {
-        miniDot?.setTextColor(Color.parseColor(dotHex))
-        miniText?.text = label
-        miniArrow?.text = if (isExpanded) "▲" else "▾"
-        val bg = miniPill?.background as? GradientDrawable
-        if (darkStyle) {
-            bg?.setColor(Color.parseColor("#E6161615"))
-            bg?.setStroke(dp(1), Color.parseColor(dotHex))
-            miniText?.setTextColor(Color.parseColor("#FAF8F4"))
-            miniArrow?.setTextColor(Color.parseColor("#CFC8B8"))
+    private fun syncOverlayWindowAppearance(isDev: Boolean, expanded: Boolean, animate: Boolean) {
+        val win = overlayDialog?.window ?: return
+        val params = overlayParams ?: return
+        val (targetW, targetH) = targetSizePx(isDev, expanded)
+        val targetCorner = if (expanded) dp(26).toFloat() else (targetH / 2f)
+        val margin = dp(10)
+        val targetX = if (dockedRight) {
+            (screenWidthPx - targetW - margin).coerceAtLeast(margin)
         } else {
-            bg?.setColor(Color.parseColor("#F5FCFBF8"))
-            bg?.setStroke(dp(1), Color.parseColor(dotHex))
-            miniText?.setTextColor(Color.parseColor("#141413"))
-            miniArrow?.setTextColor(Color.parseColor("#847E73"))
+            margin
         }
-    }
+        val targetY = params.y.coerceIn(
+            statusBarHeightPx + dp(10),
+            (screenHeightPx - targetH - dp(24)).coerceAtLeast(statusBarHeightPx + dp(10)),
+        )
 
-    private fun applyExpandedCardStyle(level: VerdictLevel, isDev: Boolean) {
-        val bg = expandedPanel?.background as? GradientDrawable ?: return
-        if (isDev) {
-            bg.setColor(Color.parseColor("#F21C1B19"))
-            bg.setStroke(dp(1), Color.parseColor("#D97757"))
-            panelHeaderTitle?.setTextColor(Color.parseColor("#F4F1EA"))
-            panelBodyPrimary?.setTextColor(Color.parseColor("#FAF8F4"))
-            panelBodyMetrics?.setTextColor(Color.parseColor("#D9C7B0"))
-            panelBodyTexts?.setTextColor(Color.parseColor("#B8B2A6"))
-        } else {
-            val (fill, stroke) = when (level) {
-                VerdictLevel.HIGH -> Pair("#FCF2F0", "#B84A39")
-                VerdictLevel.MEDIUM -> Pair("#FDF6EE", "#D97757")
-                else -> Pair("#FCFBF8", "#4C7A61")
+        morphAnimator?.cancel()
+        snapAnimator?.cancel()
+
+        if (!animate) {
+            params.width = targetW
+            params.height = targetH
+            params.x = targetX
+            params.y = targetY
+            updateWindowGlassBackground(isDev, targetCorner)
+            runCatching { win.attributes = params }
+            return
+        }
+
+        val startW = params.width.coerceAtLeast(dp(40))
+        val startH = params.height.coerceAtLeast(dp(38))
+        val startX = params.x
+        val startY = params.y
+        val startCorner = if (expanded) (startH / 2f) else dp(26).toFloat()
+
+        morphAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 230L
+            interpolator = DecelerateInterpolator(2.1f)
+            addUpdateListener { anim ->
+                val t = anim.animatedValue as Float
+                params.width = (startW + (targetW - startW) * t).toInt()
+                params.height = (startH + (targetH - startH) * t).toInt()
+                params.x = (startX + (targetX - startX) * t).toInt()
+                params.y = (startY + (targetY - startY) * t).toInt()
+                updateWindowGlassBackground(
+                    isDev = isDev,
+                    cornerRadiusPx = startCorner + (targetCorner - startCorner) * t,
+                    rebindWindow = (t >= 0.99f),
+                )
+                runCatching { win.attributes = params }
             }
-            bg.setColor(Color.parseColor(fill))
-            bg.setStroke(dp(2), Color.parseColor(stroke))
-            panelHeaderTitle?.setTextColor(Color.parseColor(stroke))
-            panelBodyPrimary?.setTextColor(Color.parseColor("#141413"))
-            panelBodyMetrics?.setTextColor(Color.parseColor("#534F47"))
+            start()
         }
     }
 
-    private fun toggleExpanded(expand: Boolean) {
+    private fun toggleExpanded(expand: Boolean, byUser: Boolean = true) {
+        if (expand == isExpanded) {
+            if (expand && byUser) expandedByUser = true
+            return
+        }
         isExpanded = expand
-        expandedPanel?.visibility = if (expand) View.VISIBLE else View.GONE
-        miniArrow?.text = if (expand) "▲" else "▾"
-        rootContainer?.let { root ->
-            overlayParams?.let { p ->
-                runCatching { windowManager?.updateViewLayout(root, p) }
+        expandedByUser = if (expand) byUser else false
+        lastOverlayMorphAtMs = System.currentTimeMillis()
+        lastSceneSignature = null
+        val isDev = overlayUiState.value.isDev
+        overlayUiState.value = overlayUiState.value.copy(
+            isExpanded = expand,
+            dockedRight = dockedRight,
+        )
+        syncOverlayWindowAppearance(isDev = isDev, expanded = expand, animate = true)
+    }
+
+    private fun animateSnapToEdge(targetX: Int) {
+        val win = overlayDialog?.window ?: return
+        val params = overlayParams ?: return
+        snapAnimator?.cancel()
+        val startX = params.x
+        if (startX == targetX) return
+        snapAnimator = ValueAnimator.ofInt(startX, targetX).apply {
+            duration = 220L
+            interpolator = DecelerateInterpolator(1.6f)
+            addUpdateListener { anim ->
+                params.x = anim.animatedValue as Int
+                runCatching { win.attributes = params }
             }
+            start()
         }
     }
 
     @SuppressLint("ClickableViewAccessibility")
     private fun showFloatingOverlay() {
-        if (rootContainer != null) return
+        if (overlayDialog != null) return
         val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         windowManager = wm
 
-        // 0. 开发者模式全屏透明穿透红框层（先于胶囊添加，确保位于胶囊下方且 100% 不拦截任何触摸！）
+        val dm = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        wm.defaultDisplay.getRealMetrics(dm)
+        screenWidthPx = dm.widthPixels.coerceAtLeast(720)
+        screenHeightPx = dm.heightPixels.coerceAtLeast(1280)
+
+        val initIsDev = (application as SilverEyeApplication).settingsRepo.state.value.appMode == AppMode.DEVELOPER
+        dockedRight = true
+        overlayUiState.value = OverlayUiState(isDev = initIsDev, dockedRight = true)
+
+        val owner = OverlayWindowLifecycleOwner().also { it.onCreate() }
+        overlayLifecycleOwner = owner
+
+        // 0. 开发者模式全屏透明穿透瞄准框层（默认 GONE，仅实际有框时显示，且 alpha=0.76f 严格低于 Android 12+ 0.80f 触摸遮挡阈值！）
         val boxLayer = DevElementOverlayView(this).apply {
-            val isDevInit = (application as SilverEyeApplication).settingsRepo.state.value.appMode == AppMode.DEVELOPER
-            visibility = if (isDevInit) View.VISIBLE else View.GONE
+            visibility = View.GONE
         }
         val boxParams = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
@@ -954,6 +953,7 @@ class FloatingGuardService : Service() {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
+            alpha = 0.76f
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
@@ -963,235 +963,188 @@ class FloatingGuardService : Service() {
             devOverlayView = boxLayer
         }
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-
-        // 1. 顶部常驻极简胶囊（点击/长按/向下拖动展开详细面板）
-        val pill = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(11), dp(7), dp(11), dp(7))
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#E6161615"))
-                cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), Color.parseColor("#D97757"))
-            }
-            elevation = dp(6).toFloat()
-        }
-        val dot = TextView(this).apply {
-            text = "●"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTextColor(Color.parseColor("#57A67D"))
-            setPadding(0, 0, dp(6), 0)
-        }
-        val tvMini = TextView(this).apply {
-            text = "银龄慧眼启动中…"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTextColor(Color.WHITE)
-            typeface = Typeface.MONOSPACE
-            maxLines = 1
-        }
-        val tvArrow = TextView(this).apply {
-            text = "▾"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTextColor(Color.parseColor("#CFC8B8"))
-            setPadding(dp(6), 0, 0, 0)
-        }
-        pill.addView(dot)
-        pill.addView(tvMini)
-        pill.addView(tvArrow)
-
-        // 2. 可展开悬浮详情面板（开发者模式看全套遥测；普通模式看适老大字弹窗）
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        // 1. 底部磁吸关闭区（局部小窗 + 默认 GONE，绝不盖全屏、绝不与 devOverlayView 叠加触发 Untrusted Touch 封锁！）
+        val dismissView = ComposeView(this).apply {
             visibility = View.GONE
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#F21C1B19"))
-                cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), Color.parseColor("#D97757"))
-            }
-            elevation = dp(8).toFloat()
-            layoutParams = LinearLayout.LayoutParams(dp(306), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(6)
+            owner.attachToView(this)
+            setContent {
+                val ui by overlayUiState.collectAsState()
+                FloatingDismissZoneOverlay(
+                    visible = ui.isDragging,
+                    isHovering = ui.isOverDismissZone,
+                )
             }
         }
-
-        val headerRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val tvHeader = TextView(this).apply {
-            text = "SilverEye v3 · 实时面板"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTextColor(Color.parseColor("#F4F1EA"))
-            paint.isFakeBoldText = true
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        val btnDock = makeChipButton("左右角", "#44627B") {
-            dockedRight = !dockedRight
-            overlayParams?.let { p ->
-                p.x = if (dockedRight) max(dp(8), screenWidthPx - dp(240)) else dp(10)
-                runCatching { wm.updateViewLayout(root, p) }
-            }
-        }
-        val btnCollapse = makeChipButton("收起", "#534F47") { toggleExpanded(false) }
-        headerRow.addView(tvHeader)
-        headerRow.addView(btnDock)
-        headerRow.addView(btnCollapse)
-
-        val scroll = ScrollView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(8)
-            }
-        }
-        val contentCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val tvPrimary = TextView(this).apply {
-            text = "正在等待首次采样…"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-            setTextColor(Color.WHITE)
-            setLineSpacing(dp(3).toFloat(), 1f)
-        }
-        val tvMetrics = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-            setTextColor(Color.parseColor("#D9C7B0"))
-            typeface = Typeface.MONOSPACE
-            setPadding(0, dp(8), 0, 0)
-            setLineSpacing(dp(2).toFloat(), 1f)
-        }
-        val tvTexts = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-            setTextColor(Color.parseColor("#B8B2A6"))
-            setPadding(0, dp(8), 0, 0)
-            setLineSpacing(dp(2).toFloat(), 1f)
-        }
-        contentCol.addView(tvPrimary)
-        contentCol.addView(tvMetrics)
-        contentCol.addView(tvTexts)
-        scroll.addView(contentCol)
-
-        val actionRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.END
-            setPadding(0, dp(10), 0, 0)
-        }
-        val btnSpeak = makeChipButton("🔊 语音播报", "#D97757") {}
-        val btnOpenHome = makeChipButton("回主界面", "#4C7A61") {
-            val open = Intent(this, MainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            }
-            startActivity(open)
-        }
-        val btnStop = makeChipButton("停止守护", "#B84A39") { stopSelf() }
-        actionRow.addView(btnSpeak)
-        actionRow.addView(btnOpenHome)
-        actionRow.addView(btnStop)
-
-        panel.addView(headerRow)
-        panel.addView(scroll)
-        panel.addView(actionRow)
-
-        root.addView(pill)
-        root.addView(panel)
-
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+        val dismissParams = WindowManager.LayoutParams(
+            dp(280),
+            dp(148),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            alpha = 0.78f
+        }
+        runCatching {
+            wm.addView(dismissView, dismissParams)
+            dismissOverlayView = dismissView
+        }
+
+        // 2. 主悬浮窗：基于 Dialog(TYPE_APPLICATION_OVERLAY) + Window.setBackgroundBlurRadius
+        //    由 Android SurfaceFlinger 硬件合成器 120fps 真·实时局部模糊圆角卡片正后方的画面，窗外 100% 锐利不糊全屏！
+        val themedCtx = ContextThemeWrapper(this, R.style.Theme_SilverEye)
+        val dialog = Dialog(themedCtx)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setCancelable(false)
+        dialog.setCanceledOnTouchOutside(false)
+
+        val (initW, initH) = targetSizePx(initIsDev, expanded = false)
+        val glassDrawable = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = initH / 2f
+            setColor(if (initIsDev) Color.parseColor("#8C0F172A") else Color.parseColor("#78F8FAFF"))
+        }
+        overlayGlassBgDrawable = glassDrawable
+
+        val win = dialog.window!!
+        win.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+        win.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        win.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+        win.addFlags(
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        )
+
+        val params = win.attributes.apply {
             gravity = Gravity.TOP or Gravity.START
-            x = dp(10)
-            y = statusBarHeightPx + dp(8) // 严格避开顶部状态栏！
+            width = initW
+            height = initH
+            x = (screenWidthPx - initW - dp(10)).coerceAtLeast(dp(10))
+            y = (screenHeightPx * 0.24f).toInt().coerceAtLeast(statusBarHeightPx + dp(24))
+            format = PixelFormat.TRANSLUCENT
+            dimAmount = 0f
         }
+        win.attributes = params
+        overlayParams = params
 
-        // 手势：单击 / 长按 / 向下拉动(>28dp) -> 展开或收起悬浮面板；自由拖动可任意挪到左上/右上/边缘！
-        var downX = 0f
-        var downY = 0f
-        var startX = 0
-        var startY = 0
-        var moved = false
-        var longPressFired = false
-        val longPressRunnable = Runnable {
-            longPressFired = true
-            toggleExpanded(!isExpanded)
-        }
-
-        pill.setOnTouchListener { _, ev ->
-            when (ev.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    downX = ev.rawX; downY = ev.rawY
-                    startX = params.x; startY = params.y
-                    moved = false
-                    longPressFired = false
-                    mainHandler.postDelayed(longPressRunnable, 420L)
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = (ev.rawX - downX).toInt()
-                    val dy = (ev.rawY - downY).toInt()
-                    if (abs(dx) > dp(6) || abs(dy) > dp(6)) {
-                        moved = true
-                        mainHandler.removeCallbacks(longPressRunnable)
-                    }
-                    params.x = (startX + dx).coerceAtLeast(0)
-                    params.y = (startY + dy).coerceAtLeast(statusBarHeightPx)
-                    runCatching { wm.updateViewLayout(root, params) }
-                    true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    mainHandler.removeCallbacks(longPressRunnable)
-                    val dx = ev.rawX - downX
-                    val dy = ev.rawY - downY
-                    if (!longPressFired) {
-                        if (!moved) {
-                            // 单击直接切换展开/收起
-                            toggleExpanded(!isExpanded)
-                        } else if (!isExpanded && dy > dp(28) && abs(dy) > abs(dx) * 1.3f) {
-                            // 明显向下拉动胶囊 -> 展开详情悬浮窗并回弹回顶部位置
-                            params.x = startX
-                            params.y = startY
-                            toggleExpanded(true)
+        val overlayCompose = ComposeView(themedCtx).apply {
+            setContent {
+                val ui by overlayUiState.collectAsState()
+                FloatingOverlayContent(
+                    state = ui,
+                    onRequestExpand = { toggleExpanded(true) },
+                    onRequestCollapse = { toggleExpanded(false) },
+                    onSpeak = { text -> speakText(text, "se_panel") },
+                    onOpenHome = {
+                        toggleExpanded(false)
+                        val open = Intent(this@FloatingGuardService, MainActivity::class.java).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                         }
-                    }
-                    true
-                }
-                else -> false
+                        startActivity(open)
+                    },
+                    onDragStart = {
+                        morphAnimator?.cancel()
+                        snapAnimator?.cancel()
+                        hideDismissRunnable?.let { mainHandler.removeCallbacks(it) }
+                        hideDismissRunnable = null
+                        dismissOverlayView?.visibility = View.VISIBLE
+                        overlayUiState.value = overlayUiState.value.copy(
+                            isDragging = true,
+                            isOverDismissZone = false,
+                        )
+                    },
+                    onDragDelta = { dx, dy ->
+                        val curW = params.width.coerceAtLeast(dp(40))
+                        val curH = params.height.coerceAtLeast(dp(38))
+                        params.x = (params.x + dx.toInt()).coerceIn(dp(4), (screenWidthPx - curW - dp(4)).coerceAtLeast(dp(4)))
+                        params.y = (params.y + dy.toInt()).coerceIn(statusBarHeightPx + dp(8), (screenHeightPx - curH - dp(12)).coerceAtLeast(statusBarHeightPx + dp(8)))
+                        runCatching { win.attributes = params }
+
+                        val centerX = params.x + curW / 2
+                        val centerY = params.y + curH / 2
+                        val inDismiss = centerY > screenHeightPx - dp(150) &&
+                            abs(centerX - screenWidthPx / 2) < dp(105)
+                        if (overlayUiState.value.isOverDismissZone != inDismiss) {
+                            overlayUiState.value = overlayUiState.value.copy(isOverDismissZone = inDismiss)
+                        }
+                    },
+                    onDragEnd = {
+                        val shouldDismiss = overlayUiState.value.isOverDismissZone
+                        overlayUiState.value = overlayUiState.value.copy(
+                            isDragging = false,
+                            isOverDismissZone = false,
+                        )
+                        val hideTask = Runnable { dismissOverlayView?.visibility = View.GONE }
+                        hideDismissRunnable = hideTask
+                        mainHandler.postDelayed(hideTask, 260L)
+                        if (shouldDismiss) {
+                            stopSelf()
+                        } else {
+                            val curW = params.width.coerceAtLeast(dp(40))
+                            val margin = dp(10)
+                            val snapRight = (params.x + curW / 2) >= screenWidthPx / 2
+                            dockedRight = snapRight
+                            overlayUiState.value = overlayUiState.value.copy(dockedRight = snapRight)
+                            val targetX = if (snapRight) {
+                                (screenWidthPx - curW - margin).coerceAtLeast(margin)
+                            } else {
+                                margin
+                            }
+                            animateSnapToEdge(targetX)
+                        }
+                    },
+                )
             }
         }
 
-        runCatching { wm.addView(root, params) }
-        rootContainer = root
-        miniPill = pill
-        miniDot = dot
-        miniText = tvMini
-        miniArrow = tvArrow
-        expandedPanel = panel
-        panelHeaderTitle = tvHeader
-        panelBodyPrimary = tvPrimary
-        panelBodyMetrics = tvMetrics
-        panelBodyTexts = tvTexts
-        panelBtnSpeak = btnSpeak
-        panelBtnActionRow = actionRow
-        overlayParams = params
+        // 先挂载内容以初始化 PhoneWindow.mDecor，再设置圆角背景与局部硬件背景模糊（避免 setBackgroundBlurRadius NPE）
+        dialog.setContentView(
+            overlayCompose,
+            android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        owner.attachToView(win.decorView)
+        owner.attachToView(overlayCompose)
+        win.setBackgroundDrawable(glassDrawable)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // 仅模糊当前窗口圆角轮廓内部背后的实时画面（120fps 硬件级实时透射，绝不糊全屏、绝无套娃！）
+            runCatching { win.setBackgroundBlurRadius(dp(26)) }
+                .onFailure { Log.w(TAG, "setBackgroundBlurRadius failed", it) }
+        }
+        runCatching {
+            dialog.show()
+            // show() 之后再同步一次窗口参数与局部模糊，防止 ROM Dialog.onStart 重置窗口尺寸或背景
+            win.attributes = params
+            win.setBackgroundDrawable(glassDrawable)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                runCatching { win.setBackgroundBlurRadius(dp(26)) }
+            }
+            overlayDialog = dialog
+        }.onFailure {
+            Log.e(TAG, "showFloatingOverlay dialog.show failed", it)
+        }
     }
 
-    private fun makeChipButton(label: String, bgHex: String, onClick: () -> Unit): TextView {
-        return TextView(this).apply {
-            text = label
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-            setTextColor(Color.WHITE)
-            setPadding(dp(9), dp(5), dp(9), dp(5))
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor(bgHex))
-                cornerRadius = dp(999).toFloat()
+    private fun acquireKeepAliveWakeLock() {
+        runCatching {
+            if (wakeLock?.isHeld == true) return
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SilverEye:GuardKeepAlive").apply {
+                setReferenceCounted(false)
+                acquire(60 * 60 * 1000L)
             }
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                marginStart = dp(6)
-            }
-            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun releaseKeepAliveWakeLock() {
+        runCatching {
+            if (wakeLock?.isHeld == true) wakeLock?.release()
+            wakeLock = null
         }
     }
 
@@ -1199,7 +1152,11 @@ class FloatingGuardService : Service() {
 
     private fun createNotificationChannel() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val ch = NotificationChannel(CHANNEL_ID, "银龄慧眼守护服务", NotificationManager.IMPORTANCE_LOW)
+        val ch = NotificationChannel(CHANNEL_ID, "银龄慧眼守护服务", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            setSound(null, null)
+            enableVibration(false)
+            setShowBadge(false)
+        }
         nm.createNotificationChannel(ch)
     }
 
@@ -1214,6 +1171,10 @@ class FloatingGuardService : Service() {
             .setContentTitle("银龄慧眼 · 离线守护运行中")
             .setContentText(text)
             .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .setSilent(true)
             .setContentIntent(openIntent)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "停止守护", stopIntent)
             .setOngoing(true)
@@ -1244,10 +1205,20 @@ class FloatingGuardService : Service() {
         settingsWatchJob?.cancel()
         scope.cancel()
         releaseProjection()
+        releaseKeepAliveWakeLock()
+        morphAnimator?.cancel()
+        snapAnimator?.cancel()
+        hideDismissRunnable?.let { mainHandler.removeCallbacks(it) }
+        hideDismissRunnable = null
         devOverlayView?.let { runCatching { windowManager?.removeView(it) } }
         devOverlayView = null
-        rootContainer?.let { runCatching { windowManager?.removeView(it) } }
-        rootContainer = null
+        dismissOverlayView?.let { runCatching { windowManager?.removeView(it) } }
+        dismissOverlayView = null
+        overlayDialog?.let { runCatching { it.dismiss() } }
+        overlayDialog = null
+        overlayGlassBgDrawable = null
+        overlayLifecycleOwner?.onDestroy()
+        overlayLifecycleOwner = null
         runCatching { tts?.stop(); tts?.shutdown() }
     }
 }

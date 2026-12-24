@@ -1,27 +1,24 @@
 package com.silvereye.app.ui.screens
 
 import android.os.Build
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -35,14 +32,24 @@ import androidx.compose.ui.unit.sp
 import com.silvereye.app.config.ExecutionBackend
 import com.silvereye.app.config.PerformanceTier
 import com.silvereye.app.config.SettingsState
-import com.silvereye.app.ui.components.EditorialCard
+import com.silvereye.app.ui.components.FlatSectionCard
+import com.silvereye.app.ui.components.SectionHeader
+import com.silvereye.app.ui.motion.MistVisibility
+import com.silvereye.app.ui.motion.springPress
 import com.silvereye.app.ui.theme.SilverEyeColors
+import io.github.neoruaa.glasmio.icons.SfIcon
+import io.github.neoruaa.glasmio.ui.GlasmioSwitch
 
+/**
+ * 性能与适老配置页（纯平白灰蓝分组排版 + Glasmio 原生弹簧开关 + 开发者区雾聚展开）。
+ */
 @Composable
 fun SettingsScreen(
     settings: SettingsState,
     isDeveloperMode: Boolean,
     historyCount: Int,
+    scrollState: ScrollState,
+    contentPadding: PaddingValues,
     onSelectTier: (PerformanceTier) -> Unit,
     onSelectBackend: (ExecutionBackend) -> Unit,
     onToggleTts: (Boolean) -> Unit,
@@ -51,168 +58,215 @@ fun SettingsScreen(
     onExportBenchmark: () -> Unit,
 ) {
     val socLabel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MODEL else Build.HARDWARE
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .background(SilverEyeColors.Canvas)
+            .verticalScroll(scrollState)
+            .padding(contentPadding)
+            .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("性能等级与适老配置", style = MaterialTheme.typography.titleLarge)
-
-        // 四档性能等级区分配置卡片
-        EditorialCard {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("端侧性能等级配置（按机型分级控温提速）", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "本机芯片：${Build.MODEL} / $socLabel · 当前生效：${settings.effectiveTier.displayName}",
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = SilverEyeColors.InkMuted,
-                )
+        // 1. 端侧性能档位平铺分组
+        SectionHeader(
+            title = "端侧性能档位",
+            trailing = "${Build.MODEL} · $socLabel",
+        )
+        FlatSectionCard(paddingDp = 14.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PerformanceTier.entries.forEach { tier ->
                     val selected = settings.selectedTier == tier
-                    Column(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (selected) SilverEyeColors.TerracottaSoft else SilverEyeColors.CanvasWarm)
+                            .clip(RoundedCornerShape(15.dp))
+                            .background(if (selected) SilverEyeColors.TechBlueSoft else SilverEyeColors.Canvas)
                             .border(
-                                width = if (selected) 1.5.dp else 1.dp,
-                                color = if (selected) SilverEyeColors.Terracotta else SilverEyeColors.BorderHairline,
-                                shape = RoundedCornerShape(12.dp),
+                                width = if (selected) 1.4.dp else 0.8.dp,
+                                color = if (selected) SilverEyeColors.TechBlue else SilverEyeColors.Hairline,
+                                shape = RoundedCornerShape(15.dp),
                             )
-                            .clickable { onSelectTier(tier) }
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                            .springPress(pressedScale = 0.975f, onClick = { onSelectTier(tier) })
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(tier.displayName, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = SilverEyeColors.InkPrimary)
-                            Text(
-                                "${tier.badge} · 首判 ${tier.targetFirstAlertSec}",
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = if (selected) SilverEyeColors.TerracottaDeep else SilverEyeColors.InkMuted,
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = tier.displayName,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) SilverEyeColors.TechBlueDeep else SilverEyeColors.InkPrimary,
+                                )
+                                Text(
+                                    text = "${tier.badge} · 首判 ${tier.targetFirstAlertSec}",
+                                    fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = if (selected) SilverEyeColors.TechBlue else SilverEyeColors.InkMuted,
+                                )
+                            }
+                            Text("适配：${tier.targetDevices}", fontSize = 12.sp, color = SilverEyeColors.InkSecondary)
+                            Text(tier.description, fontSize = 12.sp, color = SilverEyeColors.InkMuted)
+                        }
+                        if (selected) {
+                            SfIcon(
+                                systemName = "checkmark.circle.fill",
+                                contentDescription = "已选中",
+                                tint = SilverEyeColors.TechBlue,
+                                size = 18.dp,
+                                weight = FontWeight.SemiBold,
                             )
                         }
-                        Text("适配：${tier.targetDevices}", fontSize = 12.sp, color = SilverEyeColors.InkSecondary)
-                        Text(tier.description, fontSize = 12.sp, color = SilverEyeColors.InkMuted)
                     }
                 }
             }
         }
 
-        // 适老守护行为开关
-        EditorialCard {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("适老化提醒与音频策略", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                SettingToggleRow(
-                    title = "高危结果自动语音播报",
-                    desc = "检出高度疑似 AI 合成时，用中文语音大声提醒长辈",
-                    checked = settings.ttsAutoReadHighRisk,
-                    onCheckedChange = onToggleTts,
-                )
-                HorizontalDivider(color = SilverEyeColors.BorderHairline)
-                SettingToggleRow(
-                    title = "每条视频只主动提醒一次",
-                    desc = "避免连续弹窗打扰，划到下一条视频自动清除旧结果",
-                    checked = settings.alertOncePerVideo,
-                    onCheckedChange = onToggleAlertOnce,
-                )
-                HorizontalDivider(color = SilverEyeColors.BorderHairline)
-                SettingToggleRow(
-                    title = "跨应用内录受限时启用麦克风拾音",
-                    desc = "当个别 App 禁止系统内录音频时，通过手机扬声器外录人声鉴伪",
-                    checked = settings.preferMicFallbackWhenCaptureMuted,
-                    onCheckedChange = onToggleMicFallback,
-                )
-            }
+        // 2. 适老化提醒与音频策略（接入 Glasmio 原生弹簧开关）
+        SectionHeader(title = "适老化提醒与音频策略")
+        FlatSectionCard(paddingDp = 16.dp) {
+            GlasmioSettingToggleRow(
+                title = "高危结果自动语音播报",
+                desc = "检出高度疑似 AI 合成时，用中文语音清晰提醒长辈",
+                checked = settings.ttsAutoReadHighRisk,
+                onCheckedChange = onToggleTts,
+            )
+            HorizontalDivider(color = SilverEyeColors.Hairline, modifier = Modifier.padding(vertical = 12.dp))
+            GlasmioSettingToggleRow(
+                title = "每条视频只主动提醒一次",
+                desc = "避免连续弹窗打扰，划到下一条视频自动清除旧结果",
+                checked = settings.alertOncePerVideo,
+                onCheckedChange = onToggleAlertOnce,
+            )
+            HorizontalDivider(color = SilverEyeColors.Hairline, modifier = Modifier.padding(vertical = 12.dp))
+            GlasmioSettingToggleRow(
+                title = "跨应用内录受限时启用麦克风拾音",
+                desc = "当个别 App 禁止系统内录音频时，自动通过扬声器外录人声鉴伪",
+                checked = settings.preferMicFallbackWhenCaptureMuted,
+                onCheckedChange = onToggleMicFallback,
+            )
         }
 
-        // 开发者专属：执行后端切换 + 内置模型清单 + 导出实验 JSON
-        if (isDeveloperMode) {
-            EditorialCard {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("开发者 · ONNX 执行后端与硬件加速", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    ExecutionBackend.entries.forEach { bk ->
-                        val selected = settings.backend == bk
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (selected) SilverEyeColors.SlateSoft else SilverEyeColors.CanvasWarm)
-                                .border(
-                                    if (selected) 1.5.dp else 1.dp,
-                                    if (selected) SilverEyeColors.Slate else SilverEyeColors.BorderHairline,
-                                    RoundedCornerShape(10.dp),
-                                )
-                                .clickable { onSelectBackend(bk) }
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(bk.label, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                Text(bk.desc, fontSize = 12.sp, color = SilverEyeColors.InkSecondary)
-                            }
-                            if (selected) {
-                                Text("已启用", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = SilverEyeColors.Slate)
+        // 3. 开发者模式专属区（切模式时以光学雾聚/雾散平滑进退场）
+        MistVisibility(visible = isDeveloperMode, maxBlurDp = 14.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                SectionHeader(title = "开发者 · ONNX 执行后端")
+                FlatSectionCard(paddingDp = 14.dp) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ExecutionBackend.entries.forEach { bk ->
+                            val selected = settings.backend == bk
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (selected) SilverEyeColors.TechBlueSoft else SilverEyeColors.Canvas)
+                                    .border(
+                                        if (selected) 1.4.dp else 0.8.dp,
+                                        if (selected) SilverEyeColors.TechBlue else SilverEyeColors.Hairline,
+                                        RoundedCornerShape(14.dp),
+                                    )
+                                    .springPress(pressedScale = 0.975f, onClick = { onSelectBackend(bk) })
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = bk.label,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (selected) SilverEyeColors.TechBlueDeep else SilverEyeColors.InkPrimary,
+                                    )
+                                    Text(bk.desc, fontSize = 12.sp, color = SilverEyeColors.InkSecondary)
+                                }
+                                if (selected) {
+                                    SfIcon(
+                                        systemName = "checkmark.circle.fill",
+                                        contentDescription = "已启用",
+                                        tint = SilverEyeColors.TechBlue,
+                                        size = 18.dp,
+                                        weight = FontWeight.SemiBold,
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            EditorialCard {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("内置全离线模型资产清单（零网络依赖）", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                SectionHeader(title = "离线模型资产与基准日志")
+                FlatSectionCard(paddingDp = 16.dp) {
                     Text(
-                        "• SilverEye-Base v2 鉴伪底座（4 ONNX 子图，INT8 ~11.5 MB）\n" +
-                            "• 屏幕文字 OCR：PP-OCRv4 Mobile ONNX（det 4.5 MB + rec 10.4 MB）\n" +
+                        text = "• SilverEye-Base 鉴伪底座（4 ONNX 子图，INT8 ~11.5 MB）\n" +
+                            "• 屏幕文字 OCR：PP-OCRv4 Mobile ONNX（14.9 MB）\n" +
                             "• 中文语音 ASR：Paraformer-zh-small INT8 ONNX（78.0 MB）",
                         fontSize = 12.sp,
+                        lineHeight = 19.sp,
                         fontFamily = FontFamily.Monospace,
                         color = SilverEyeColors.InkSecondary,
                     )
-                    Button(
-                        onClick = onExportBenchmark,
-                        enabled = historyCount > 0,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = SilverEyeColors.InkPrimary, contentColor = Color.White),
+                    Spacer(Modifier.height(14.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (historyCount > 0) SilverEyeColors.TechBlue else SilverEyeColors.SurfaceMuted)
+                            .springPress(enabled = historyCount > 0, onClick = onExportBenchmark),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text("导出开发者 JSON 基准实验日志（已录 $historyCount 条）")
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        ) {
+                            SfIcon(
+                                systemName = "square.and.arrow.up",
+                                contentDescription = null,
+                                tint = if (historyCount > 0) Color.White else SilverEyeColors.InkMuted,
+                                size = 15.dp,
+                                weight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = "导出实验基准 JSON（已录 $historyCount 条）",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (historyCount > 0) Color.White else SilverEyeColors.InkMuted,
+                            )
+                        }
                     }
                 }
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
     }
 }
 
 @Composable
-private fun SettingToggleRow(
+private fun GlasmioSettingToggleRow(
     title: String,
     desc: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Text(desc, fontSize = 12.sp, color = SilverEyeColors.InkSecondary)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = SilverEyeColors.InkPrimary)
+            Text(desc, fontSize = 12.sp, lineHeight = 18.sp, color = SilverEyeColors.InkSecondary)
         }
-        Switch(
+        GlasmioSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = SilverEyeColors.Terracotta,
-            ),
+            onTintColor = SilverEyeColors.TechBlue,
         )
     }
 }

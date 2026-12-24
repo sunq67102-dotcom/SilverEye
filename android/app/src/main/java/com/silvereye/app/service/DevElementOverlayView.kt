@@ -3,7 +3,9 @@ package com.silvereye.app.service
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Build
@@ -15,29 +17,37 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * 开发者模式全屏透明穿透红框标注层（100% 触摸穿透，不影响滑屏与点击）：
- * 在屏幕真实物理坐标系下，直接为无障碍拆解出的每一个页面视觉元素画出彩色边框与独立 AI 概率角标：
- *  - 高风险（>= thHigh） : 朱红粗框 + 瞄准角标 + 淡红遮罩
- *  - 观察区（>= thWatch）: 琥珀橙框 + 橙色角标
- *  - 低风险（< thWatch） : 墨绿细框 + 绿色角标
+ * 开发者模式现代克制「白灰蓝 / 警示红」全屏穿透瞄准框层（100% 触摸穿透，不影响滑屏与点击）：
+ * - 高危目标（>= thHigh）：精致警示红细边 + 圆弧四角瞄准框 + 红白高对比胶囊角标；
+ * - 观察目标（>= 50% 且 < thHigh）：清透科技蓝细虚线边 + 冰蓝四角瞄准线 + 深蓝灰清透角标。
  */
 class DevElementOverlayView(context: Context) : View(context) {
 
     private var boxes: List<PageElementScore> = emptyList()
     private var thHigh: Float = 0.80f
-    private var thWatch: Float = 0.60f
+    private var thWatch: Float = 0.50f
 
     private val density = context.resources.displayMetrics.density
     private val winLoc = IntArray(2)
     private val drawRect = RectF()
     private val tagRect = RectF()
+    private val cornerPath = Path()
 
-    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val highStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
+        strokeWidth = 1.4f * density
+        color = Color.parseColor("#CCEE1D48")
+    }
+    private val watchStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.25f * density
+        color = Color.parseColor("#B8007AFF")
+        pathEffect = DashPathEffect(floatArrayOf(7f * density, 5f * density), 0f)
     }
     private val cornerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
     }
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -45,14 +55,20 @@ class DevElementOverlayView(context: Context) : View(context) {
     private val tagBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
+    private val tagBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 0.9f * density
+    }
+    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
-        textSize = 11f * density
-        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        textSize = 10.5f * density
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
     }
 
     fun updateBoxes(elements: List<PageElementScore>, highThreshold: Float = 0.80f, watchThreshold: Float = 0.50f) {
-        // 严格只保留 AI 概率 >= 50% 的所有可疑/高危元素，< 50% 绝不画框保持画面清爽！
         boxes = elements.filter { it.prob >= 0.50f }
         thHigh = max(0.75f, highThreshold)
         thWatch = watchThreshold.coerceAtMost(0.50f)
@@ -90,66 +106,97 @@ class DevElementOverlayView(context: Context) : View(context) {
         val offX = winLoc[0].toFloat()
         val offY = winLoc[1].toFloat()
         val (realW, realH) = resolveRealScreenSize()
-        val radius = 8f * density
-        val tagPadH = 6f * density
-        val tagPadV = 3.5f * density
+        val radius = 14f * density
+        val tagPadH = 8f * density
+        val tagPadV = 4f * density
+        val dotR = 3f * density
+        val dotGap = 5.5f * density
         val fm = textPaint.fontMetrics
         val tagH = (fm.descent - fm.ascent) + tagPadV * 2f
 
         for (el in boxes) {
             if (el.prob < 0.50f) continue
-            val l = (el.normLeft * realW - offX).coerceIn(2f * density, width - 4f * density)
-            val t = (el.normTop * realH - offY).coerceIn(2f * density, height - 4f * density)
-            val r = (el.normRight * realW - offX).coerceIn(l + 20f * density, width - 2f * density)
-            val b = (el.normBottom * realH - offY).coerceIn(t + 20f * density, height - 2f * density)
+            val l = (el.normLeft * realW - offX).coerceIn(3f * density, width - 6f * density)
+            val t = (el.normTop * realH - offY).coerceIn(3f * density, height - 6f * density)
+            val r = (el.normRight * realW - offX).coerceIn(l + 28f * density, width - 3f * density)
+            val b = (el.normBottom * realH - offY).coerceIn(t + 28f * density, height - 3f * density)
             drawRect.set(l, t, r, b)
 
             val isHigh = el.prob >= thHigh
             val pct = (el.prob * 100f).toInt()
-            val areaPct = (el.areaRatio * 100f).toInt()
+            val accentColor = if (isHigh) Color.parseColor("#E11D48") else Color.parseColor("#007AFF")
 
-            val mainColor = if (isHigh) Color.parseColor("#E05A47") else Color.parseColor("#E69156")
-
-            // 1. 极淡内填（一眼高亮所有 >= 50% 元素但不遮挡画面）
-            fillPaint.color = mainColor
-            fillPaint.alpha = if (isHigh) 28 else 18
+            // 1. 极淡通透内填（保持画面干净锐利，不遮挡观察）
+            fillPaint.color = accentColor
+            fillPaint.alpha = if (isHigh) 18 else 12
             canvas.drawRoundRect(drawRect, radius, radius, fillPaint)
 
-            // 2. 主边框
-            strokePaint.color = mainColor
-            strokePaint.alpha = if (isHigh) 248 else 230
-            strokePaint.strokeWidth = if (isHigh) 2.8f * density else 2.2f * density
-            canvas.drawRoundRect(drawRect, radius, radius, strokePaint)
+            // 2. 克制细边框（高危实线红框，观察区清透蓝细虚线）
+            canvas.drawRoundRect(drawRect, radius, radius, if (isHigh) highStrokePaint else watchStrokePaint)
 
-            // 3. 高危目标四角加粗 L 形瞄准角标
-            if (isHigh) {
-                val cornerLen = min(22f * density, min(drawRect.width(), drawRect.height()) * 0.22f)
-                cornerPaint.color = mainColor
-                cornerPaint.strokeWidth = 4.2f * density
-                canvas.drawLine(l, t + cornerLen, l, t, cornerPaint)
-                canvas.drawLine(l, t, l + cornerLen, t, cornerPaint)
-                canvas.drawLine(r - cornerLen, t, r, t, cornerPaint)
-                canvas.drawLine(r, t, r, t + cornerLen, cornerPaint)
-                canvas.drawLine(l, b - cornerLen, l, b, cornerPaint)
-                canvas.drawLine(l, b, l + cornerLen, b, cornerPaint)
-                canvas.drawLine(r - cornerLen, b, r, b, cornerPaint)
-                canvas.drawLine(r, b, r, b - cornerLen, cornerPaint)
-            }
+            // 3. 四角现代弧形瞄准角标
+            val arm = min(18f * density, min(drawRect.width(), drawRect.height()) * 0.22f)
+            val cr = min(radius, arm * 0.72f)
+            cornerPaint.color = accentColor
+            cornerPaint.alpha = if (isHigh) 248 else 225
+            cornerPaint.strokeWidth = if (isHigh) 2.8f * density else 2.2f * density
 
-            // 4. 角标标签（尽量画在框外上方，防止被下一帧录屏裁进图片主体）
-            val statusWord = if (isHigh) "AI高危" else "疑似AI"
-            val labelText = "#${el.index} $statusWord ${pct}% · ${areaPct}%屏"
+            drawCornerBracket(canvas, l, t, l + arm, t, l, t + arm, cr, 180f, 90f)
+            drawCornerBracket(canvas, r, t, r - arm, t, r, t + arm, cr, 270f, 90f)
+            drawCornerBracket(canvas, r, b, r - arm, b, r, b - arm, cr, 0f, 90f)
+            drawCornerBracket(canvas, l, b, l + arm, b, l, b - arm, cr, 90f, 90f)
+
+            // 4. 现代胶囊角标（深蓝灰磨砂底 + 状态圆点 + 简明概率）
+            val labelText = if (isHigh) "AI 高危 $pct%" else "疑似 AI $pct%"
             val textW = textPaint.measureText(labelText)
-            val tagW = textW + tagPadH * 2f
-            val tagL = min(max(l, 4f * density), width - tagW - 4f * density)
-            val aboveTop = t - tagH - 3f * density
-            val tagT = if (aboveTop >= 36f * density) aboveTop else (t + 4f * density)
+            val tagW = tagPadH * 2f + dotR * 2f + dotGap + textW
+            val tagL = min(max(l, 6f * density), width - tagW - 6f * density)
+            val aboveTop = t - tagH - 6f * density
+            val tagT = if (aboveTop >= 38f * density) aboveTop else (t + 6f * density)
             tagRect.set(tagL, tagT, tagL + tagW, tagT + tagH)
 
-            tagBgPaint.color = mainColor
-            tagBgPaint.alpha = if (isHigh) 235 else 210
-            canvas.drawRoundRect(tagRect, 5f * density, 5f * density, tagBgPaint)
-            canvas.drawText(labelText, tagL + tagPadH, tagT + tagPadV - fm.ascent, textPaint)
+            tagBgPaint.color = if (isHigh) Color.parseColor("#E8E11D48") else Color.parseColor("#E30F172A")
+            tagBorderPaint.color = if (isHigh) Color.parseColor("#66FFFFFF") else Color.parseColor("#88369BFF")
+            val tagRadius = tagH / 2f
+            canvas.drawRoundRect(tagRect, tagRadius, tagRadius, tagBgPaint)
+            canvas.drawRoundRect(tagRect, tagRadius, tagRadius, tagBorderPaint)
+
+            dotPaint.color = if (isHigh) Color.WHITE else Color.parseColor("#369BFF")
+            val dotCx = tagL + tagPadH + dotR
+            val dotCy = tagT + tagH / 2f
+            canvas.drawCircle(dotCx, dotCy, dotR, dotPaint)
+
+            textPaint.color = Color.WHITE
+            canvas.drawText(
+                labelText,
+                dotCx + dotR + dotGap,
+                tagT + tagPadV - fm.ascent,
+                textPaint,
+            )
         }
+    }
+
+    private fun drawCornerBracket(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        hx: Float,
+        hy: Float,
+        vx: Float,
+        vy: Float,
+        r: Float,
+        startAngle: Float,
+        sweepAngle: Float,
+    ) {
+        cornerPath.reset()
+        val dirX = if (hx > cx) 1f else -1f
+        val dirY = if (vy > cy) 1f else -1f
+        cornerPath.moveTo(hx, hy)
+        cornerPath.lineTo(cx + dirX * r, cy)
+        val arcL = if (dirX > 0) cx else cx - 2f * r
+        val arcT = if (dirY > 0) cy else cy - 2f * r
+        cornerPath.arcTo(arcL, arcT, arcL + 2f * r, arcT + 2f * r, startAngle, sweepAngle, false)
+        cornerPath.lineTo(vx, vy)
+        canvas.drawPath(cornerPath, cornerPaint)
     }
 }

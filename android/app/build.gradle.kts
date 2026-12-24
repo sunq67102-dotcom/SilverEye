@@ -2,7 +2,6 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
@@ -18,14 +17,18 @@ val hasReleaseSigning = keystorePropsFile.exists() &&
 
 android {
     namespace = "com.silvereye.app"
-    compileSdk = 35
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.silvereye.app"
-        minSdk = 29
-        targetSdk = 35
-        versionCode = 7
-        versionName = "3.2.1-mid-vad"
+        minSdk = 31
+        targetSdk = 36
+        versionCode = 8
+        versionName = "3.3.0-liquid"
 
         ndk {
             // 覆盖主流真机 arm64-v8a 与常见模拟器 x86_64
@@ -65,10 +68,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         compose = true
         buildConfig = true
@@ -89,21 +88,34 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2025.05.00")
+    val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
     implementation(composeBom)
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.animation:animation")
     // 升级至支持 Android 15/16 16KB 页面对齐版本，彻底消除系统兼容性弹窗
     implementation("androidx.graphics:graphics-path:1.0.1")
+
+    // Glasmio 0.1.7：官方 Android Jetpack Compose 液态玻璃交互层与动效管线
+    implementation("io.github.neoruaa.glasmio:glasmio-core:0.1.7")
+    implementation("io.github.neoruaa.glasmio:glasmio-glass:0.1.7")
+    implementation("io.github.neoruaa.glasmio:glasmio-ui:0.1.7")
+    implementation("io.github.neoruaa.glasmio:glasmio-icons:0.1.7")
 
     // 统一底层推理引擎（1.22.0 原生支持 16KB 页面对齐）
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")

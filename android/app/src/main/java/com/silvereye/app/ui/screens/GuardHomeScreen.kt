@@ -1,11 +1,20 @@
 package com.silvereye.app.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,29 +22,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.VideoLibrary
-import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -43,17 +40,36 @@ import androidx.compose.ui.unit.sp
 import com.silvereye.app.config.SettingsState
 import com.silvereye.app.model.FullDetectionReport
 import com.silvereye.app.service.SilverEyeAccessibilityService
-import com.silvereye.app.ui.components.DetectionReportCard
-import com.silvereye.app.ui.components.EditorialCard
+import com.silvereye.app.ui.components.CompactReportCard
+import com.silvereye.app.ui.components.FlatSectionCard
+import com.silvereye.app.ui.components.SectionHeader
+import com.silvereye.app.ui.motion.LiquidMotion
+import com.silvereye.app.ui.motion.springPress
 import com.silvereye.app.ui.theme.SilverEyeColors
+import io.github.neoruaa.glasmio.icons.SfIcon
 
 data class PermissionStatus(
     val overlayGranted: Boolean,
     val accessibilityEnabled: Boolean,
     val audioGranted: Boolean,
     val mediaAndNotifGranted: Boolean,
-)
+    val batteryUnrestricted: Boolean = false,
+) {
+    val runtimeGranted: Boolean get() = audioGranted && mediaAndNotifGranted
+    val readyCount: Int
+        get() = (if (overlayGranted) 1 else 0) +
+            (if (accessibilityEnabled) 1 else 0) +
+            (if (runtimeGranted) 1 else 0) +
+            (if (batteryUnrestricted) 1 else 0)
+    val allReady: Boolean get() = readyCount == 4
+}
 
+/**
+ * 守护首页（纯平白灰蓝内容层）：
+ * - 绝不使用液态玻璃作为内容底板，滚动时自然穿过顶栏与底栏液态玻璃交互层下方；
+ * - 权限面板与检测报告卡片均支持点击通过共享元素平滑展开为二级详情页，并支持侧滑可预测性返回。
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun GuardHomeScreen(
     settings: SettingsState,
@@ -63,70 +79,141 @@ fun GuardHomeScreen(
     permStatus: PermissionStatus,
     a11ySnapshot: SilverEyeAccessibilityService.A11yContextSnapshot,
     latestReport: FullDetectionReport?,
+    recentHistory: List<FullDetectionReport>,
+    scrollState: ScrollState,
+    contentPadding: PaddingValues,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
     onToggleGuard: () -> Unit,
-    onRequestOverlay: () -> Unit,
-    onRequestAccessibility: () -> Unit,
-    onRequestRuntimePerms: () -> Unit,
+    onOpenPermissions: () -> Unit,
     onOpenFeed: () -> Unit,
     onOpenInspect: () -> Unit,
-    onSpeak: (String) -> Unit,
+    onOpenReportDetail: (FullDetectionReport, String) -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        // 主守护开关卡
-        EditorialCard(
-            bgColor = if (isGuardRunning) SilverEyeColors.SageSoft else SilverEyeColors.SurfaceIvory,
-            borderColor = if (isGuardRunning) SilverEyeColors.Sage.copy(alpha = 0.45f) else SilverEyeColors.BorderStrong,
+    val pulseTransition = rememberInfiniteTransition(label = "guard_pulse")
+    val pulseScale by pulseTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = if (isGuardRunning) 1.24f else 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1500),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "pulse_scale",
+    )
+    val pulseAlpha by pulseTransition.animateFloat(
+        initialValue = if (isGuardRunning) 0.28f else 0f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1500),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "pulse_alpha",
+    )
+
+    with(sharedTransitionScope) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(SilverEyeColors.Canvas)
+                .verticalScroll(scrollState)
+                .padding(contentPadding)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(CircleShape)
-                            .background(if (isGuardRunning) SilverEyeColors.Sage else SilverEyeColors.Terracotta),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Rounded.Security, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+            // 1. 守护核心状态平铺主卡
+            FlatSectionCard(
+                containerColor = SilverEyeColors.SurfacePure,
+                borderColor = if (isGuardRunning) SilverEyeColors.TechBlue.copy(alpha = 0.35f) else SilverEyeColors.Hairline,
+                paddingDp = 20.dp,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(58.dp)) {
+                        if (isGuardRunning) {
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .graphicsLayer {
+                                        scaleX = pulseScale
+                                        scaleY = pulseScale
+                                        alpha = pulseAlpha
+                                    }
+                                    .clip(CircleShape)
+                                    .background(SilverEyeColors.TechBlue),
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clip(CircleShape)
+                                .background(if (isGuardRunning) SilverEyeColors.TechBlue else SilverEyeColors.TechBlueSoft),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            SfIcon(
+                                systemName = if (isGuardRunning) "shield.checkered" else "shield.fill",
+                                contentDescription = null,
+                                tint = if (isGuardRunning) Color.White else SilverEyeColors.TechBlue,
+                                size = 25.dp,
+                                weight = FontWeight.SemiBold,
+                            )
+                        }
                     }
-                    Column(modifier = Modifier.weight(1f)) {
+
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = if (isGuardRunning) "跨应用实时守护已开启" else "一键开启短视频防伪守护",
-                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
+                            text = if (isGuardRunning) "实时防伪守护中" else "一键开启短视频守护",
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = SilverEyeColors.InkPrimary,
                         )
                         Text(
                             text = if (isGuardRunning) {
-                                "正在离线监测画面、配音与话术（当前：${a11ySnapshot.foregroundAppLabel}）"
+                                "离线监测画面、配音与话术 · ${a11ySnapshot.foregroundAppLabel}"
                             } else {
-                                "完全在手机本地离线运行，绝不上传您的隐私视频与声音"
+                                "完全在手机端侧离线运行，绝不上传您的隐私视频与声音"
                             },
-                            style = MaterialTheme.typography.bodyMedium,
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            color = SilverEyeColors.InkSecondary,
                         )
                     }
                 }
 
-                Button(
-                    onClick = onToggleGuard,
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isGuardRunning) SilverEyeColors.Crimson else SilverEyeColors.InkPrimary,
-                        contentColor = Color.White,
-                    ),
+                Spacer(Modifier.height(16.dp))
+
+                // 清透科技蓝主启停按钮（纯平高对比，弹簧微缩触感）
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (isGuardRunning) SilverEyeColors.AlertRed else SilverEyeColors.TechBlue)
+                        .springPress(pressedScale = 0.97f, onClick = onToggleGuard),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(if (isGuardRunning) Icons.Rounded.Stop else Icons.Rounded.PlayArrow, contentDescription = null)
-                    Spacer(Modifier.size(8.dp))
-                    Text(
-                        text = if (isGuardRunning) "停止跨应用悬浮守护" else "开启悬浮窗全链路守护",
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        SfIcon(
+                            systemName = if (isGuardRunning) "stop.fill" else "play.fill",
+                            contentDescription = null,
+                            tint = Color.White,
+                            size = 16.dp,
+                            weight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = if (isGuardRunning) "停止跨应用悬浮守护" else "开启悬浮窗全链路守护",
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
+
+                Spacer(Modifier.height(14.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -134,134 +221,206 @@ fun GuardHomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "性能档位：${settings.effectiveTier.displayName}（${settings.effectiveTier.sampleFps} fps）",
+                        text = "${settings.effectiveTier.displayName} · ${settings.effectiveTier.sampleFps} fps",
                         fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace,
                         color = SilverEyeColors.InkSecondary,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(SilverEyeColors.Canvas)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
                     )
-                    Text(
-                        text = if (modelsReady) "全链路离线模型就绪" else "首次加载模型中…",
-                        fontSize = 12.sp,
-                        color = if (modelsReady) SilverEyeColors.Sage else SilverEyeColors.TerracottaDeep,
-                        fontWeight = FontWeight.SemiBold,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(if (modelsReady) SilverEyeColors.SafeGreen else SilverEyeColors.TechBlue),
+                        )
+                        Text(
+                            text = if (modelsReady) "离线模型已就绪" else "正在预热模型…",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (modelsReady) SilverEyeColors.SafeGreen else SilverEyeColors.TechBlue,
+                        )
+                    }
+                }
+            }
+
+            // 2. 权限摘要平铺条（共享元素入口：全部就绪自动精简，点击平滑展开权限体检详情页）
+            FlatSectionCard(
+                modifier = Modifier
+                    .sharedBounds(
+                        sharedContentState = rememberSharedContentState(key = "perm_summary_card"),
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        boundsTransform = LiquidMotion.SharedBoundsTransform,
+                    )
+                    .springPress(pressedScale = 0.975f, onClick = onOpenPermissions),
+                containerColor = SilverEyeColors.SurfacePure,
+                borderColor = if (permStatus.allReady) SilverEyeColors.Hairline else SilverEyeColors.TechBlue.copy(alpha = 0.30f),
+                paddingDp = 14.dp,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .sharedElement(
+                                sharedContentState = rememberSharedContentState(key = "perm_summary_icon"),
+                                animatedVisibilityScope = animatedVisibilityScope,
+                                boundsTransform = LiquidMotion.SharedBoundsTransform,
+                            )
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(if (permStatus.allReady) SilverEyeColors.SafeGreenSoft else SilverEyeColors.TechBlueSoft),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SfIcon(
+                            systemName = if (permStatus.allReady) "checkmark.circle.fill" else "hand.raised.fill",
+                            contentDescription = null,
+                            tint = if (permStatus.allReady) SilverEyeColors.SafeGreen else SilverEyeColors.TechBlue,
+                            size = 18.dp,
+                            weight = FontWeight.SemiBold,
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (permStatus.allReady) "守护权限全部就绪" else "系统权限待配置（${permStatus.readyCount}/4）",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SilverEyeColors.InkPrimary,
+                            modifier = Modifier.sharedBounds(
+                                sharedContentState = rememberSharedContentState(key = "perm_summary_title"),
+                                animatedVisibilityScope = animatedVisibilityScope,
+                                boundsTransform = LiquidMotion.SharedBoundsTransform,
+                            ),
+                        )
+                        Text(
+                            text = if (permStatus.allReady) "悬浮窗、无障碍、音频与电池无限制已就绪" else "点击一键开启权限与电池无限制（防止后台被杀）",
+                            fontSize = 12.sp,
+                            color = SilverEyeColors.InkSecondary,
+                        )
+                    }
+                    SfIcon(
+                        systemName = "chevron.right",
+                        contentDescription = null,
+                        tint = SilverEyeColors.InkMuted,
+                        size = 13.dp,
+                        weight = FontWeight.SemiBold,
                     )
                 }
             }
-        }
 
-        // 快捷双入口（本机连播台 & 相册精检）
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            QuickEntryCard(
-                title = "本机短视频连播",
-                sub = "上下滑切视频实时检测",
-                onClick = onOpenFeed,
-                modifier = Modifier.weight(1f),
-            )
-            QuickEntryCard(
-                title = "相册视频/图/音精检",
-                sub = "完整全链路报告与溯源",
-                onClick = onOpenInspect,
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        // 全权限引导状态面板（点击即去系统页授权）
-        EditorialCard {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("系统权限配置（保障跨应用全链路守护）", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                PermRow(
-                    title = "全局悬浮窗权限",
-                    desc = "刷短视频时在屏幕边缘展示适老提醒胶囊",
-                    granted = permStatus.overlayGranted,
-                    onClick = onRequestOverlay,
+            // 3. 快捷双入口（清晰区分图标与层次）
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                QuickFlatEntryCard(
+                    iconName = "play.rectangle.fill",
+                    iconBg = SilverEyeColors.TechBlueSoft,
+                    iconTint = SilverEyeColors.TechBlue,
+                    title = "本机连播台",
+                    sub = "上下滑刷视频实时检测",
+                    onClick = onOpenFeed,
+                    modifier = Modifier.weight(1f),
                 )
-                PermRow(
-                    title = "无障碍守护服务",
-                    desc = "自动感知滑屏切换（切视频即清旧结果）并抓取商品/标题文字",
-                    granted = permStatus.accessibilityEnabled,
-                    onClick = onRequestAccessibility,
-                )
-                PermRow(
-                    title = "麦克风与媒体存储权限",
-                    desc = "读取本机视频/音频及跨应用内录受限时拾音兜底",
-                    granted = permStatus.audioGranted && permStatus.mediaAndNotifGranted,
-                    onClick = onRequestRuntimePerms,
+                QuickFlatEntryCard(
+                    iconName = "doc.text.magnifyingglass",
+                    iconBg = SilverEyeColors.SurfaceSubtle,
+                    iconTint = SilverEyeColors.InkPrimary,
+                    title = "相册全链路精检",
+                    sub = "视频、图片、音频与话术",
+                    onClick = onOpenInspect,
+                    modifier = Modifier.weight(1f),
                 )
             }
-        }
 
-        // 最近一次实时守护结果
-        if (latestReport != null) {
-            Text("最近一次实时守护结论", style = MaterialTheme.typography.titleMedium)
-            DetectionReportCard(
-                report = latestReport,
-                isDeveloperMode = isDeveloperMode,
-                onSpeakAdvice = onSpeak,
-            )
-        }
+            // 4. 最近一次实时守护结论（点击通过共享元素平滑展开详情）
+            if (latestReport != null) {
+                SectionHeader(title = "实时守护最新结论", trailing = "点卡片看溯源")
+                CompactReportCard(
+                    report = latestReport,
+                    sharedKeyPrefix = "home_live",
+                    isDeveloperMode = isDeveloperMode,
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                    onClick = { onOpenReportDetail(latestReport, "home_live") },
+                )
+            }
 
-        Spacer(Modifier.height(16.dp))
+            // 5. 最近精检记录（共享元素列表）
+            val displayHistory = recentHistory.filterNot { it.id == latestReport?.id }.take(4)
+            if (displayHistory.isNotEmpty()) {
+                SectionHeader(
+                    title = "最近检测记录",
+                    trailing = "共 ${recentHistory.size} 条",
+                    onTrailingClick = onOpenInspect,
+                )
+                displayHistory.forEach { item ->
+                    CompactReportCard(
+                        report = item,
+                        sharedKeyPrefix = "home_hist",
+                        isDeveloperMode = isDeveloperMode,
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        onClick = { onOpenReportDetail(item, "home_hist") },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+        }
     }
 }
 
 @Composable
-private fun QuickEntryCard(
+private fun QuickFlatEntryCard(
+    iconName: String,
+    iconBg: Color,
+    iconTint: Color,
     title: String,
     sub: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = modifier.clickable { onClick() },
-        shape = RoundedCornerShape(14.dp),
-        color = SilverEyeColors.SurfaceIvory,
-        border = BorderStroke(1.dp, SilverEyeColors.BorderHairline),
+    FlatSectionCard(
+        modifier = modifier.springPress(pressedScale = 0.965f, onClick = onClick),
+        paddingDp = 16.dp,
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Icon(Icons.Rounded.VideoLibrary, contentDescription = null, tint = SilverEyeColors.TerracottaDeep, modifier = Modifier.size(22.dp))
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = SilverEyeColors.InkPrimary)
-            Text(sub, fontSize = 12.sp, color = SilverEyeColors.InkMuted)
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(iconBg),
+            contentAlignment = Alignment.Center,
+        ) {
+            SfIcon(
+                systemName = iconName,
+                contentDescription = null,
+                tint = iconTint,
+                size = 19.dp,
+                weight = FontWeight.SemiBold,
+            )
         }
-    }
-}
-
-@Composable
-private fun PermRow(
-    title: String,
-    desc: String,
-    granted: Boolean,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (granted) SilverEyeColors.SageSoft else SilverEyeColors.CanvasWarm)
-            .clickable(enabled = !granted) { onClick() }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(
-            imageVector = if (granted) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
-            contentDescription = null,
-            tint = if (granted) SilverEyeColors.Sage else SilverEyeColors.TerracottaDeep,
-            modifier = Modifier.size(22.dp),
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = title,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = SilverEyeColors.InkPrimary,
         )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SilverEyeColors.InkPrimary)
-            Text(desc, fontSize = 12.sp, color = SilverEyeColors.InkSecondary)
-        }
-        if (!granted) {
-            OutlinedButton(
-                onClick = onClick,
-                shape = RoundedCornerShape(999.dp),
-                border = BorderStroke(1.dp, SilverEyeColors.Terracotta),
-            ) {
-                Text("去开启", fontSize = 12.sp, color = SilverEyeColors.TerracottaDeep)
-            }
-        } else {
-            Text("已就绪", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = SilverEyeColors.Sage)
-        }
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = sub,
+            fontSize = 12.sp,
+            color = SilverEyeColors.InkMuted,
+            maxLines = 1,
+        )
     }
 }
