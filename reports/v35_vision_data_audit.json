@@ -1,0 +1,37 @@
+{
+  "mode": "cloud_rebuild_v35",
+  "elapsed_sec": 79.6,
+  "output_parquet": "D:\\SilverEye-Workspace\\03_splits_v3\\vision_splits_v35.parquet",
+  "total_rows": 19447,
+  "splits": {
+    "train": 15953,
+    "val": 1754,
+    "calib": 1740
+  },
+  "sources": {
+    "WildDeepfake": 7269,
+    "Hemg-General": 7194,
+    "v31_ui_posters": 2395,
+    "with_id_celeb-df": 1583,
+    "OpenFake-Core": 1006
+  },
+  "effects": {
+    "source": 11847,
+    "skin_smoothing_light": 760,
+    "skin_smoothing_medium": 760,
+    "skin_smoothing_heavy": 760,
+    "face_warp": 760,
+    "filter": 760,
+    "sticker": 760,
+    "background_blur": 760,
+    "sharpen": 760,
+    "caption_compression": 760,
+    "visual_mix": 760
+  },
+  "zero_leakage_group_overlaps": {
+    "train_val": 0,
+    "train_calib": 0,
+    "val_calib": 0,
+    "status": "PASS"
+  }
+}

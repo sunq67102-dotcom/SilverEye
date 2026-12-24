@@ -49,7 +49,7 @@ class SilverEyeAccessibilityService : AccessibilityService() {
             "tv.danmaku.bili" to "哔哩哔哩",
             "com.xingin.xhs" to "小红书",
             "com.tencent.mm" to "微信 / 视频号",
-            "com.silvereye.app" to "银龄慧眼",
+            "com.silvereye.app" to "静鉴",
         )
 
         private val UI_NOISE_EXACT = setOf(
@@ -60,7 +60,7 @@ class SilverEyeAccessibilityService : AccessibilityService() {
         private val UI_NOISE_SUBSTRINGS = listOf(
             "，按钮", ", 按钮", "按钮", "点击进入", "作者主页", "拍同款", "点赞数", "评论数",
             "收藏数", "转发数", "分享给", "未选中", "已选中", "播放进度", "拖动进度", "悬浮窗",
-            "银龄慧眼", "正在直播", "进入直播间", "双指缩放", "长按倍速",
+            "银龄慧眼", "静鉴", "正在直播", "进入直播间", "双指缩放", "长按倍速",
         )
         private val COUNT_ONLY_REGEX = Regex("^[0-9.,:+\\-万亿千百wWkKmM\\s赞评转藏分享关注]+$")
 

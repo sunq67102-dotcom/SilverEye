@@ -7,6 +7,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -63,9 +65,15 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.silvereye.app.accessibility.ChannelTone
+import com.silvereye.app.accessibility.ChannelVisualBadge
+import com.silvereye.app.accessibility.JournalColors
+import com.silvereye.app.accessibility.JournalHighlightedText
+import com.silvereye.app.accessibility.JournalStickerBadge
+import com.silvereye.app.accessibility.SensoryCompensationFormatter
+import com.silvereye.app.accessibility.channelToneColors
 import com.silvereye.app.model.FullDetectionReport
 import com.silvereye.app.model.VerdictLevel
-import com.silvereye.app.ui.components.verdictVisualOf
 import com.silvereye.app.ui.motion.LiquidMotion
 import com.silvereye.app.ui.motion.MistVisibility
 import com.silvereye.app.ui.motion.mistLayer
@@ -73,6 +81,7 @@ import com.silvereye.app.ui.motion.springPress
 import com.silvereye.app.ui.theme.SilverEyeColors
 import com.silvereye.app.ui.theme.SilverEyeTheme
 import io.github.neoruaa.glasmio.icons.SfIcon
+import kotlinx.coroutines.delay
 import kotlin.math.max
 
 /**
@@ -111,15 +120,16 @@ internal class OverlayWindowLifecycleOwner : LifecycleOwner, ViewModelStoreOwner
     }
 }
 
-/** 悬浮窗贴合轮廓几何常量（Window 大小严格贴合玻璃圆角，配合 SurfaceFlinger 硬件级局部实时背景模糊）。 */
+/** 静鉴悬浮窗几何常量（Window 大小严格贴合液态玻璃圆角轮廓，配合 SurfaceFlinger 120fps 实时局部背景模糊）。 */
 internal object OverlayMetrics {
-    val ElderDotSize = 40.dp
-    val DevCapsuleW = 122.dp
+    val SilentCapsuleW = 166.dp
+    val SilentCapsuleH = 42.dp
+    val DevCapsuleW = 132.dp
     val DevCapsuleH = 38.dp
-    val ExpandedElderW = 294.dp
-    val ExpandedElderH = 314.dp
-    val ExpandedDevW = 306.dp
-    val ExpandedDevH = 334.dp
+    val ExpandedSilentW = 308.dp
+    val ExpandedSilentH = 388.dp
+    val ExpandedDevW = 318.dp
+    val ExpandedDevH = 404.dp
 }
 
 data class OverlayUiState(
@@ -134,10 +144,10 @@ data class OverlayUiState(
 )
 
 /**
- * 跨应用 120fps 实时硬件局部模糊液态玻璃悬浮窗内容层：
- * - 真实跨应用底层画面模糊由 Android SurfaceFlinger 硬件合成器通过 `Window.setBackgroundBlurRadius` 120fps 实时驱动
- *   （只作用于窗口圆角轮廓内部，窗外 100% 清晰锐利，拖动与底层视频播放零延迟同步流动，绝无套娃重影）；
- * - Compose 层专注绘制液态玻璃菲涅尔高光边缘、顶部镜面折射光带与雾聚/雾散丝滑交互内容，常态 0fps 零耗电！
+ * 静鉴（SilentLens）跨应用 120fps 实时硬件局部模糊液态玻璃悬浮窗内容层：
+ * - 普通「静鉴」收起态：两段式灵动液态胶囊——先亮程度判断（如「疑似 AI · 86%」），紧接着直接翻牌显示具体病灶（「配音疑似 AI · 86%」/「正常美颜 · 非AI」）；
+ * - 普通「静鉴」展开态：白灰蓝液态玻璃 + 轻手帐荧光笔批注卡片，详细披露音画后期证据与离线滚动字幕（高危词荧光圈画）；
+ * - 研发模式展开态：三页签科研 HUD，披露原始 logit、温度 T、元素融合权重 w、Top-3 后期分布与 7 类话术概率。
  */
 @Composable
 fun FloatingOverlayContent(
@@ -167,7 +177,6 @@ fun FloatingOverlayContent(
         val cornerRadius = if (state.isExpanded) 26.dp else 999.dp
         val shape = RoundedCornerShape(cornerRadius)
 
-        // 顶部镜面折射高光渐变 + 菲涅尔边缘描边（完全透出底下 SurfaceFlinger 120fps 实时模糊画面）
         val specularRimBrush = if (state.isDev) {
             Brush.linearGradient(
                 listOf(
@@ -180,7 +189,7 @@ fun FloatingOverlayContent(
             Brush.linearGradient(
                 listOf(
                     Color.White.copy(alpha = 0.92f),
-                    Color.White.copy(alpha = 0.45f),
+                    Color.White.copy(alpha = 0.48f),
                     Color(0x66CBD5E1),
                 ),
             )
@@ -197,9 +206,9 @@ fun FloatingOverlayContent(
         } else {
             Brush.verticalGradient(
                 listOf(
-                    Color.White.copy(alpha = 0.36f),
-                    Color.White.copy(alpha = 0.08f),
-                    Color.White.copy(alpha = 0.20f),
+                    Color.White.copy(alpha = 0.38f),
+                    Color.White.copy(alpha = 0.10f),
+                    Color.White.copy(alpha = 0.22f),
                 ),
             )
         }
@@ -249,7 +258,7 @@ fun FloatingOverlayContent(
                     if (state.isDev) {
                         DeveloperMiniCapsuleBody(state = state, accent = animatedAccent)
                     } else {
-                        ElderMinimalDotBody(accent = animatedAccent)
+                        SilentLensTwoStageCapsuleBody(state = state, accent = animatedAccent)
                     }
                 } else {
                     if (state.isDev) {
@@ -261,7 +270,7 @@ fun FloatingOverlayContent(
                             onOpenHome = onOpenHome,
                         )
                     } else {
-                        ElderExpandedCardBody(
+                        SilentLensJournalExpandedCard(
                             state = state,
                             accent = animatedAccent,
                             dragModifier = dragModifier,
@@ -277,33 +286,109 @@ fun FloatingOverlayContent(
 }
 
 /**
- * 普通模式收起态：0fps 静态纯净极简小圆点（完全零后台空转动画，零 GC，高留存！）。
+ * 静鉴普通模式收起态：两段式动态液态玻璃胶囊！
+ * - 阶段 0（约 1.15s）：先给出 AI 真假程度判断（如「疑似 AI · 86%」「实拍可信」）；
+ * - 阶段 1（紧接着自动翻牌展示）：直接亮出具体问题所在（如「配音疑似 AI · 86%」「正常美颜 · 非AI」「命中神药话术」）；
+ * - 底部内置 2.5dp 无级程度微条，视觉一眼感知 50%~100% 风险拉升。
  */
 @Composable
-private fun ElderMinimalDotBody(accent: Color) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
+private fun SilentLensTwoStageCapsuleBody(
+    state: OverlayUiState,
+    accent: Color,
+) {
+    val presentation = remember(state.report) { SensoryCompensationFormatter.format(state.report) }
+    val contentKey = "${state.isStandby}|${presentation.capsuleStage1Degree}|${presentation.capsuleStage2Issue}"
+    var stage by remember(contentKey) { mutableIntStateOf(0) }
+
+    LaunchedEffect(contentKey) {
+        if (state.isStandby || state.report == null) {
+            stage = 0
+            return@LaunchedEffect
+        }
+        stage = 0
+        delay(1150L)
+        stage = 1
+        // 风险态时每隔 4.2 秒温柔交替一次“程度 ↔ 具体病灶”，稳态可信时停留在阶段 1（直接展示“正常美颜·非AI”定心丸）
+        if (presentation.degreeScore >= 0.48f || presentation.isHighRisk) {
+            while (true) {
+                delay(3800L)
+                stage = 0
+                delay(1400L)
+                stage = 1
+            }
+        }
+    }
+
+    val displayText = when {
+        state.isStandby -> "静鉴 · 待机"
+        stage == 0 -> presentation.capsuleStage1Degree
+        else -> presentation.capsuleStage2Issue
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 11.dp, vertical = 5.dp),
+        verticalArrangement = Arrangement.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .size(18.dp)
-                .clip(CircleShape)
-                .background(accent.copy(alpha = 0.24f)),
-            contentAlignment = Alignment.Center,
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(10.dp)
+                    .size(9.dp)
                     .clip(CircleShape)
                     .background(accent),
             )
+            AnimatedContent(
+                targetState = displayText,
+                modifier = Modifier.weight(1f),
+                transitionSpec = {
+                    (fadeIn(LiquidMotion.snappySpring()) + slideInVertically { it / 2 }) togetherWith
+                        (fadeOut(LiquidMotion.snappySpring()) + slideOutVertically { -it / 2 })
+                },
+                label = "capsule_stage_flip",
+            ) { txt ->
+                Text(
+                    text = txt,
+                    color = SilverEyeColors.InkPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (!state.isStandby && state.report != null && presentation.degreeScore > 0.02f) {
+            Spacer(Modifier.height(3.dp))
+            val frac by animateFloatAsState(
+                targetValue = presentation.degreeScore.coerceIn(0.06f, 1f),
+                animationSpec = LiquidMotion.mistSpring(),
+                label = "capsule_degree_bar",
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.5.dp)
+                    .clip(CircleShape)
+                    .background(SilverEyeColors.InkPrimary.copy(alpha = 0.12f)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(frac)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(accent),
+                )
+            }
         }
     }
 }
 
 /**
- * 开发者模式收起态：紧凑灵动玻璃遥测胶囊（静态 0fps，仅数据更新时刷新）。
+ * 研发模式收起态：紧凑灵动玻璃遥测胶囊（直接展示 AI 率与单帧总耗时）。
  */
 @Composable
 private fun DeveloperMiniCapsuleBody(
@@ -317,7 +402,7 @@ private fun DeveloperMiniCapsuleBody(
     val mainScore = when {
         state.isStandby -> "待机"
         maxAi == null -> "--%"
-        else -> "${(maxAi * 100).toInt()}%"
+        else -> "AI ${(maxAi * 100).toInt()}%"
     }
     val msStr = if (state.isStandby || rep == null) "" else "${rep.telemetry.totalMs}ms"
 
@@ -338,7 +423,7 @@ private fun DeveloperMiniCapsuleBody(
         Text(
             text = mainScore,
             color = Color.White,
-            fontSize = 12.sp,
+            fontSize = 11.5.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,
             maxLines = 1,
@@ -355,7 +440,7 @@ private fun DeveloperMiniCapsuleBody(
             Text(
                 text = msStr,
                 color = Color(0xFFE2E8F0),
-                fontSize = 10.5.sp,
+                fontSize = 10.sp,
                 fontFamily = FontFamily.Monospace,
                 maxLines = 1,
             )
@@ -364,10 +449,10 @@ private fun DeveloperMiniCapsuleBody(
 }
 
 /**
- * 普通模式展开态（实时硬件模糊液态玻璃卡片）：清爽白灰蓝高可读适老提醒卡。
+ * 静鉴普通模式展开态：白灰蓝实时硬件模糊液态玻璃 + 轻手帐荧光笔批注细节披露卡。
  */
 @Composable
-private fun ElderExpandedCardBody(
+private fun SilentLensJournalExpandedCard(
     state: OverlayUiState,
     accent: Color,
     dragModifier: Modifier,
@@ -376,21 +461,22 @@ private fun ElderExpandedCardBody(
     onOpenHome: () -> Unit,
 ) {
     val report = state.report
+    val presentation = remember(report) { SensoryCompensationFormatter.format(report) }
     val verdict = report?.verdict
-    val vis = verdict?.let { verdictVisualOf(it.level) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
+            .padding(14.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Column(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
+            // 顶部拖动手柄 + 手帐便签徽章 + 关闭钮
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -401,37 +487,33 @@ private fun ElderExpandedCardBody(
                         .weight(1f)
                         .then(dragModifier),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(accent.copy(alpha = 0.16f))
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Box(Modifier.size(7.dp).clip(CircleShape).background(accent))
+                    val stickerBg = when {
+                        state.isStandby -> Color.White.copy(alpha = 0.45f)
+                        presentation.isHighRisk -> JournalColors.MarkerCoral.copy(alpha = 0.42f)
+                        presentation.degreeScore >= 0.48f -> JournalColors.MarkerYellow.copy(alpha = 0.55f)
+                        else -> JournalColors.MarkerMint.copy(alpha = 0.45f)
+                    }
+                    JournalStickerBadge(
+                        text = if (state.isStandby) "◌ 静鉴 · 静默待机" else presentation.statusBadge,
+                        accentColor = if (state.isStandby) SilverEyeColors.InkSecondary else accent,
+                        markerBg = stickerBg,
+                    )
+                    if (!state.isStandby && presentation.degreeScore >= 0.48f) {
                         Text(
-                            text = when {
-                                state.isStandby -> "静默待机"
-                                verdict?.level == VerdictLevel.HIGH -> "AI 合成高风险"
-                                verdict?.textRiskFlagged == true -> "高危话术提醒"
-                                verdict?.level == VerdictLevel.MEDIUM -> "建议谨慎核实"
-                                verdict?.level == VerdictLevel.LOW -> "实时守护 · 安全"
-                                else -> "银龄慧眼守护中"
-                            },
-                            color = accent,
-                            fontSize = 12.sp,
+                            text = "${(presentation.degreeScore * 100).toInt()}%",
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                            color = accent,
                         )
                     }
                 }
 
-                Spacer(Modifier.width(8.dp))
-
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(30.dp)
                         .clip(CircleShape)
                         .background(SilverEyeColors.InkPrimary.copy(alpha = 0.10f))
                         .springPress(onClick = onCollapse),
@@ -441,7 +523,7 @@ private fun ElderExpandedCardBody(
                         systemName = "xmark",
                         contentDescription = "收起",
                         tint = SilverEyeColors.InkPrimary,
-                        size = 12.dp,
+                        size = 11.dp,
                         weight = FontWeight.Bold,
                     )
                 }
@@ -449,55 +531,95 @@ private fun ElderExpandedCardBody(
 
             if (state.isStandby) {
                 Text(
-                    text = "当前处于「${state.standbyReason}」非媒体页，已自动静默待机；切回短视频后自动恢复守护。",
-                    fontSize = 14.sp,
-                    lineHeight = 21.sp,
-                    color = SilverEyeColors.InkPrimary,
-                )
-            } else if (verdict == null) {
-                Text(
-                    text = "正在离线守护当前屏幕，打开任意短视频播放即可实时识别画面、配音与话术。",
-                    fontSize = 14.sp,
-                    lineHeight = 21.sp,
+                    text = "当前处于「${state.standbyReason}」非媒体页，静鉴已自动休眠不打扰；切回短视频后即刻恢复无声守护。",
+                    fontSize = 13.5.sp,
+                    lineHeight = 20.sp,
                     color = SilverEyeColors.InkPrimary,
                 )
             } else {
-                Text(
-                    text = verdict.headline,
-                    fontSize = 17.sp,
-                    lineHeight = 23.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = SilverEyeColors.InkPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = verdict.elderAdvice,
-                    fontSize = 13.5.sp,
-                    lineHeight = 20.sp,
-                    color = SilverEyeColors.InkPrimary.copy(alpha = 0.85f),
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                // 1. 主结论 + 消焦虑/聚焦手帐指引卡
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(JournalColors.PaperBg.copy(alpha = 0.82f))
+                        .border(0.8.dp, JournalColors.PaperBorder, RoundedCornerShape(14.dp))
+                        .padding(11.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    OverlayMiniPart("画面", verdict.hasVision, verdict.visionAlert, Modifier.weight(1f))
-                    OverlayMiniPart("声音", verdict.hasAudio, verdict.audioAlert, Modifier.weight(1f))
-                    OverlayMiniPart(
-                        report.text?.sceneName?.take(4) ?: "话术",
-                        report.text != null,
-                        verdict.textRiskFlagged,
-                        Modifier.weight(1f),
-                    )
-                }
-                if (verdict.verifyTips.isNotEmpty()) {
                     Text(
-                        text = "建议：${verdict.verifyTips.first()}",
+                        text = presentation.mainTitle,
+                        fontSize = 15.5.sp,
+                        lineHeight = 21.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = SilverEyeColors.InkPrimary,
+                    )
+                    Text(
+                        text = presentation.calmGuidance,
                         fontSize = 12.5.sp,
                         lineHeight = 18.sp,
-                        color = SilverEyeColors.InkPrimary,
+                        color = SilverEyeColors.InkSecondary,
+                    )
+                }
+
+                // 2. 画面 / 配音 / 话术 三重编码细节披露卡（图标 + 短语 + 详细依据）
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    JournalChannelRow(presentation.visionBadge)
+                    JournalChannelRow(presentation.audioBadge)
+                    JournalChannelRow(presentation.textBadge)
+                }
+
+                // 3. 手帐荧光笔实时离线字幕区（听觉代偿核心：高危词用荧光笔直接圈亮！）
+                if (presentation.liveSubtitle.isNotBlank()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(Color.White.copy(alpha = 0.62f))
+                            .border(0.8.dp, SilverEyeColors.TechBlue.copy(alpha = 0.22f), RoundedCornerShape(13.dp))
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "✦ 离线实况字幕",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SilverEyeColors.TechBlueDeep,
+                            )
+                            if (presentation.highlightedWords.isNotEmpty()) {
+                                Text(
+                                    text = "已圈出 ${presentation.highlightedWords.size} 处高危词",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = SilverEyeColors.AlertRed,
+                                )
+                            }
+                        }
+                        JournalHighlightedText(
+                            text = presentation.liveSubtitle,
+                            keywords = presentation.highlightedWords,
+                            fontSize = 12.5.sp,
+                            lineHeight = 18.sp,
+                            maxLines = 3,
+                        )
+                    }
+                }
+
+                // 4. 场景核实建议（轻量一句）
+                if (verdict != null && verdict.verifyTips.isNotEmpty()) {
+                    Text(
+                        text = "核实建议：${verdict.verifyTips.first()}",
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.5.sp,
+                        color = SilverEyeColors.InkPrimary.copy(alpha = 0.85f),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -505,98 +627,104 @@ private fun ElderExpandedCardBody(
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
 
+        // 底部安静克制操作栏：手帐确认/止震 + 可选点击朗读小钮 + 主界面详情
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (verdict != null && !state.isStandby) {
+            if (!state.isStandby && verdict != null) {
                 Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(40.dp)
+                        .size(38.dp)
                         .clip(CircleShape)
-                        .background(if (vis != null && verdict.level == VerdictLevel.HIGH) SilverEyeColors.AlertRed else SilverEyeColors.TechBlue)
-                        .springPress(onClick = { onSpeak("${verdict.headline}。${verdict.elderAdvice}") }),
+                        .background(Color.White.copy(alpha = 0.60f))
+                        .border(0.8.dp, Color.White.copy(alpha = 0.82f), CircleShape)
+                        .springPress(onClick = { onSpeak("${presentation.mainTitle}。${presentation.calmGuidance}") }),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        SfIcon(
-                            systemName = "speaker.wave.2.fill",
-                            contentDescription = null,
-                            tint = Color.White,
-                            size = 14.dp,
-                            weight = FontWeight.SemiBold,
-                        )
-                        Text("语音播报", color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                    SfIcon(
+                        systemName = "speaker.wave.2.fill",
+                        contentDescription = "按需朗读",
+                        tint = SilverEyeColors.InkPrimary,
+                        size = 14.dp,
+                        weight = FontWeight.SemiBold,
+                    )
                 }
-            } else {
-                Spacer(Modifier.weight(1f))
             }
 
             Box(
                 modifier = Modifier
-                    .height(40.dp)
+                    .weight(1f)
+                    .height(38.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.55f))
-                    .border(0.8.dp, Color.White.copy(alpha = 0.75f), CircleShape)
-                    .springPress(onClick = onOpenHome)
-                    .padding(horizontal = 14.dp),
+                    .background(if (presentation.isHighRisk) SilverEyeColors.AlertRed else SilverEyeColors.TechBlue)
+                    .springPress(onClick = onOpenHome),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("主界面", color = SilverEyeColors.InkPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = if (presentation.isHighRisk) "查看完整证据详情" else "打开静鉴主界面",
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun OverlayMiniPart(
-    label: String,
-    available: Boolean,
-    alert: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val bg = when {
-        !available -> Color.White.copy(alpha = 0.38f)
-        alert -> SilverEyeColors.AlertRed.copy(alpha = 0.16f)
-        else -> Color.White.copy(alpha = 0.48f)
-    }
-    val fg = when {
-        !available -> SilverEyeColors.InkSecondary
-        alert -> SilverEyeColors.AlertRed
-        else -> SilverEyeColors.SafeGreen
-    }
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(bg)
-            .border(0.6.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
-            .padding(vertical = 6.dp, horizontal = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+private fun JournalChannelRow(badge: ChannelVisualBadge) {
+    val (fg, softBg) = channelToneColors(badge.tone)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(11.dp))
+            .background(Color.White.copy(alpha = 0.56f))
+            .border(0.7.dp, fg.copy(alpha = 0.24f), RoundedCornerShape(11.dp))
+            .padding(horizontal = 9.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(label, fontSize = 11.sp, color = SilverEyeColors.InkPrimary.copy(alpha = 0.78f), maxLines = 1)
-        Text(
-            text = when {
-                !available -> "跳过"
-                alert -> "异常"
-                else -> "正常"
-            },
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            color = fg,
-        )
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(7.dp))
+                .background(softBg)
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "${badge.iconGlyph} ${badge.channelName}",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = fg,
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = badge.statusPhrase,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = fg,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = badge.detailSubtext,
+                fontSize = 10.5.sp,
+                color = SilverEyeColors.InkSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
 /**
- * 开发者模式展开态（120fps 实时硬件局部模糊深蓝灰 HUD 仪表盘）。
+ * 研发模式展开态（120fps 实时硬件局部模糊深蓝灰 HUD 仪表盘）：
+ * 完整披露各路 AI 率、原始 logit、温度 T、元素融合权重 w、Top-3 后期分布、7 类话术分布与 OCR/ASR 原文。
  */
 @Composable
 private fun DeveloperExpandedHudBody(
@@ -613,7 +741,7 @@ private fun DeveloperExpandedHudBody(
         modifier = Modifier
             .fillMaxSize()
             .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -629,14 +757,14 @@ private fun DeveloperExpandedHudBody(
             ) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(accent))
                 Text(
-                    text = if (state.isStandby) "HUD · 待机" else "SilverEye HUD",
+                    text = if (state.isStandby) "静鉴研发 · 待机" else "SilentLens 研发 HUD",
                     color = Color.White,
-                    fontSize = 13.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 if (rep?.verdict?.isV3Isolated == true) {
                     Text(
-                        text = "v3",
+                        text = "v3.4",
                         color = SilverEyeColors.TechBlueBright,
                         fontSize = 10.sp,
                         fontFamily = FontFamily.Monospace,
@@ -650,7 +778,7 @@ private fun DeveloperExpandedHudBody(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(28.dp)
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.16f))
                         .springPress(onClick = onOpenHome),
@@ -660,13 +788,13 @@ private fun DeveloperExpandedHudBody(
                         systemName = "house.fill",
                         contentDescription = "回主界面",
                         tint = Color.White,
-                        size = 12.dp,
+                        size = 11.dp,
                         weight = FontWeight.SemiBold,
                     )
                 }
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(28.dp)
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.16f))
                         .springPress(onClick = onCollapse),
@@ -676,7 +804,7 @@ private fun DeveloperExpandedHudBody(
                         systemName = "xmark",
                         contentDescription = "收起",
                         tint = Color.White,
-                        size = 11.dp,
+                        size = 10.dp,
                         weight = FontWeight.Bold,
                     )
                 }
@@ -688,7 +816,7 @@ private fun DeveloperExpandedHudBody(
                 text = if (state.isStandby) {
                     "当前处于「${state.standbyReason}」非媒体页，自动暂停采样；切回短视频后即刻恢复。"
                 } else {
-                    "等待首帧采样… 打开短视频播放即可实时显示音画概率与延迟。"
+                    "等待首帧采样… 打开短视频播放即可实时披露原始 logit、融合权重与 AI 率。"
                 },
                 fontSize = 12.sp,
                 lineHeight = 18.sp,
@@ -711,12 +839,14 @@ private fun DeveloperExpandedHudBody(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
                 .background(Color.White.copy(alpha = 0.10f))
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(9.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
-            HudThresholdBar("画面 Vision", v.visionProbGated, v.visionThreshold, v.visionWatchThreshold)
-            HudThresholdBar("声音 Audio", v.audioProbGated, v.audioThreshold, v.audioWatchThreshold)
-            HudThresholdBar("话术 ${rep.text?.sceneName?.take(3) ?: "Text"}", rep.text?.riskProb, 0.60f, 0.45f)
+            val vLogitStr = v.visionRawLogit?.let { "L=${"%.2f".format(it)} T=${v.visionTemp}" } ?: ""
+            val aLogitStr = v.audioRawLogit?.let { "L=${"%.2f".format(it)} T=${v.audioTemp}" } ?: ""
+            HudThresholdBar("画面 Vision $vLogitStr", v.visionProbGated, v.visionThreshold, v.visionWatchThreshold)
+            HudThresholdBar("声音 Audio $aLogitStr", v.audioProbGated, v.audioThreshold, v.audioWatchThreshold)
+            HudThresholdBar("话术 ${rep.text?.sceneName?.take(4) ?: "Text"}", rep.text?.riskProb, 0.78f, 0.50f)
         }
 
         Row(
@@ -726,7 +856,7 @@ private fun DeveloperExpandedHudBody(
                 .background(Color.White.copy(alpha = 0.12f))
                 .padding(3.dp),
         ) {
-            listOf("概览与元素", "OCR / ASR").forEachIndexed { idx, title ->
+            listOf("权重与AI率", "后期与话术", "OCR/ASR").forEachIndexed { idx, title ->
                 val selected = subTab == idx
                 Box(
                     modifier = Modifier
@@ -737,13 +867,13 @@ private fun DeveloperExpandedHudBody(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                         ) { subTab = idx }
-                        .padding(vertical = 5.dp),
+                        .padding(vertical = 4.5.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = title,
                         color = if (selected) Color.White else Color(0xFFE2E8F0),
-                        fontSize = 11.sp,
+                        fontSize = 10.5.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     )
                 }
@@ -752,50 +882,87 @@ private fun DeveloperExpandedHudBody(
 
         AnimatedContent(
             targetState = subTab,
+            modifier = Modifier.weight(1f),
             transitionSpec = { fadeIn(LiquidMotion.mistSpring()) togetherWith fadeOut(LiquidMotion.mistSpring()) },
             label = "hud_subtab",
         ) { tab ->
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .fillMaxSize()
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color.White.copy(alpha = 0.08f))
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                if (tab == 0) {
-                    val vEff = rep.vision?.takeIf { it.available }?.let { "${it.effectName}(${(it.effectConf * 100).toInt()}%)" } ?: "--"
-                    val aEff = rep.audio?.takeIf { it.available }?.let { "${it.effectName}(${(it.effectConf * 100).toInt()}%)" } ?: "--"
-                    val elems = rep.vision?.pageElements.orEmpty()
-                    val alertCount = elems.count { it.prob >= v.visionWatchThreshold }
-                    Text(
-                        text = "快通道 V:${t.visionMs}ms  A:${t.audioMs}ms  T+F:${t.textMs + t.fusionMs}ms",
-                        fontSize = 10.5.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = Color(0xFF93C5FD),
-                    )
-                    Text(
-                        text = "加工 视:$vEff · 声:$aEff",
-                        fontSize = 10.5.sp,
-                        color = Color(0xFFF1F5F9),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (elems.isNotEmpty()) {
+                when (tab) {
+                    0 -> {
+                        val elems = rep.vision?.pageElements.orEmpty()
                         Text(
-                            text = "元素命中 $alertCount/${elems.size} · ${t.activeTierName}",
-                            fontSize = 10.5.sp,
+                            text = "快通道 V:${t.visionMs}ms A:${t.audioMs}ms T+F:${t.textMs + t.fusionMs}ms | M1:${v.m1SimpleAvg?.let { "${(it * 100).toInt()}%" } ?: "--"}",
+                            fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,
-                            color = Color(0xFFCBD5E1),
+                            color = Color(0xFF93C5FD),
                         )
+                        val vadInfo = rep.audio?.let {
+                            if (it.available) {
+                                "VAD占比:${(it.vadSpeechRatio * 100).toInt()}% 置信:${"%.2f".format(it.vadActiveMeanProb)} SNR:${"%.1f".format(it.snrDb)}dB"
+                            } else {
+                                "声学状态: ${it.skipReason ?: "跳过"}"
+                            }
+                        } ?: "声学: 未采样"
+                        Text(vadInfo, fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = Color(0xFFE2E8F0))
+                        if (elems.isNotEmpty()) {
+                            Text(
+                                text = "元素权重明细 (${elems.size} 框):",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFFCBD5E1),
+                            )
+                            elems.take(4).forEach { el ->
+                                Text(
+                                    text = "#${el.index} AI=${"%.1f".format(el.prob * 100f)}% L=${"%.2f".format(el.logit)} w=${"%.2f".format(el.weight)} 面积=${(el.areaRatio * 100).toInt()}% 质=${"%.2f".format(el.availWeight)}",
+                                    fontSize = 9.5.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = if (el.prob >= v.visionThreshold) Color(0xFFFDA4AF) else Color(0xFFF1F5F9),
+                                )
+                            }
+                        }
                     }
-                } else {
-                    val ocrTxt = rep.ocr?.mergedText?.ifBlank { "无" }?.take(36) ?: "跳过"
-                    val asrTxt = rep.asr?.transcript?.ifBlank { "无" }?.take(36) ?: "跳过"
-                    val a11yTxt = rep.text?.a11yText?.ifBlank { "无" }?.take(36) ?: "无"
-                    Text("OCR: $ocrTxt", fontSize = 10.5.sp, color = Color(0xFFF1F5F9), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("ASR: $asrTxt", fontSize = 10.5.sp, color = Color(0xFFE2E8F0), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("DOM: $a11yTxt", fontSize = 10.5.sp, color = Color(0xFFCBD5E1), maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+                    1 -> {
+                        val vTop = rep.vision?.topEffects.orEmpty().take(3)
+                            .joinToString(" / ") { "${it.first}:${(it.second * 100).toInt()}%" }
+                            .ifBlank { rep.vision?.effectName ?: "--" }
+                        val aTop = rep.audio?.topEffects.orEmpty().take(3)
+                            .joinToString(" / ") { "${it.first}:${(it.second * 100).toInt()}%" }
+                            .ifBlank { rep.audio?.effectName ?: "--" }
+                        val fTop = rep.text?.fraudProbs.orEmpty().entries
+                            .sortedByDescending { it.value }
+                            .take(3)
+                            .joinToString(" / ") { "${it.key.substringBefore("/")}:${(it.value * 100).toInt()}%" }
+                            .ifBlank { rep.text?.fraudTypeName ?: "--" }
+                        Text("视后期 Top3: $vTop", fontSize = 10.sp, color = Color(0xFFF1F5F9))
+                        Text("声后期 Top3: $aTop", fontSize = 10.sp, color = Color(0xFFE2E8F0))
+                        Text("话术 Top3: $fTop", fontSize = 10.sp, color = Color(0xFF93C5FD))
+                        val clues = rep.text?.matchedClueWords.orEmpty()
+                        if (clues.isNotEmpty()) {
+                            Text(
+                                text = "命中高危词: ${clues.joinToString("、")}",
+                                fontSize = 10.sp,
+                                color = Color(0xFFFDA4AF),
+                            )
+                        }
+                    }
+
+                    else -> {
+                        val ocrTxt = rep.ocr?.mergedText?.ifBlank { "无" }?.take(60) ?: "跳过"
+                        val asrTxt = v.rollingSubtitle.ifBlank { rep.asr?.transcript?.ifBlank { "无" } ?: "跳过" }.take(72)
+                        val a11yTxt = rep.text?.a11yText?.ifBlank { "无" }?.take(50) ?: "无"
+                        Text("ASR滚动: $asrTxt", fontSize = 10.sp, color = Color(0xFFF1F5F9))
+                        Text("OCR字幕: $ocrTxt", fontSize = 10.sp, color = Color(0xFFE2E8F0))
+                        Text("DOM节点: $a11yTxt", fontSize = 10.sp, color = Color(0xFFCBD5E1))
+                    }
                 }
             }
         }
@@ -808,10 +975,10 @@ private fun HudMetricPill(label: String, value: String, modifier: Modifier = Mod
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
             .background(Color.White.copy(alpha = 0.10f))
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 5.dp),
     ) {
         Text(label, fontSize = 9.5.sp, color = Color(0xFFCBD5E1))
-        Text(value, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = Color.White)
+        Text(value, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = Color.White)
     }
 }
 
@@ -828,12 +995,12 @@ private fun HudThresholdBar(
         prob >= watchThreshold -> SilverEyeColors.WarnAmber
         else -> SilverEyeColors.TechBlueBright
     }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, fontSize = 11.sp, color = Color(0xFFF1F5F9), fontWeight = FontWeight.Medium)
+            Text(label, fontSize = 10.5.sp, color = Color(0xFFF1F5F9), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Text(
-                text = prob?.let { "${(it * 100).toInt()}%" } ?: "跳过",
-                fontSize = 11.sp,
+                text = prob?.let { "${"%.1f".format(it * 100f)}%" } ?: "跳过",
+                fontSize = 10.5.sp,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 color = if (prob == null) Color(0xFF94A3B8) else barColor,
@@ -842,7 +1009,7 @@ private fun HudThresholdBar(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(6.dp)
+                .height(5.5.dp)
                 .clip(CircleShape)
                 .background(Color.White.copy(alpha = 0.16f)),
         ) {
@@ -867,7 +1034,7 @@ private fun HudThresholdBar(
 }
 
 /**
- * 底部磁吸关闭区（拖动悬浮微球时雾聚浮现，拖入松手即优雅停止守护）。
+ * 底部磁吸关闭区（拖动悬浮胶囊时雾聚浮现，拖入松手即优雅停止守护）。
  */
 @Composable
 fun FloatingDismissZoneOverlay(
@@ -919,7 +1086,7 @@ fun FloatingDismissZoneOverlay(
                     weight = FontWeight.Bold,
                 )
                 Text(
-                    text = if (isHovering) "松手停止守护" else "拖至此处停止守护",
+                    text = if (isHovering) "松手停止静鉴" else "拖至此处停止静鉴",
                     color = Color.White,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -939,7 +1106,7 @@ private fun resolveStatusAccent(state: OverlayUiState): Color {
     return when {
         v.level == VerdictLevel.HIGH || (state.isDev && maxRaw >= minOf(v.visionThreshold, v.audioThreshold)) -> SilverEyeColors.AlertRed
         v.textRiskFlagged || v.level == VerdictLevel.MEDIUM || (state.isDev && maxRaw >= minOf(v.visionWatchThreshold, v.audioWatchThreshold)) -> SilverEyeColors.WarnAmber
-        v.level == VerdictLevel.LOW -> if (state.isDev) SilverEyeColors.TechBlueBright else SilverEyeColors.TechBlue
+        v.level == VerdictLevel.LOW -> if (state.isDev) SilverEyeColors.TechBlueBright else SilverEyeColors.SafeGreen
         else -> SilverEyeColors.TechBlue
     }
 }

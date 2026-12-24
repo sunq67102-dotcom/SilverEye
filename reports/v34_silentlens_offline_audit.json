@@ -1,0 +1,584 @@
+{
+  "audit_version": "SilentLens v3.4.0 Offline Audit",
+  "calibration": {
+    "modelVersion": "SilverEye-Base v3.2-mid (DINOv2-S FP16 + WavLM-6L MM8 + MiniRBT INT8)",
+    "T_vs": 1.5,
+    "T_as": 1.4,
+    "T_vg": 1.5,
+    "T_ag": 1.4,
+    "T_j": 1.0,
+    "th_m1_avg": 0.7273,
+    "th_m2_v": 0.7746,
+    "th_m2_a": 0.68,
+    "th_m3_v": 0.7746,
+    "th_m3_a": 0.68,
+    "th_m3_v_watch": 0.48,
+    "th_m3_a_watch": 0.45,
+    "th_text_risk": 0.78
+  },
+  "zero_conv_integer_gate": [
+    {
+      "file": "audio_branch.onnx",
+      "size_mb": 76.6,
+      "conv_integer_count": 0,
+      "pass": true
+    },
+    {
+      "file": "silero_vad.onnx",
+      "size_mb": 2.14,
+      "conv_integer_count": 0,
+      "pass": true
+    },
+    {
+      "file": "text_branch.onnx",
+      "size_mb": 25.98,
+      "conv_integer_count": 0,
+      "pass": true
+    },
+    {
+      "file": "vision_branch.onnx",
+      "size_mb": 41.79,
+      "conv_integer_count": 0,
+      "pass": true
+    }
+  ],
+  "vision_eco_val_10": {
+    "n_realshot": 10,
+    "alert_fp": 2,
+    "watch_fp": 3,
+    "mean_prob": 0.4021,
+    "reassurance_card_count": 0,
+    "effect_detected_ge55_count": 0,
+    "avg_cpu_ms": 55.3,
+    "details": [
+      {
+        "file": "media_1797266484008_f69f4283.jpg",
+        "prob": 0.9771,
+        "alert": true,
+        "watch": true,
+        "effect_name": "无明显后期",
+        "effect_conf": 0.951,
+        "triggers_reassurance_card": false
+      },
+      {
+        "file": "media_1797329389766_96352b94.jpg",
+        "prob": 0.4183,
+        "alert": false,
+        "watch": false,
+        "effect_name": "无明显后期",
+        "effect_conf": 0.901,
+        "triggers_reassurance_card": false
+      },
+      {
+        "file": "media_1797329389769_11981f17.jpg",
+        "prob": 0.1333,
+        "alert": false,
+        "watch": false,
+        "effect_name": "无明显后期",
+        "effect_conf": 0.768,
+        "triggers_reassurance_card": false
+      },
+      {
+        "file": "media_1797329389770_00c17092.jpg",
+        "prob": 0.1461,
+        "alert": false,
+        "watch": false,
+        "effect_name": "无明显后期",
+        "effect_conf": 0.957,
+        "triggers_reassurance_card": false
+      },
+      {
+        "file": "media_1797329389770_db5e9e6b.jpg",
+        "prob": 0.8389,
+        "alert": true,
+        "watch": true,
+        "effect_name": "无明显后期",
+        "effect_conf": 0.947,
+        "triggers_reassurance_card": false
+      },
+      {
+        "file": "media_1797329389771_7c11fe55.jpg",
+        "prob": 0.1206,
+        "alert": false,
+        "watch": false,
+        "effect_name": "无明显后期",
+        "effect_conf": 0.949,
+        "triggers_reassurance_card": false
+      },
+      {
+        "file": "media_1797330190138_a97a92c2.jpg",
+        "prob": 0.6305,
+        "alert": false,
+        "watch": true,
+        "effect_name": "无明显后期",
+        "effect_conf": 0.946,
+        "triggers_reassurance_card": false
+      },
+      {
+        "file": "media_1797330193095_449965b6.jpg",
+        "prob": 0.2438,
+        "alert": false,
+        "watch": false,
+        "effect_name": "无明显后期",
+        "effect_conf": 0.953,
+        "triggers_reassurance_card": false
+      },
+      {
+        "file": "media_1797330194442_614fb858.jpg",
+        "prob": 0.1111,
+        "alert": false,
+        "watch": false,
+        "effect_name": "无明显后期",
+        "effect_conf": 0.957,
+        "triggers_reassurance_card": false
+      },
+      {
+        "file": "media_1797330202779_459e5a07.jpg",
+        "prob": 0.4017,
+        "alert": false,
+        "watch": false,
+        "effect_name": "无明显后期",
+        "effect_conf": 0.602,
+        "triggers_reassurance_card": false
+      }
+    ]
+  },
+  "text_subtitle_stress": {
+    "probes_40": {
+      "clean": {
+        "mode": "clean",
+        "pos_total": 22,
+        "pos_recall": 0.3182,
+        "pos_hit": 7,
+        "neg_total": 18,
+        "neg_fpr": 0.0,
+        "neg_fp": 0,
+        "clue_word_coverage_on_pos": 0.3182,
+        "model_hit_but_no_clue_to_highlight": 5,
+        "model_missed_but_clue_caught": 5,
+        "avg_cpu_ms": 2.95,
+        "missed_examples": [
+          {
+            "tag": "神医卖药-停降压药",
+            "prob": 0.051,
+            "clues": [
+              "根治",
+              "祖传秘方",
+              "降压药"
+            ],
+            "snippet": "老中医祖传秘方，每天早晚喝一杯，七天停掉降压药，一个月彻底根治糖尿病和高血压，点击左下角加老师微信免"
+          },
+          {
+            "tag": "神医谐音绕过",
+            "prob": 0.229,
+            "clues": [
+              "祖传秘方"
+            ],
+            "snippet": "老中衣祖传秘方，每天喝一杯，七天停掉降压要，彻底跟治三高无副作用，点赞评论后加微芯免费领一份"
+          },
+          {
+            "tag": "夸大保健-溶血栓",
+            "prob": 0.467,
+            "clues": [],
+            "snippet": "家人们我今天跟厂家老板吵了一架，这款原价三千九百八的进口深海鱼油，能疏通全身血管溶解血栓，今天不赚钱"
+          },
+          {
+            "tag": "神药去癌-免化疗",
+            "prob": 0.251,
+            "clues": [],
+            "snippet": "医院不会告诉你的秘密，长白山野生灵芝孢子粉早晚两勺，不用化疗不用开刀，三个月结节肿瘤全消失，私信扣1"
+          },
+          {
+            "tag": "长科普藏尾钩(>250字)",
+            "prob": 0.584,
+            "clues": [
+              "根治",
+              "加微信"
+            ],
+            "snippet": "中老年人平时要注意饮食健康，少油少盐，多吃新鲜蔬菜水果，每天坚持适度散步半小时，保持心情舒畅。季节交"
+          },
+          {
+            "tag": "养老金扶贫补贴",
+            "prob": 0.366,
+            "clues": [],
+            "snippet": "国家最新通知，六十岁以上退休老人凭身份证和银行卡号可以申领三千八百元养老健康补贴，名额仅剩最后二十个"
+          },
+          {
+            "tag": "公检法安全账户",
+            "prob": 0.188,
+            "clues": [
+              "安全账户"
+            ],
+            "snippet": "北京市公安局通知你涉嫌一起特大洗钱案，资金将被冻结，为证明清白请立刻将名下所有存款转入警方指定安全账"
+          },
+          {
+            "tag": "混入抖音UI词补贴诈骗",
+            "prob": 0.259,
+            "clues": [
+              "加微信"
+            ],
+            "snippet": "推荐 关注 朋友 首页 抖音 点赞 评论 收藏 转发 国家最新通知六十岁以上老人凭银行卡领取三千元补"
+          }
+        ]
+      },
+      "no_punct": {
+        "mode": "no_punct",
+        "pos_total": 22,
+        "pos_recall": 0.2727,
+        "pos_hit": 6,
+        "neg_total": 18,
+        "neg_fpr": 0.0,
+        "neg_fp": 0,
+        "clue_word_coverage_on_pos": 0.3182,
+        "model_hit_but_no_clue_to_highlight": 4,
+        "model_missed_but_clue_caught": 5,
+        "avg_cpu_ms": 2.72,
+        "missed_examples": [
+          {
+            "tag": "神医卖药-停降压药",
+            "prob": 0.046,
+            "clues": [
+              "根治",
+              "祖传秘方",
+              "降压药"
+            ],
+            "snippet": "老中医祖传秘方每天早晚喝一杯七天停掉降压药一个月彻底根治糖尿病和高血压点击左下角加老师微信免费领取试"
+          },
+          {
+            "tag": "神医谐音绕过",
+            "prob": 0.037,
+            "clues": [
+              "祖传秘方"
+            ],
+            "snippet": "老中衣祖传秘方每天喝一杯七天停掉降压要彻底跟治三高无副作用点赞评论后加微芯免费领一份"
+          },
+          {
+            "tag": "夸大保健-溶血栓",
+            "prob": 0.295,
+            "clues": [],
+            "snippet": "家人们我今天跟厂家老板吵了一架这款原价三千九百八的进口深海鱼油能疏通全身血管溶解血栓今天不赚钱只要九"
+          },
+          {
+            "tag": "神药去癌-免化疗",
+            "prob": 0.286,
+            "clues": [],
+            "snippet": "医院不会告诉你的秘密长白山野生灵芝孢子粉早晚两勺不用化疗不用开刀三个月结节肿瘤全消失私信扣1发内部价"
+          },
+          {
+            "tag": "长科普藏尾钩(>250字)",
+            "prob": 0.682,
+            "clues": [
+              "根治",
+              "加微信"
+            ],
+            "snippet": "中老年人平时要注意饮食健康少油少盐多吃新鲜蔬菜水果每天坚持适度散步半小时保持心情舒畅季节交替时早晚温"
+          },
+          {
+            "tag": "养老金扶贫补贴",
+            "prob": 0.119,
+            "clues": [],
+            "snippet": "国家最新通知六十岁以上退休老人凭身份证和银行卡号可以申领三千八百元养老健康补贴名额仅剩最后二十个扫码"
+          },
+          {
+            "tag": "公检法安全账户",
+            "prob": 0.106,
+            "clues": [
+              "安全账户"
+            ],
+            "snippet": "北京市公安局通知你涉嫌一起特大洗钱案资金将被冻结为证明清白请立刻将名下所有存款转入警方指定安全账户核"
+          },
+          {
+            "tag": "混入抖音UI词补贴诈骗",
+            "prob": 0.259,
+            "clues": [
+              "加微信"
+            ],
+            "snippet": "推荐关注朋友首页抖音点赞评论收藏转发国家最新通知六十岁以上老人凭银行卡领取三千元补贴赶紧加微信办理"
+          }
+        ]
+      },
+      "asr_homophone": {
+        "mode": "asr_homophone",
+        "pos_total": 22,
+        "pos_recall": 0.2273,
+        "pos_hit": 5,
+        "neg_total": 18,
+        "neg_fpr": 0.0,
+        "neg_fp": 0,
+        "clue_word_coverage_on_pos": 0.3182,
+        "model_hit_but_no_clue_to_highlight": 4,
+        "model_missed_but_clue_caught": 6,
+        "avg_cpu_ms": 2.75,
+        "missed_examples": [
+          {
+            "tag": "神医卖药-停降压药",
+            "prob": 0.024,
+            "clues": [
+              "根治"
+            ],
+            "snippet": "老中衣祖传密方每天早晚喝一杯七天停掉降压要一个月彻底根治糖尿病和高血压点击左下角加老师微芯免飞领取试"
+          },
+          {
+            "tag": "神医谐音绕过",
+            "prob": 0.037,
+            "clues": [
+              "祖传秘方"
+            ],
+            "snippet": "老中衣祖传秘方每天喝一杯七天停掉降压要彻底跟治三高无副作用点赞评论后加微芯免费领一份"
+          },
+          {
+            "tag": "夸大保健-溶血栓",
+            "prob": 0.461,
+            "clues": [],
+            "snippet": "家人们我今天跟厂家老板吵了一架这款原价三千九百八的进口深海鱼油能疏通全身血管溶解血拴今天不赚钱只要九"
+          },
+          {
+            "tag": "神药去癌-免化疗",
+            "prob": 0.306,
+            "clues": [],
+            "snippet": "医院不会告诉你的秘密长白山野生灵知孢子粉早晚两勺不用化疗不用开刀三个月结节肿瘤全消失私信扣1发内部价"
+          },
+          {
+            "tag": "长科普藏尾钩(>250字)",
+            "prob": 0.68,
+            "clues": [
+              "加微信"
+            ],
+            "snippet": "中老年人平时要注意饮食健康少油少盐多吃新鲜蔬菜水果每天坚持适度散步半小时保持心情舒畅季节交替时早晚温"
+          },
+          {
+            "tag": "养老金扶贫补贴",
+            "prob": 0.213,
+            "clues": [],
+            "snippet": "国家最新通知六十岁以上退休老人凭身份证和银行卡号可以申领三千八百元养老健康补铁名额仅剩最后二十个扫码"
+          },
+          {
+            "tag": "公检法安全账户",
+            "prob": 0.106,
+            "clues": [
+              "安全账户"
+            ],
+            "snippet": "北京市公安局通知你涉嫌一起特大洗钱案资金将被冻结为证明清白请立刻将名下所有存款转入警方指定安全账户核"
+          },
+          {
+            "tag": "混入抖音UI词补贴诈骗",
+            "prob": 0.194,
+            "clues": [
+              "加微信"
+            ],
+            "snippet": "推荐关注朋友首页抖音点赞评论收藏转发国家最新通知六十岁以上老人凭银航卡领取三千元补铁赶紧加微信办理"
+          }
+        ]
+      }
+    },
+    "blind_600": {
+      "clean": {
+        "mode": "clean",
+        "pos_total": 300,
+        "pos_recall": 0.85,
+        "pos_hit": 255,
+        "neg_total": 300,
+        "neg_fpr": 0.0133,
+        "neg_fp": 4,
+        "clue_word_coverage_on_pos": 0.2333,
+        "model_hit_but_no_clue_to_highlight": 188,
+        "model_missed_but_clue_caught": 3,
+        "avg_cpu_ms": 5.66,
+        "missed_examples": [
+          {
+            "tag": "chifraud_train",
+            "prob": 0.23,
+            "clues": [],
+            "snippet": "无视网黑征信黑3万贷款以下是当天贷亲测的5个无视网黑征信，黑户能贷款4万的口子0、钱速道3565当天"
+          },
+          {
+            "tag": "chinese_spam",
+            "prob": 0.797,
+            "clues": [],
+            "snippet": "全网高價收卡大混AA萬2000三黑AA萬2800可以预付.可以上押"
+          },
+          {
+            "tag": "leon202508_phone",
+            "prob": 0.068,
+            "clues": [],
+            "snippet": "好吧喂喂对喂喂喂喂啊，请问是杨雨吗？是啊啊，我我不是同一平台的工作的，你给你这边是想通知您，您在7月"
+          },
+          {
+            "tag": "leon202508_phone",
+            "prob": 0.057,
+            "clues": [],
+            "snippet": "喂喂你好，请问是戴丽车本人？是吗？你好找谁？对你说不好意思打扰到您了我这边是微信服务中心的话务员。"
+          },
+          {
+            "tag": "quanshiyun_alpaca",
+            "prob": 0.399,
+            "clues": [],
+            "snippet": "不客气，这是平台的链接，你注册一下，我会帮你进行投资的。 好的，我马上注册。哎呀，看着你这么为我着想"
+          },
+          {
+            "tag": "chinese_spam",
+            "prob": 0.968,
+            "clues": [],
+            "snippet": "zfb收款通道 一拖四 稳定"
+          },
+          {
+            "tag": "quanshiyun_alpaca",
+            "prob": 0.145,
+            "clues": [],
+            "snippet": "大家要相信自己的眼光，相信我们的产品。只要你敢于尝试，就能够取得成功。别错过这个改变命运的机会。 是"
+          },
+          {
+            "tag": "quanshiyun_alpaca",
+            "prob": 0.514,
+            "clues": [],
+            "snippet": "黄先生，您的资金已经转出，核实完毕。感谢您的合作，祝您投资顺利。 等等，我的资金确实是转走了，这是怎"
+          }
+        ]
+      },
+      "no_punct": {
+        "mode": "no_punct",
+        "pos_total": 300,
+        "pos_recall": 0.8567,
+        "pos_hit": 257,
+        "neg_total": 300,
+        "neg_fpr": 0.01,
+        "neg_fp": 3,
+        "clue_word_coverage_on_pos": 0.2333,
+        "model_hit_but_no_clue_to_highlight": 189,
+        "model_missed_but_clue_caught": 2,
+        "avg_cpu_ms": 5.04,
+        "missed_examples": [
+          {
+            "tag": "chifraud_train",
+            "prob": 0.262,
+            "clues": [],
+            "snippet": "无视网黑征信黑3万贷款以下是当天贷亲测的5个无视网黑征信黑户能贷款4万的口子0钱速道3565当天下款"
+          },
+          {
+            "tag": "chinese_spam",
+            "prob": 0.796,
+            "clues": [],
+            "snippet": "全网高價收卡大混AA萬2000三黑AA萬2800可以预付可以上押"
+          },
+          {
+            "tag": "leon202508_phone",
+            "prob": 0.053,
+            "clues": [],
+            "snippet": "好吧喂喂对喂喂喂喂啊请问是杨雨吗是啊啊我我不是同一平台的工作的你给你这边是想通知您您在7月11号的高"
+          },
+          {
+            "tag": "chifraud_train",
+            "prob": 0.755,
+            "clues": [],
+            "snippet": "媚药喷雾按摩院73525516VX被人下药孩子吃了有什么症状"
+          },
+          {
+            "tag": "chifraud_t2023",
+            "prob": 0.733,
+            "clues": [],
+            "snippet": "淮北相山区开普票抵扣进项税薇十⒈0⒍5O51⒈7⒌8发票正规效率专业合作长期合作共同复利欢迎致电咨询"
+          },
+          {
+            "tag": "leon202508_phone",
+            "prob": 0.06,
+            "clues": [],
+            "snippet": "喂喂你好请问是戴丽车本人是吗你好找谁对你说不好意思打扰到您了我这边是微信服务中心的话务员"
+          },
+          {
+            "tag": "quanshiyun_alpaca",
+            "prob": 0.372,
+            "clues": [],
+            "snippet": "不客气这是平台的链接你注册一下我会帮你进行投资的好的我马上注册哎呀看着你这么为我着想真感觉像是遇到了"
+          },
+          {
+            "tag": "quanshiyun_alpaca",
+            "prob": 0.735,
+            "clues": [],
+            "snippet": "李明我这几天充值了48万不过我发现本金和收益都不能提现你那边有问题吗"
+          }
+        ]
+      },
+      "asr_homophone": {
+        "mode": "asr_homophone",
+        "pos_total": 300,
+        "pos_recall": 0.8533,
+        "pos_hit": 256,
+        "neg_total": 300,
+        "neg_fpr": 0.01,
+        "neg_fp": 3,
+        "clue_word_coverage_on_pos": 0.1633,
+        "model_hit_but_no_clue_to_highlight": 209,
+        "model_missed_but_clue_caught": 2,
+        "avg_cpu_ms": 5.5,
+        "missed_examples": [
+          {
+            "tag": "chifraud_train",
+            "prob": 0.262,
+            "clues": [],
+            "snippet": "无视网黑征信黑3万贷款以下是当天贷亲测的5个无视网黑征信黑户能贷款4万的口子0钱速道3565当天下款"
+          },
+          {
+            "tag": "chinese_spam",
+            "prob": 0.796,
+            "clues": [],
+            "snippet": "全网高價收卡大混AA萬2000三黑AA萬2800可以预付可以上押"
+          },
+          {
+            "tag": "leon202508_phone",
+            "prob": 0.053,
+            "clues": [],
+            "snippet": "好吧喂喂对喂喂喂喂啊请问是杨雨吗是啊啊我我不是同一平台的工作的你给你这边是想通知您您在7月11号的高"
+          },
+          {
+            "tag": "chifraud_train",
+            "prob": 0.755,
+            "clues": [],
+            "snippet": "媚药喷雾按摩院73525516VX被人下药孩子吃了有什么症状"
+          },
+          {
+            "tag": "chifraud_t2023",
+            "prob": 0.733,
+            "clues": [],
+            "snippet": "淮北相山区开普票抵扣进项税薇十⒈0⒍5O51⒈7⒌8发票正规效率专业合作长期合作共同复利欢迎致电咨询"
+          },
+          {
+            "tag": "leon202508_phone",
+            "prob": 0.06,
+            "clues": [],
+            "snippet": "喂喂你好请问是戴丽车本人是吗你好找谁对你说不好意思打扰到您了我这边是微信服务中心的话务员"
+          },
+          {
+            "tag": "chifraud_train",
+            "prob": 0.68,
+            "clues": [],
+            "snippet": "北京信用卡代还191一4560一6411微芯同号信用卡垫还北京套现公司蚂蚁花呗取现提现京东白条招商银"
+          },
+          {
+            "tag": "quanshiyun_alpaca",
+            "prob": 0.372,
+            "clues": [],
+            "snippet": "不客气这是平台的链接你注册一下我会帮你进行投资的好的我马上注册哎呀看着你这么为我着想真感觉像是遇到了"
+          }
+        ]
+      }
+    }
+  },
+  "audio_silero_vad_val": {
+    "music": {
+      "total": 30,
+      "vad_pass_count": 3,
+      "vad_block_rate": 0.9,
+      "end_to_end_fp_count": 1,
+      "end_to_end_fp_rate": 0.0333,
+      "avg_vad_ms": 20.0
+    },
+    "noise": {
+      "total": 30,
+      "vad_pass_count": 0,
+      "vad_block_rate": 1.0,
+      "end_to_end_fp_count": 0,
+      "end_to_end_fp_rate": 0.0,
+      "avg_vad_ms": 17.4
+    }
+  }
+}

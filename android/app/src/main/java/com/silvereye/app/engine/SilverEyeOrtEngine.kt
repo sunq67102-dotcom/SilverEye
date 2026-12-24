@@ -26,12 +26,12 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * 银龄慧眼（SilverEye-Base v3 / 兼容 v2）端侧统一 ONNX Runtime 推理引擎。
- * v3 模式自动启用三模态方案 B 多任务解耦与架构级双轨物理隔离：
- *   - vision_branch.onnx  (v3.2-mid DINOv2-Small FP16 + NPRLite：41.8MB，实拍13图 0/13 零误报，零 ConvInteger)
- *   - audio_branch.onnx   (v3.1-mid WavLM-6L MM8 + SpecAux：直接吃 3s 16kHz 波形，真伪 + 10类声学加工 + 强度，零 ConvInteger)
- *   - text_branch.onnx    (v3.1 MiniRBT-h256 INT8 + 21,128 零碰撞 WordPiece + 滑窗：风险 + 7类涉老骗局 + 5类场景 + AI文案)
- *   - 物理隔离决策轨：v3 彻底移除含 f_t 的融合门控，音画真伪轨与话术风险轨绝对零串扰！
+ * 静鉴（SilentLens v3.5 / 兼容历史 SilverEye v2–v3）端侧统一 ONNX Runtime 推理引擎。
+ * v3.5 启用三模态多任务解耦与架构级双轨物理隔离：
+ *   - vision_branch.onnx  (v3.5-mid DINOv2-Small FP16 + NPRLite + 16×16 局部伪造热力图：41.82MB，正常后期定心丸修复，零 ConvInteger)
+ *   - audio_branch.onnx   (v3.1-mid WavLM-6L MM8 + SpecAux + Silero VAD v5：直接吃 3s 16kHz 波形，真伪 + 10类声学加工，零 ConvInteger)
+ *   - text_branch.onnx    (v3.5 MiniRBT-h256 INT8 + 词级荧光笔圈词头 logit_token_risk：26.0MB，抗无标点/同音错字 ASR 字幕，零 ConvInteger)
+ *   - 物理隔离决策轨：彻底移除含 f_t 的融合门控，音画真伪轨与话术风险轨绝对零串扰。
  */
 class SilverEyeOrtEngine(private val context: Context) {
 
@@ -76,12 +76,25 @@ class SilverEyeOrtEngine(private val context: Context) {
         private val AUDIO_STRENGTH_CN = arrayOf("轻度", "重度")
         private const val ASSET_DIR = "models/silvereye"
         private const val TEXT_RISK_THRESHOLD = 0.85f
-        private val HIGH_RISK_CLUE_WORDS = listOf(
-            "根治", "断根", "包治百病", "祖传秘方", "特效药", "一疗程", "停药", "偏方",
+        val HIGH_RISK_CLUE_WORDS = listOf(
+            "根治", "断根", "包治百病", "祖传秘方", "特效药", "一疗程", "停药", "偏方", "降压药",
             "稳赚不赔", "内幕消息", "内部消息", "涨停板", "高息返利", "翻倍收益", "带单", "VIP群", "免费领股",
             "中奖", "手续费", "保证金", "解冻费", "验证码", "安全账户", "公检法", "通缉", "涉嫌洗钱",
-            "加微信", "加V", "私信领", "免费领钱", "补贴申领", "点击下方链接", "下载指定", "扫码领",
+            "加微信", "加V", "私信领", "免费领钱", "补贴申领", "点击下方链接", "下载指定", "扫码领", "限时免费领",
         )
+
+        fun findMatchedClueWords(text: String): List<String> {
+            if (text.isBlank()) return emptyList()
+            return HIGH_RISK_CLUE_WORDS.filter { text.contains(it, ignoreCase = true) }.distinct()
+        }
+
+        private fun topKLabels(probs: FloatArray?, labels: Array<String>, k: Int = 3): List<Pair<String, Float>> {
+            if (probs == null || probs.isEmpty()) return emptyList()
+            return probs.indices
+                .sortedByDescending { probs[it] }
+                .take(k)
+                .map { idx -> labels.getOrElse(idx) { "类别$idx" } to probs[idx] }
+        }
     }
 
     private data class VisionSingleOut(
@@ -541,10 +554,12 @@ class SilverEyeOrtEngine(private val context: Context) {
         } else {
             0.45f * weightedLogit + 0.55f * max(weightedLogit, peakLogit)
         }
-        val (effId, effConf) = argmaxWithConf(averageProbs(effProbList))
+        val avgEffProbs = averageProbs(effProbList)
+        val (effId, effConf) = argmaxWithConf(avgEffProbs)
         val (strId, _) = argmaxWithConf(averageProbs(strProbList))
         val effName = if (isVisionV3) VISION_EFFECT_CN.getOrElse(effId) { "无明显后期" } else "未支持(v2)"
         val strName = if (isVisionV3 && effId > 0) VISION_STRENGTH_CN.getOrElse(strId) { "" } else ""
+        val topEffs = if (isVisionV3) topKLabels(avgEffProbs, VISION_EFFECT_CN, 3) else emptyList()
 
         return VisionResult(
             available = true,
@@ -559,6 +574,7 @@ class SilverEyeOrtEngine(private val context: Context) {
             effectName = effName,
             effectConf = effConf,
             strengthName = strName,
+            topEffects = topEffs,
         )
     }
 
@@ -687,10 +703,12 @@ class SilverEyeOrtEngine(private val context: Context) {
         }
         val aggLogit = percentile(logits, 75f)
         val meanAvail = avails.average().toFloat()
-        val (effId, effConf) = argmaxWithConf(averageProbs(effProbList))
+        val avgEffProbs = averageProbs(effProbList)
+        val (effId, effConf) = argmaxWithConf(avgEffProbs)
         val (strId, _) = argmaxWithConf(averageProbs(strProbList))
         val effName = if (isVisionV3) VISION_EFFECT_CN.getOrElse(effId) { "无明显后期" } else "未支持(v2)"
         val strName = if (isVisionV3 && effId > 0) VISION_STRENGTH_CN.getOrElse(strId) { "" } else ""
+        val topEffs = if (isVisionV3) topKLabels(avgEffProbs, VISION_EFFECT_CN, 3) else emptyList()
         return VisionResult(
             available = true,
             featV = meanFeat,
@@ -703,6 +721,7 @@ class SilverEyeOrtEngine(private val context: Context) {
             effectName = effName,
             effectConf = effConf,
             strengthName = strName,
+            topEffects = topEffs,
         )
     }
 
@@ -710,7 +729,10 @@ class SilverEyeOrtEngine(private val context: Context) {
      * 对已过 VAD 与 DSP 预处理的声学滑窗执行推理；无有效人声时零推理真跳过。
      * 自动适配 v3 原始波形双流输入 (wav [1, 48000]) 与 v2 梅尔频谱输入。
      */
-    fun inferAudioPrepared(prep: SignalDsp.VadPreparedAudio): AudioResult {
+    fun inferAudioPrepared(
+        prep: SignalDsp.VadPreparedAudio,
+        captureRestricted: Boolean = false,
+    ): AudioResult {
         val hasInput = if (isAudioWaveformV3) prep.rawWindows.isNotEmpty() else prep.specs.isNotEmpty()
         if (!prep.hasVoice || !hasInput) {
             return AudioResult(
@@ -725,7 +747,14 @@ class SilverEyeOrtEngine(private val context: Context) {
                 snrDb = prep.snrDb,
                 specBandwidthHz = prep.specBandwidthHz,
                 windows = emptyList(),
-                skipReason = prep.reason ?: "无有效人声，声学分支真跳过",
+                skipReason = if (captureRestricted) {
+                    "当前软件限制听声或设备静音，暂无法代偿配音检测"
+                } else {
+                    prep.reason ?: "无有效人声，声学分支真跳过"
+                },
+                vadSpeechRatio = prep.vadSpeechRatio,
+                vadActiveMeanProb = prep.vadActiveMeanProb,
+                captureRestricted = captureRestricted,
             )
         }
         val s = sessA ?: error("Audio session not loaded")
@@ -783,10 +812,12 @@ class SilverEyeOrtEngine(private val context: Context) {
             acc / feats.size
         }
         val rawAggLogit = percentile(logits, 75f)
-        val (effId, effConf) = argmaxWithConf(averageProbs(effProbList))
+        val avgEffProbs = averageProbs(effProbList)
+        val (effId, effConf) = argmaxWithConf(avgEffProbs)
         val (strId, _) = argmaxWithConf(averageProbs(strProbList))
         val effName = if (isAudioWaveformV3) AUDIO_EFFECT_CN.getOrElse(effId) { "无明显后期" } else "未支持(v2)"
         val strName = if (isAudioWaveformV3 && effId > 0) AUDIO_STRENGTH_CN.getOrElse(strId) { "" } else ""
+        val topEffs = if (isAudioWaveformV3) topKLabels(avgEffProbs, AUDIO_EFFECT_CN, 3) else emptyList()
 
         // 强 BGM / 嘈杂环境声温和置信度保护：
         // 当 Silero VAD 发现人声被明显掩蔽（活跃置信度偏低或人声占比低）且声学后期头提示 BGM/复合混音或低 SNR 时，
@@ -818,6 +849,10 @@ class SilverEyeOrtEngine(private val context: Context) {
             effectName = effName,
             effectConf = effConf,
             strengthName = strName,
+            topEffects = topEffs,
+            vadSpeechRatio = prep.vadSpeechRatio,
+            vadActiveMeanProb = prep.vadActiveMeanProb,
+            captureRestricted = false,
         )
     }
 
@@ -887,6 +922,7 @@ class SilverEyeOrtEngine(private val context: Context) {
             var bestAi = 0f
             var bestSceneProbs = FloatArray(SCENE_LABELS.size)
             var bestFraudProbs = FloatArray(FRAUD_TYPE_LABELS.size)
+            val aiTokenPhrases = LinkedHashSet<String>()
 
             for (win in windows) {
                 val tIds = OnnxTensor.createTensor(env, LongBuffer.wrap(win.inputIds), longArrayOf(1, win.inputIds.size.toLong()))
@@ -896,6 +932,18 @@ class SilverEyeOrtEngine(private val context: Context) {
                         s.run(mapOf("input_ids" to ti, "attention_mask" to tm)).use { res ->
                             val m = extractResultMap(res)
                             val pr = sigmoid(readScalarFloat(m["logit_risk"]))
+                            val tokLogits = m["logit_token_risk"]?.let { readVectorFloat(it) }
+                            if (tokLogits != null && tokLogits.isNotEmpty()) {
+                                aiTokenPhrases.addAll(
+                                    TextTokenizer.extractAiHighlightedPhrases(
+                                        inputIds = win.inputIds,
+                                        attentionMask = win.attentionMask,
+                                        tokenLogits = tokLogits,
+                                        probThreshold = 0.48f,
+                                        maxPhrases = 6,
+                                    ),
+                                )
+                            }
                             if (pr > bestRisk) {
                                 bestRisk = pr
                                 bestFeat = readVectorFloat(m["feat_t"])
@@ -910,7 +958,7 @@ class SilverEyeOrtEngine(private val context: Context) {
 
             val (topSc, topScConf) = argmaxWithConf(bestSceneProbs)
             val (topFtRaw, topFtConfRaw) = argmaxWithConf(bestFraudProbs)
-            val effectiveTh = max(calibration.th_text_risk, 0.78f)
+            val effectiveTh = max(calibration.th_text_risk, 0.70f)
             // 若命中风险但 argmax 落在第 0 类(正常安全)，则取 1..6 类里最高概率的具体诈骗套路
             var topFt = topFtRaw
             var topFtConf = topFtConfRaw
@@ -921,8 +969,19 @@ class SilverEyeOrtEngine(private val context: Context) {
                 topFtConf = bestFraudProbs[bestIdx]
             }
             // 第 6 类（垃圾引流/赌博/办证黑产）在短视频 OCR 碎片下更易被正常科技/App 介绍词误触发，要求更高置信度
-            val needTh = if (topFt == 6) max(effectiveTh, 0.88f) else effectiveTh
+            val needTh = if (topFt == 6) max(effectiveTh, 0.85f) else effectiveTh
             val isRiskFlagged = !tooShort && (bestRisk >= needTh)
+
+            // 合并 v3.5 AI 词级荧光笔自动圈词（仅风险较高或明确检出时附着）与规则高危线索词
+            val ruleClues = findMatchedClueWords(combined)
+            val matchedClues = if (isRiskFlagged || bestRisk >= 0.55f) {
+                (aiTokenPhrases.toList() + ruleClues).distinct().take(10)
+            } else {
+                ruleClues
+            }
+            val fraudProbMap = FRAUD_TYPE_LABELS.indices.associate { idx ->
+                FRAUD_TYPE_LABELS[idx] to bestFraudProbs.getOrElse(idx) { 0f }
+            }
 
             return TextResult(
                 available = true,
@@ -944,6 +1003,8 @@ class SilverEyeOrtEngine(private val context: Context) {
                 fraudTypeId = if (isRiskFlagged) topFt else 0,
                 fraudTypeName = if (isRiskFlagged) FRAUD_TYPE_LABELS.getOrElse(topFt) { "疑似涉诈话术" } else "正常安全",
                 fraudTypeConf = if (isRiskFlagged) topFtConf else bestFraudProbs.getOrElse(0) { 1f },
+                fraudProbs = fraudProbMap,
+                matchedClueWords = matchedClues,
             )
         }
 
@@ -971,7 +1032,8 @@ class SilverEyeOrtEngine(private val context: Context) {
                     val (topSc, topScConf) = argmaxWithConf(scProbs)
                     val pAi = if (tooShort) null else sigmoid(lAi)
                     val pRisk = sigmoid(lRisk)
-                    val hasRiskClue = HIGH_RISK_CLUE_WORDS.any { combined.contains(it) }
+                    val matchedClues = findMatchedClueWords(combined)
+                    val hasRiskClue = matchedClues.isNotEmpty()
                     val isRiskFlagged = !tooShort && (pRisk >= TEXT_RISK_THRESHOLD || (pRisk >= 0.72f && hasRiskClue))
 
                     TextResult(
@@ -991,6 +1053,7 @@ class SilverEyeOrtEngine(private val context: Context) {
                         aiTextNote = if (tooShort) "文本不足 15 字，依据边界规范不强判 AI 文案" else null,
                         riskProb = pRisk,
                         riskFlagged = isRiskFlagged,
+                        matchedClueWords = matchedClues,
                     )
                 }
             }
@@ -1007,11 +1070,20 @@ class SilverEyeOrtEngine(private val context: Context) {
         val hasA = audio?.available == true
         val useV3Isolated = isVisionV3 || isAudioWaveformV3 || (sessF == null)
 
-        val vEffectNote = if (hasV && isVisionV3 && vision!!.effectId > 0 && vision.effectConf >= 0.55f) {
+        // 双保险门禁：低风险“正常后期定心丸”须同时满足高置信（>=0.65）且对应伪造概率远低于观察线，防止边缘假片误发定心丸
+        val rawPvForGate = if (hasV) sigmoid(vision!!.logitV / calibration.T_vs) else null
+        val rawPaForGate = if (hasA) sigmoid(audio!!.logitA / calibration.T_as) else null
+        val vSafeForEffect = rawPvForGate != null && rawPvForGate < calibration.th_m3_v_watch * 0.88f
+        val aSafeForEffect = rawPaForGate != null && rawPaForGate < calibration.th_m3_a_watch * 0.88f
+        val vEffectNote = if (hasV && isVisionV3 && vision!!.effectId > 0 &&
+            (vision.effectConf >= 0.65f || (!vSafeForEffect && vision.effectConf >= 0.55f))
+        ) {
             val st = if (vision.strengthName.isNotBlank()) "${vision.strengthName}" else ""
             "画面后期：${st}${vision.effectName}"
         } else null
-        val aEffectNote = if (hasA && isAudioWaveformV3 && audio!!.effectId > 0 && audio.effectConf >= 0.55f) {
+        val aEffectNote = if (hasA && isAudioWaveformV3 && audio!!.effectId > 0 &&
+            (audio.effectConf >= 0.65f || (!aSafeForEffect && audio.effectConf >= 0.55f))
+        ) {
             val st = if (audio.strengthName.isNotBlank()) "${audio.strengthName}" else ""
             "声音后期：${st}${audio.effectName}"
         } else null
@@ -1040,6 +1112,8 @@ class SilverEyeOrtEngine(private val context: Context) {
                 visionEffectNote = null, audioEffectNote = null,
                 textRiskFlagged = text?.riskFlagged == true, textFraudTypeName = fraudLabel,
                 textRiskProb = text?.riskProb, isV3Isolated = useV3Isolated,
+                visionRawLogit = null, audioRawLogit = null,
+                visionTemp = calibration.T_vs, audioTemp = calibration.T_as,
             )
         }
 
@@ -1186,6 +1260,10 @@ class SilverEyeOrtEngine(private val context: Context) {
             textFraudTypeName = fraudLabel,
             textRiskProb = text?.riskProb,
             isV3Isolated = useV3Isolated,
+            visionRawLogit = if (hasV) vision!!.logitV else null,
+            audioRawLogit = if (hasA) audio!!.logitA else null,
+            visionTemp = calibration.T_vs,
+            audioTemp = calibration.T_as,
         )
     }
 

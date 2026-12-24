@@ -1,0 +1,285 @@
+package com.silvereye.app
+
+import com.silvereye.app.accessibility.ChannelTone
+import com.silvereye.app.accessibility.HapticAlertManager
+import com.silvereye.app.accessibility.HapticSemantic
+import com.silvereye.app.accessibility.SensoryCompensationFormatter
+import com.silvereye.app.engine.SilverEyeOrtEngine
+import com.silvereye.app.model.AsrResult
+import com.silvereye.app.model.AudioResult
+import com.silvereye.app.model.FullDetectionReport
+import com.silvereye.app.model.FusionVerdict
+import com.silvereye.app.model.PerfTelemetry
+import com.silvereye.app.model.TextResult
+import com.silvereye.app.model.VerdictLevel
+import com.silvereye.app.model.VisionResult
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * 静鉴（SilentLens v3.4）离线核心逻辑单元测试：
+ * 无需连接真机，自动验证两段式胶囊、6 类感官代偿防误报映射、手帐高亮门禁、高危词圈画与 50%~100% 无级语义震动波形。
+ */
+class SilentLensUnitTest {
+
+    private fun baseTelemetry() = PerfTelemetry(
+        totalMs = 58L, decodeMs = 0L, visionMs = 34L, audioMs = 19L,
+        ocrMs = 0L, asrMs = 0L, textMs = 3L, fusionMs = 1L,
+        pssMemoryMb = 420f, batteryTempC = 32.5f,
+        activeTierName = "旗舰档", activeBackendLabel = "CPU-2T",
+        qnnDriverDetected = false, modelVersion = "v3.2-mid",
+    )
+
+    private fun makeReport(
+        level: VerdictLevel,
+        vProb: Float?,
+        aProb: Float?,
+        vAlert: Boolean = false,
+        aAlert: Boolean = false,
+        vEffName: String = "无明显后期",
+        vEffId: Int = 0,
+        vEffConf: Float = 0f,
+        vEffNote: String? = null,
+        audioRestricted: Boolean = false,
+        textRiskFlagged: Boolean = false,
+        fraudType: String = "正常安全",
+        textRiskProb: Float = 0.05f,
+        subtitle: String = "",
+        clues: List<String> = emptyList(),
+    ): FullDetectionReport {
+        val vision = VisionResult(
+            available = vProb != null,
+            featV = FloatArray(4),
+            logitV = 0f,
+            probSingle = vProb ?: 0f,
+            availWeight = 0.9f,
+            usedDualView = false,
+            frames = emptyList(),
+            effectId = vEffId,
+            effectName = vEffName,
+            effectConf = vEffConf,
+            strengthName = if (vEffId > 0) "中度" else "",
+        )
+        val audio = AudioResult(
+            available = aProb != null && !audioRestricted,
+            featA = FloatArray(4),
+            logitA = 0f,
+            probSingle = aProb ?: 0f,
+            availWeight = 0.9f,
+            rawDurSec = 3f,
+            speechDurSec = 2.4f,
+            speechRatio = 0.8f,
+            snrDb = 18f,
+            specBandwidthHz = 2200f,
+            windows = emptyList(),
+            captureRestricted = audioRestricted,
+        )
+        val text = if (subtitle.isNotBlank() || textRiskFlagged) {
+            TextResult(
+                available = true,
+                featT = FloatArray(4),
+                sourceSummary = "Paraformer-ASR",
+                rawCombinedText = subtitle,
+                ocrText = "",
+                asrText = subtitle,
+                a11yText = "",
+                charLen = subtitle.length,
+                sceneId = 2,
+                sceneName = "医疗/养生",
+                sceneConf = 0.9f,
+                sceneProbs = emptyMap(),
+                aiTextProb = 0.1f,
+                aiTextNote = null,
+                riskProb = textRiskProb,
+                riskFlagged = textRiskFlagged,
+                fraudTypeId = if (textRiskFlagged) 5 else 0,
+                fraudTypeName = fraudType,
+                fraudTypeConf = 0.92f,
+                matchedClueWords = clues,
+            )
+        } else null
+
+        val verdict = FusionVerdict(
+            level = level,
+            headline = "",
+            elderAdvice = "",
+            verifyTips = listOf("请核实官方来源"),
+            hasVision = vProb != null,
+            hasAudio = aProb != null && !audioRestricted,
+            visionProbSingle = vProb,
+            audioProbSingle = aProb,
+            visionProbGated = vProb,
+            audioProbGated = aProb,
+            jointProb = null,
+            visionThreshold = 0.7746f,
+            audioThreshold = 0.68f,
+            visionWatchThreshold = 0.48f,
+            audioWatchThreshold = 0.45f,
+            m1SimpleAvg = null,
+            m1Alert = false,
+            m2SplitAlert = vAlert || aAlert,
+            m3GatedAlert = vAlert || aAlert,
+            visionAlert = vAlert,
+            audioAlert = aAlert,
+            visionEffectNote = vEffNote,
+            audioEffectNote = null,
+            textRiskFlagged = textRiskFlagged,
+            textFraudTypeName = if (textRiskFlagged) fraudType else null,
+            textRiskProb = textRiskProb,
+            isV3Isolated = true,
+            rollingSubtitle = subtitle,
+        )
+        return FullDetectionReport(
+            id = "test01",
+            timestampMs = 1L,
+            sourceLabel = "测试视频",
+            mediaType = "live_guard",
+            verdict = verdict,
+            vision = vision,
+            audio = audio,
+            ocr = null,
+            asr = if (subtitle.isNotBlank()) AsrResult(true, subtitle, 3f, 20L) else null,
+            text = text,
+            telemetry = baseTelemetry(),
+        )
+    }
+
+    @Test
+    fun testAudioOnlyAi_KeepsScreenCleanAndTriggersAudioWaveHaptic() {
+        val rep = makeReport(
+            level = VerdictLevel.HIGH,
+            vProb = 0.12f,
+            aProb = 0.89f,
+            vAlert = false,
+            aAlert = true,
+            subtitle = "老中医祖传秘方七天停掉降压药",
+            clues = listOf("祖传秘方", "降压药"),
+        )
+        val p = SensoryCompensationFormatter.format(rep)
+        assertTrue(p.capsuleStage1Degree.contains("89%"))
+        assertTrue(p.capsuleStage2Issue.contains("配音"))
+        assertTrue(p.mainTitle.contains("画面可信"))
+        assertEquals(HapticSemantic.AUDIO_ONLY_AI, p.hapticSemantic)
+        assertTrue(p.hapticScore >= 0.88f)
+        // 关键铁律：仅配音异常时绝不在屏幕上画画面框！
+        assertFalse(p.shouldHighlightVisionOnScreen)
+        assertTrue(p.isHighRisk)
+        assertEquals(2, p.highlightedWords.size)
+    }
+
+    @Test
+    fun testVisionOnlyAi_EnablesJournalHighlightOnScreen() {
+        val rep = makeReport(
+            level = VerdictLevel.HIGH,
+            vProb = 0.85f,
+            aProb = 0.10f,
+            vAlert = true,
+            aAlert = false,
+        )
+        val p = SensoryCompensationFormatter.format(rep)
+        assertTrue(p.capsuleStage2Issue.contains("画面"))
+        assertEquals(HapticSemantic.VISION_ONLY_AI, p.hapticSemantic)
+        assertTrue(p.shouldHighlightVisionOnScreen)
+        assertTrue(p.isHighRisk)
+    }
+
+    @Test
+    fun testSafeBeautyReassurance_ZeroHapticAndClearReassurance() {
+        val rep = makeReport(
+            level = VerdictLevel.LOW,
+            vProb = 0.18f,
+            aProb = 0.08f,
+            vEffId = 2,
+            vEffName = "中度磨皮美颜",
+            vEffConf = 0.82f,
+            vEffNote = "画面后期：中度中度磨皮美颜",
+        )
+        val p = SensoryCompensationFormatter.format(rep)
+        assertTrue(p.mainTitle.contains("正常后期"))
+        assertTrue(p.capsuleStage2Issue.contains("非AI"))
+        assertEquals(ChannelTone.EFFECT_SAFE, p.visionBadge.tone)
+        assertNull(p.hapticSemantic)
+        assertEquals(0f, p.hapticScore, 1e-4f)
+        assertFalse(p.shouldHighlightVisionOnScreen)
+    }
+
+    @Test
+    fun testAudioCaptureRestricted_ReportsHonestly() {
+        val rep = makeReport(
+            level = VerdictLevel.LOW,
+            vProb = 0.14f,
+            aProb = null,
+            audioRestricted = true,
+        )
+        val p = SensoryCompensationFormatter.format(rep)
+        assertEquals(ChannelTone.RESTRICTED, p.audioBadge.tone)
+        assertTrue(p.capsuleStage2Issue.contains("限制听声"))
+        assertFalse(p.mainTitle.contains("音画均"))
+    }
+
+    @Test
+    fun testIndependentTextFraud_TriggersKnockHapticWithoutVisionBox() {
+        val rep = makeReport(
+            level = VerdictLevel.LOW,
+            vProb = 0.11f,
+            aProb = 0.09f,
+            textRiskFlagged = true,
+            fraudType = "神医神药/夸大养生/违禁药",
+            textRiskProb = 0.91f,
+            subtitle = "祖传秘方包治百病七天停药",
+            clues = listOf("祖传秘方", "包治百病", "停药"),
+        )
+        val p = SensoryCompensationFormatter.format(rep)
+        assertEquals(HapticSemantic.TEXT_RISK, p.hapticSemantic)
+        assertTrue(p.capsuleStage2Issue.contains("神医神药"))
+        assertFalse(p.shouldHighlightVisionOnScreen)
+        assertTrue(p.isHighRisk)
+    }
+
+    @Test
+    fun testClueWordsMatcher() {
+        val hits = SilverEyeOrtEngine.findMatchedClueWords("请将存款转入警方指定安全账户并告知验证码，切勿加微信")
+        assertTrue(hits.contains("安全账户"))
+        assertTrue(hits.contains("验证码"))
+        assertTrue(hits.contains("加微信"))
+    }
+
+    @Test
+    fun testContinuousHapticAmplitudeMonotonicAndDistinctPatterns() {
+        // 使用 Unsafe 构造纯计算实例以脱离 Android Context，直接测试 50%~100% 振幅曲线与 4 种固定语义波形
+        val unsafeCls = Class.forName("sun.misc.Unsafe")
+        val f = unsafeCls.getDeclaredField("theUnsafe").apply { isAccessible = true }
+        val unsafe = f.get(null)
+        val alloc = unsafeCls.getMethod("allocateInstance", Class::class.java)
+        val mgr = alloc.invoke(unsafe, HapticAlertManager::class.java) as HapticAlertManager
+
+        val (_, ampsLow) = mgr.buildSemanticWaveform(HapticSemantic.AUDIO_ONLY_AI, intensity = 0.10f, extendedHighBurst = false)
+        val (_, ampsMid) = mgr.buildSemanticWaveform(HapticSemantic.AUDIO_ONLY_AI, intensity = 0.50f, extendedHighBurst = false)
+        val (timesHigh, ampsHigh) = mgr.buildSemanticWaveform(HapticSemantic.BOTH_AV_AI, intensity = 0.96f, extendedHighBurst = true)
+
+        val peakLow = ampsLow.maxOrNull() ?: 0
+        val peakMid = ampsMid.maxOrNull() ?: 0
+        val peakHigh = ampsHigh.maxOrNull() ?: 0
+        assertTrue("55% 振幅应明显柔和: $peakLow", peakLow in 30..90)
+        assertTrue("75% 振幅应大于 55%: $peakMid > $peakLow", peakMid > peakLow + 40)
+        assertTrue("98% 振幅应逼近满格 255: $peakHigh", peakHigh >= 240)
+
+        // 高危双轨主波形总时长应在 ~1.4s ~ 2.4s 之间（贴合“强震约 2 秒”）
+        val totalMs = timesHigh.sum()
+        assertTrue("高危强震主波形时长应约 1.4~2.4s，实际 ${totalMs}ms", totalMs in 1350L..2500L)
+
+        // 4 种语义节奏型必须互不相同
+        val tAudio = mgr.buildSemanticWaveform(HapticSemantic.AUDIO_ONLY_AI, 0.7f, false).first.toList()
+        val tVision = mgr.buildSemanticWaveform(HapticSemantic.VISION_ONLY_AI, 0.7f, false).first.toList()
+        val tBoth = mgr.buildSemanticWaveform(HapticSemantic.BOTH_AV_AI, 0.7f, false).first.toList()
+        val tText = mgr.buildSemanticWaveform(HapticSemantic.TEXT_RISK, 0.7f, false).first.toList()
+        assertNotEquals(tAudio, tVision)
+        assertNotEquals(tVision, tBoth)
+        assertNotEquals(tAudio, tText)
+        assertNotEquals(tBoth, tText)
+    }
+}

@@ -1,0 +1,24 @@
+{
+  "output_parquet": "D:\\SilverEye-Workspace\\03_splits_v3\\text_splits_v35.parquet",
+  "total_rows": 43633,
+  "added_train_rows": 1273,
+  "added_pos_rows": 829,
+  "added_hard_neg_rows": 444,
+  "skipped_dup": 1546,
+  "skipped_probe_10gram_guard": 841,
+  "splits": {
+    "train": 35010,
+    "blind_test": 3647,
+    "val": 2494,
+    "calib": 2482
+  },
+  "train_pos_total": 10670,
+  "train_pos_with_span_annotations": 6871,
+  "train_pos_span_coverage": 0.644,
+  "zero_leakage_checks": {
+    "train_vs_blind_sha256_overlap": 0,
+    "train_vs_probes40_sha256_overlap": 0,
+    "train_vs_val_sha256_overlap": 0,
+    "status": "PASS"
+  }
+}

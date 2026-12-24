@@ -37,8 +37,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.silvereye.app.accessibility.JournalColors
+import com.silvereye.app.accessibility.JournalHighlightedText
+import com.silvereye.app.accessibility.JournalStickerBadge
+import com.silvereye.app.accessibility.SensoryCompensationFormatter
 import com.silvereye.app.model.FullDetectionReport
 import com.silvereye.app.ui.components.DeveloperTelemetryCard
+import com.silvereye.app.ui.components.DeveloperWeightsAndProbsCard
 import com.silvereye.app.ui.components.FlatSectionCard
 import com.silvereye.app.ui.components.M1M2M3ComparisonCard
 import com.silvereye.app.ui.components.OcrAsrTextDebugCard
@@ -72,6 +77,7 @@ fun ReportDetailScreen(
 ) {
     val v = report.verdict
     val vis = verdictVisualOf(v.level)
+    val sensory = SensoryCompensationFormatter.format(report)
     val key = "${sharedKeyPrefix}_${report.id}"
     val timeText = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(report.timestampMs))
 
@@ -130,7 +136,7 @@ fun ReportDetailScreen(
                             weight = FontWeight.SemiBold,
                         )
                         Text(
-                            text = vis.badgeText,
+                            text = if (isDeveloperMode) vis.badgeText else sensory.statusBadge,
                             color = vis.accent,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
@@ -167,11 +173,20 @@ fun ReportDetailScreen(
                     Spacer(Modifier.height(14.dp))
                 }
 
+                if (!isDeveloperMode) {
+                    JournalStickerBadge(
+                        text = "✦ ${sensory.journalSticker}",
+                        accentColor = vis.accent,
+                        markerBg = if (sensory.isHighRisk) JournalColors.MarkerCoral.copy(alpha = 0.35f) else JournalColors.MarkerMint.copy(alpha = 0.38f),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
+
                 Text(
-                    text = v.headline,
+                    text = if (isDeveloperMode) v.headline else sensory.mainTitle,
                     style = MaterialTheme.typography.headlineMedium.copy(
-                        fontSize = if (isDeveloperMode) 22.sp else 25.sp,
-                        lineHeight = if (isDeveloperMode) 29.sp else 33.sp,
+                        fontSize = if (isDeveloperMode) 22.sp else 24.sp,
+                        lineHeight = if (isDeveloperMode) 29.sp else 32.sp,
                         color = SilverEyeColors.InkPrimary,
                     ),
                     modifier = Modifier.sharedBounds(
@@ -184,10 +199,10 @@ fun ReportDetailScreen(
                 Spacer(Modifier.height(8.dp))
 
                 Text(
-                    text = v.elderAdvice,
+                    text = if (isDeveloperMode) v.elderAdvice else sensory.calmGuidance,
                     style = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = if (isDeveloperMode) 15.sp else 17.sp,
-                        lineHeight = if (isDeveloperMode) 23.sp else 27.sp,
+                        fontSize = if (isDeveloperMode) 15.sp else 16.sp,
+                        lineHeight = if (isDeveloperMode) 23.sp else 25.sp,
                         color = SilverEyeColors.InkSecondary,
                     ),
                 )
@@ -285,6 +300,59 @@ fun ReportDetailScreen(
                     }
                 }
 
+                val asrText = v.rollingSubtitle.ifBlank { report.asr?.transcript.orEmpty() }
+                val ocrText = report.ocr?.mergedText.orEmpty()
+                if (asrText.isNotBlank() || ocrText.isNotBlank()) {
+                    FlatSectionCard(
+                        containerColor = JournalColors.PaperBg,
+                        borderColor = JournalColors.PaperBorder,
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "✦ 听觉实况转写与画面字幕对照",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SilverEyeColors.InkPrimary,
+                            )
+                            if (sensory.highlightedWords.isNotEmpty()) {
+                                Text(
+                                    text = "荧光圈出 ${sensory.highlightedWords.size} 词",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = SilverEyeColors.AlertRed,
+                                )
+                            }
+                        }
+                        if (asrText.isNotBlank()) {
+                            Spacer(Modifier.height(10.dp))
+                            Text("口播转写（离线 ASR）：", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = SilverEyeColors.TechBlueDeep)
+                            Spacer(Modifier.height(4.dp))
+                            JournalHighlightedText(
+                                text = asrText,
+                                keywords = sensory.highlightedWords,
+                                fontSize = 14.5.sp,
+                                lineHeight = 22.sp,
+                            )
+                        }
+                        if (ocrText.isNotBlank()) {
+                            Spacer(Modifier.height(10.dp))
+                            Text("画面文字（离线 OCR）：", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = SilverEyeColors.InkSecondary)
+                            Spacer(Modifier.height(4.dp))
+                            JournalHighlightedText(
+                                text = ocrText,
+                                keywords = sensory.highlightedWords,
+                                fontSize = 14.sp,
+                                lineHeight = 21.sp,
+                                markerColor = JournalColors.MarkerYellow,
+                            )
+                        }
+                    }
+                }
+
                 val notes = listOfNotNull(v.visionEffectNote, v.audioEffectNote)
                 if (notes.isNotEmpty()) {
                     FlatSectionCard(containerColor = SilverEyeColors.SurfacePure) {
@@ -297,6 +365,7 @@ fun ReportDetailScreen(
                 }
 
                 if (isDeveloperMode) {
+                    DeveloperWeightsAndProbsCard(report)
                     DeveloperTelemetryCard(report.telemetry)
                     M1M2M3ComparisonCard(report)
                     OcrAsrTextDebugCard(report)

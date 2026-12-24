@@ -1,0 +1,14 @@
+{
+  "version": "SilentLens v3.5 Vision Cloud Kit",
+  "created_at": "2026-12-24 15:50:29",
+  "run_script": "D:\\SilverEye-Workspace\\04_packed\\run_v35_vision_cloud.sh",
+  "code_bundle_path": "D:\\SilverEye-Workspace\\04_packed\\silentlens_v35_code_bundle.tar",
+  "code_bundle_mb": 6.36,
+  "file_count": 47,
+  "elapsed_sec": 0.01,
+  "privacy_excluded": [
+    "02_cleaned_v3/eco_val",
+    "blind_test_images",
+    "regression_images"
+  ]
+}

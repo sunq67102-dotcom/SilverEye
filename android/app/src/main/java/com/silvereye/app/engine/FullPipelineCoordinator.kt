@@ -63,11 +63,14 @@ class FullPipelineCoordinator(
     @Volatile private var lastOcrFrameSig: FloatArray? = null
     @Volatile private var cachedOcrResult: OcrResult = OcrResult(false, emptyList(), "", 0, 0L, "后台异步 OCR 就绪")
     @Volatile private var cachedAsrResult: AsrResult = AsrResult(false, "", 0f, 0L, "后台异步 ASR 就绪")
+    private val rollingSubtitleLock = Any()
+    private val rollingSubtitleSegments = ArrayDeque<String>()
+    @Volatile private var rollingSubtitleText: String = ""
 
     private val liveSmoother = LiveTemporalSmoother()
     val elementTracker = RealTimeElementTracker(alertMinProb = 0.50f)
 
-    /** 切换页面或切全屏视频时清空慢通道缓存、时序防抖与实时追踪框，防止旧内容残留串台。 */
+    /** 切换页面或切全屏视频时清空慢通道缓存、滚动字幕、时序防抖与实时追踪框，防止旧内容残留串台。 */
     fun resetLiveContext() {
         liveEpoch.incrementAndGet()
         liveSmoother.reset()
@@ -77,6 +80,50 @@ class FullPipelineCoordinator(
         lastAsrTimeMs.set(0L)
         cachedOcrResult = OcrResult(false, emptyList(), "", 0, 0L, "切视频已重置 OCR")
         cachedAsrResult = AsrResult(false, "", 0f, 0L, "切视频已重置 ASR")
+        synchronized(rollingSubtitleLock) {
+            rollingSubtitleSegments.clear()
+            rollingSubtitleText = ""
+        }
+    }
+
+    /** 将最新离线 ASR 片段做后缀重叠去重并拼接为连续可读的滚动字幕流（静鉴听觉代偿专用）。 */
+    private fun appendRollingSubtitle(chunk: String): String {
+        val clean = chunk.trim()
+        if (clean.length < 2) return rollingSubtitleText
+        synchronized(rollingSubtitleLock) {
+            val last = rollingSubtitleSegments.lastOrNull()
+            if (last != null) {
+                if (last == clean || last.endsWith(clean)) {
+                    return rollingSubtitleText
+                }
+                if (clean.contains(last)) {
+                    rollingSubtitleSegments.removeLast()
+                    rollingSubtitleSegments.addLast(clean)
+                } else {
+                    // 寻找首尾重叠字数（1..12 字）避免重复拼接
+                    val maxOv = minOf(12, last.length, clean.length)
+                    var overlap = 0
+                    for (len in maxOv downTo 2) {
+                        if (last.endsWith(clean.substring(0, len))) {
+                            overlap = len
+                            break
+                        }
+                    }
+                    val appended = if (overlap > 0) clean.substring(overlap) else clean
+                    if (appended.isNotBlank()) {
+                        rollingSubtitleSegments.addLast(if (overlap > 0) appended else "，$appended")
+                    }
+                }
+            } else {
+                rollingSubtitleSegments.addLast(clean)
+            }
+            while (rollingSubtitleSegments.size > 4) {
+                rollingSubtitleSegments.removeFirst()
+            }
+            val joined = rollingSubtitleSegments.joinToString("").trimStart('，', ' ')
+            rollingSubtitleText = if (joined.length > 96) "…${joined.takeLast(95)}" else joined
+            return rollingSubtitleText
+        }
     }
 
     suspend fun warmupModels() = withContext(Dispatchers.Default) {
@@ -146,16 +193,17 @@ class FullPipelineCoordinator(
                 val audRes = ortEngine.inferAudioPrepared(prepAudio)
                 val audioMs = System.currentTimeMillis() - tAud0
 
-                // 4. Paraformer-zh-small 离线中文口播转写（严格按性能档位控制策略）
+                // 4. Paraformer-zh-small 离线中文口播转写（静鉴开启常开字幕时，只要有人声即优先转写，保证静音观看也有完整字幕）
                 val tAsr0 = System.currentTimeMillis()
-                val shouldRunAsr = prepAudio.hasVoice && when (tier.asrStrategy) {
+                val alwaysSub = settingsRepo.state.value.alwaysOnSubtitles
+                val shouldRunAsr = prepAudio.hasVoice && (alwaysSub || when (tier.asrStrategy) {
                     PerformanceTier.AsrTriggerStrategy.ALWAYS_ON_VOICE -> true
                     PerformanceTier.AsrTriggerStrategy.VOICE_SUMMARY -> prepAudio.speechDurSec >= 1.0f
                     PerformanceTier.AsrTriggerStrategy.ON_DEMAND_ONLY ->
                         (audRes.probSingle >= 0.40f) || ocrRes.mergedText.length < 10
-                }
+                })
                 val asrRes = if (shouldRunAsr) {
-                    asrEngine.transcribe(prepAudio.trimmedPcm, maxSeconds = tier.asrMaxSeconds)
+                    asrEngine.transcribe(prepAudio.trimmedPcm, maxSeconds = maxOf(tier.asrMaxSeconds, 6.0f))
                 } else {
                     AsrResult(false, "", prepAudio.speechDurSec, 0L, if (!prepAudio.hasVoice) "无有效人声跳过 ASR" else "省电档按需跳过 ASR")
                 }
@@ -168,7 +216,9 @@ class FullPipelineCoordinator(
 
                 // 6. 质量门控融合与适老分级建议
                 val tFus0 = System.currentTimeMillis()
-                val verdict = ortEngine.fuseAndAdvise(visRes, audRes, txtRes)
+                val verdict = ortEngine.fuseAndAdvise(visRes, audRes, txtRes).copy(
+                    rollingSubtitle = asrRes.transcript.trim(),
+                )
                 val fusionMs = System.currentTimeMillis() - tFus0
 
                 val report = FullDetectionReport(
@@ -353,6 +403,7 @@ class FullPipelineCoordinator(
         sourceLabel: String,
         mediaBoundsNorm: FloatArray? = null,
         mediaElements: List<MediaElementBox> = emptyList(),
+        audioCaptureRestricted: Boolean = false,
     ): FullDetectionReport = withContext(Dispatchers.Default) {
         inferMutex.withLock {
             val tStart = System.currentTimeMillis()
@@ -421,29 +472,35 @@ class FullPipelineCoordinator(
                 val dspPrep = SignalDsp.prepareAudioForSilverEye(pcm16k, maxWindows = 1, computeMelSpecs = !ortEngine.isAudioWaveformV3)
                 vadEngine.filterPreparedAudio(dspPrep, maxWindows = 1, computeMelSpecs = !ortEngine.isAudioWaveformV3)
             } else {
-                SignalDsp.VadPreparedAudio(hasVoice = false, reason = "跨应用音轨受限或无声音")
+                SignalDsp.VadPreparedAudio(
+                    hasVoice = false,
+                    reason = if (audioCaptureRestricted) "当前软件限制听声或设备静音" else "跨应用音轨受限或无声音",
+                )
             }
-            val audRes = ortEngine.inferAudioPrepared(prep)
+            val audRes = ortEngine.inferAudioPrepared(prep, captureRestricted = audioCaptureRestricted && !prep.hasVoice)
             val audioMs = System.currentTimeMillis() - tAud0
 
-            // 4. 异步触发慢通道 Paraformer-zh-small ASR（完全非阻塞，独立协程更新口播缓存）
-            val shouldRunAsr = prep.hasVoice && when (tier.asrStrategy) {
+            // 4. 异步触发慢通道 Paraformer-zh-small ASR（静鉴默认常开滚动字幕，独立协程绝不阻塞主鉴伪）
+            val alwaysSub = settingsRepo.state.value.alwaysOnSubtitles
+            val shouldRunAsr = prep.hasVoice && (alwaysSub || when (tier.asrStrategy) {
                 PerformanceTier.AsrTriggerStrategy.ALWAYS_ON_VOICE -> true
                 PerformanceTier.AsrTriggerStrategy.VOICE_SUMMARY -> prep.speechDurSec >= 1.2f
                 PerformanceTier.AsrTriggerStrategy.ON_DEMAND_ONLY -> audRes.probSingle >= 0.42f
-            }
+            })
+            val asrCooldownMs = if (alwaysSub) 1350L else 1800L
             if (shouldRunAsr &&
-                (now - lastAsrTimeMs.get()) >= 1800L &&
+                (now - lastAsrTimeMs.get()) >= asrCooldownMs &&
                 asrBusy.compareAndSet(false, true)
             ) {
                 lastAsrTimeMs.set(now)
                 val pcmCopy = prep.trimmedPcm.copyOf()
-                val maxSec = minOf(3.2f, tier.asrMaxSeconds)
+                val maxSec = minOf(3.2f, maxOf(tier.asrMaxSeconds, 3.0f))
                 auxScope.launch {
                     try {
                         val res = asrEngine.transcribe(pcmCopy, maxSeconds = maxSec)
                         if (liveEpoch.get() == epochAtStart) {
-                            cachedAsrResult = res
+                            val rolled = if (res.transcript.isNotBlank()) appendRollingSubtitle(res.transcript) else rollingSubtitleText
+                            cachedAsrResult = res.copy(transcript = rolled.ifBlank { res.transcript })
                         }
                     } catch (_: Throwable) {
                     } finally {
@@ -460,7 +517,9 @@ class FullPipelineCoordinator(
 
             // 6. 快通道：质量门控融合 + 视频级时序平滑与双阈值迟滞状态机（传入视觉清晰度权重，根治开头脏帧拉偏！）
             val tFus0 = System.currentTimeMillis()
-            val rawVerdict = ortEngine.fuseAndAdvise(visRes, audRes, txtRes)
+            val rawVerdict = ortEngine.fuseAndAdvise(visRes, audRes, txtRes).copy(
+                rollingSubtitle = rollingSubtitleText.ifBlank { asrSnapshot.transcript.trim() },
+            )
             val verdict = liveSmoother.smoothVerdict(rawVerdict, visionQuality = visRes.availWeight)
             val fusionMs = System.currentTimeMillis() - tFus0
 

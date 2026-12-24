@@ -1,0 +1,55 @@
+[
+  {
+    "name": "text_v35_int8",
+    "mb": 26.0,
+    "conv_integer": 0,
+    "outputs": [
+      "feat_t",
+      "logit_risk",
+      "logit_fraud_type",
+      "logit_scene",
+      "logit_ai_text",
+      "logit_token_risk"
+    ],
+    "sha256_16": "a68e5c6b05eb262f",
+    "path": "D:\\SilverEye-Workspace\\checkpoints\\v35_text\\text_branch_v35_int8.onnx"
+  },
+  {
+    "name": "vision_v35_mid_fp16",
+    "mb": 41.82,
+    "conv_integer": 0,
+    "outputs": [
+      "feat_v",
+      "logit_source",
+      "logit_effect",
+      "logit_strength",
+      "patch_risk_map"
+    ],
+    "sha256_16": "8ddfb91371c617d7",
+    "path": "D:\\SilverEye-Workspace\\checkpoints\\v35_vision\\v35_mid\\vision\\vision_branch_v35_fp16.onnx"
+  },
+  {
+    "name": "audio_v31_current",
+    "mb": 76.6,
+    "conv_integer": 0,
+    "outputs": [
+      "feat_a",
+      "logit_source",
+      "logit_effect",
+      "logit_strength"
+    ],
+    "sha256_16": "7a529d07908eb691",
+    "path": "D:\\SilverEye-Workspace\\android\\app\\src\\main\\assets\\models\\silvereye\\audio_branch.onnx"
+  },
+  {
+    "name": "silero_vad_v5",
+    "mb": 2.14,
+    "conv_integer": 0,
+    "outputs": [
+      "output",
+      "stateN"
+    ],
+    "sha256_16": "a4a068cd6cf1ea83",
+    "path": "D:\\SilverEye-Workspace\\android\\app\\src\\main\\assets\\models\\silvereye\\silero_vad.onnx"
+  }
+]

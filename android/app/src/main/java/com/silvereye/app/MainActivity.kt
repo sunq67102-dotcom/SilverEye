@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import com.silvereye.app.accessibility.HapticAlertManager
 import com.silvereye.app.config.AppMode
 import com.silvereye.app.model.FullDetectionReport
 import com.silvereye.app.service.FloatingGuardService
@@ -427,16 +428,17 @@ private fun SilverEyeRootApp(
         bottom = navBottom + 96.dp,
     )
 
+    val hapticPreviewer = remember { HapticAlertManager(activity.applicationContext) }
     val dockTabs = remember {
         listOf(
-            DockTabSpec(0, "守护", "shield.fill"),
+            DockTabSpec(0, "静鉴", "shield.fill"),
             DockTabSpec(1, "连播", "play.rectangle.fill"),
             DockTabSpec(2, "精检", "magnifyingglass"),
             DockTabSpec(3, "配置", "slider.horizontal.3"),
         )
     }
 
-    val tabTitles = remember { listOf("银龄慧眼", "短视频连播", "本地精检台", "系统配置") }
+    val tabTitles = remember { listOf("静鉴", "静音连播台", "本地精检台", "系统配置") }
     val bp = backProgress.value
     val swipeSign = if (backSwipeEdge == 0) 1f else -1f
 
@@ -591,6 +593,11 @@ private fun SilverEyeRootApp(
                                                 contentPadding = pageContentPadding,
                                                 onSelectTier = { app.settingsRepo.setPerformanceTier(it) },
                                                 onSelectBackend = { app.settingsRepo.setBackend(it) },
+                                                onToggleHaptic = { app.settingsRepo.setHapticAlertEnabled(it) },
+                                                onToggleHapticRepeat = { app.settingsRepo.setHapticHighRiskRepeat(it) },
+                                                onToggleJournalHighlight = { app.settingsRepo.setJournalVisualHighlight(it) },
+                                                onToggleAlwaysSubtitles = { app.settingsRepo.setAlwaysOnSubtitles(it) },
+                                                onPreviewHaptic = { sem, score -> hapticPreviewer.previewSemantic(sem, score) },
                                                 onToggleTts = { app.settingsRepo.setTtsAutoRead(it) },
                                                 onToggleAlertOnce = { app.settingsRepo.setAlertOncePerVideo(it) },
                                                 onToggleMicFallback = { app.settingsRepo.setMicFallback(it) },
@@ -603,7 +610,7 @@ private fun SilverEyeRootApp(
                                                             putExtra(Intent.EXTRA_STREAM, uri)
                                                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                                         }
-                                                        activity.startActivity(Intent.createChooser(share, "导出银龄慧眼实验基准日志"))
+                                                        activity.startActivity(Intent.createChooser(share, "导出静鉴实验基准日志"))
                                                     }.onFailure {
                                                         Toast.makeText(activity, "导出失败：${it.message}", Toast.LENGTH_LONG).show()
                                                     }
@@ -730,7 +737,7 @@ private fun SilverEyeRootApp(
                                                 ),
                                         )
                                         Text(
-                                            text = tabTitles.getOrElse(currentTab) { "银龄慧眼" },
+                                            text = tabTitles.getOrElse(currentTab) { "静鉴" },
                                             color = if (isImmersiveDarkFeed) Color.White else SilverEyeColors.InkPrimary,
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold,

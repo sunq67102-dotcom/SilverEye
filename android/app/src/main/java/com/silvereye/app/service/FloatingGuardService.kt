@@ -48,6 +48,8 @@ import androidx.core.app.NotificationCompat
 import com.silvereye.app.R
 import com.silvereye.app.MainActivity
 import com.silvereye.app.SilverEyeApplication
+import com.silvereye.app.accessibility.HapticAlertManager
+import com.silvereye.app.accessibility.SensoryCompensationFormatter
 import com.silvereye.app.config.AppMode
 import com.silvereye.app.engine.VisionQuality
 import com.silvereye.app.model.FullDetectionReport
@@ -110,6 +112,12 @@ class FloatingGuardService : Service() {
     @Volatile private var audioRouteResetToken: Long = 0L
     @Volatile private var isInNonMediaStandby: Boolean = false
     @Volatile private var standbyReason: String = ""
+    @Volatile private var audioCaptureRestricted: Boolean = false
+
+    private lateinit var hapticManager: HapticAlertManager
+    private var lastHapticVideoKey: Long = -1L
+    private var lastHapticScore: Float = 0f
+    private var lastHapticWasHigh: Boolean = false
 
     private var windowManager: WindowManager? = null
     private var devOverlayView: DevElementOverlayView? = null
@@ -148,6 +156,7 @@ class FloatingGuardService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        hapticManager = HapticAlertManager(applicationContext)
         createNotificationChannel()
         statusBarHeightPx = resolveStatusBarHeight()
         initTtsEngine()
@@ -191,7 +200,7 @@ class FloatingGuardService : Service() {
             return START_NOT_STICKY
         }
 
-        val notif = buildNotification("银龄慧眼正在本地离线监测画面、声音与话术")
+        val notif = buildNotification("静鉴正在本地离线守护画面、配音与实时字幕")
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val fgType = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
@@ -424,6 +433,9 @@ class FloatingGuardService : Service() {
                                 // 微信/桌面/图文静音页时 isMusicActive == false，绝不触发麦克风切换！
                                 if (audioManager.isMusicActive && !isInNonMediaStandby) {
                                     silentBlocks++
+                                    if (silentBlocks >= 10) {
+                                        audioCaptureRestricted = true
+                                    }
                                     // 仅等待 1.6s（16 块 × 100ms）确认内录被 App 禁止即切换麦克风兜底，大幅缩短前几秒声音真空期
                                     if (silentBlocks >= 16 && app.settingsRepo.state.value.preferMicFallbackWhenCaptureMuted) {
                                         useMic = true
@@ -432,10 +444,17 @@ class FloatingGuardService : Service() {
                                     }
                                 } else {
                                     silentBlocks = 0
+                                    audioCaptureRestricted = false
+                                }
+                            } else {
+                                // 麦克风兜底态依然全静音（例如用户手机完全静音播放），诚实标记采集受限
+                                if (audioManager.isMusicActive && !isInNonMediaStandby) {
+                                    audioCaptureRestricted = true
                                 }
                             }
                         } else {
                             silentBlocks = 0
+                            audioCaptureRestricted = false
                         }
                     }
                 } catch (_: Throwable) {
@@ -607,17 +626,19 @@ class FloatingGuardService : Service() {
                 val tier = settings.effectiveTier
                 val a11y = SilverEyeAccessibilityService.snapshot.value
 
-                // 0. 银龄慧眼自身前台或非媒体纯 UI 页面自动屏蔽（不依赖无障碍也能防自扫）：零视觉推理、零红框、进入静默待机
+                // 0. 静鉴自身前台或非媒体纯 UI 页面自动屏蔽（不依赖无障碍也能防自扫）：零视觉推理、零框、立刻止震进入待机
                 val selfForeground = com.silvereye.app.MainActivity.isSelfAppForeground
                 if (selfForeground || a11y.isNonMediaUiPage) {
-                    val reasonLabel = if (selfForeground) "银龄慧眼主界面" else a11y.nonMediaReason.ifBlank { "非媒体页" }
+                    val reasonLabel = if (selfForeground) "静鉴主界面" else a11y.nonMediaReason.ifBlank { "非媒体页" }
                     val enteringStandby = !isInNonMediaStandby || a11y.videoSwitchToken != lastObservedSwitchToken
                     isInNonMediaStandby = true
                     standbyReason = reasonLabel
                     if (enteringStandby) {
+                        hapticManager.cancel()
                         lastObservedSwitchToken = a11y.videoSwitchToken
                         currentVideoKey += 1L
                         audioRouteResetToken += 1L
+                        audioCaptureRestricted = false
                         app.coordinator.resetLiveContext()
                         clearAudioRing()
                         clearLastFrameCache()
@@ -638,11 +659,13 @@ class FloatingGuardService : Service() {
                     settleUntilMs = nowEnter + 380L
                 }
 
-                // 1. 感知点击、滑动、切页、或屏幕信息实质变更 -> 清空旧帧与防抖，并设置 420ms 滑屏稳帧静默期避开拖影/片头黑屏！
+                // 1. 感知点击、滑动、切页、或屏幕信息实质变更 -> 立刻止震、清空旧帧与防抖，并设置 420ms 滑屏稳帧静默期
                 if (a11y.videoSwitchToken != lastObservedSwitchToken) {
+                    hapticManager.cancel()
                     lastObservedSwitchToken = a11y.videoSwitchToken
                     currentVideoKey += 1L
                     audioRouteResetToken += 1L
+                    audioCaptureRestricted = false
                     app.coordinator.resetLiveContext()
                     clearAudioRing()
                     clearLastFrameCache()
@@ -677,8 +700,10 @@ class FloatingGuardService : Service() {
                     val isMultiFeed = a11y.mediaElements.size >= 2
                     val justMorphedOverlay = (System.currentTimeMillis() - lastOverlayMorphAtMs) < 900L
                     if (!isMultiFeed && !justMorphedOverlay && lastSceneSignature != null && sceneDiff > 0.25f) {
+                        hapticManager.cancel()
                         currentVideoKey += 1L
                         audioRouteResetToken += 1L
+                        audioCaptureRestricted = false
                         app.coordinator.resetLiveContext()
                         clearAudioRing()
                         clearLastFrameCache()
@@ -717,9 +742,10 @@ class FloatingGuardService : Service() {
                             frame = bmp,
                             pcm16k = audioPcm,
                             a11yText = a11y.extractedScreenText,
-                            sourceLabel = "跨应用守护 · ${a11y.foregroundAppLabel}",
+                            sourceLabel = "跨应用静鉴 · ${a11y.foregroundAppLabel}",
                             mediaBoundsNorm = a11y.primaryMediaBoundsNorm,
                             mediaElements = a11y.mediaElements,
+                            audioCaptureRestricted = audioCaptureRestricted,
                         )
                     }.onFailure { e ->
                         Log.e(TAG, "analyzeLiveSnapshot failed", e)
@@ -731,13 +757,33 @@ class FloatingGuardService : Service() {
                         withContext(Dispatchers.Main) {
                             renderOverlayForState(report, isDev)
 
-                            // 普通用户模式：检出中/高风险时自动展开大字适老警示弹窗（每条视频只主动弹出一次）
-                            val isRisk = report.verdict.level == VerdictLevel.HIGH || report.verdict.level == VerdictLevel.MEDIUM
-                            if (!isDev && isRisk && (!settings.alertOncePerVideo || lastAlertVideoKey != currentVideoKey)) {
+                            // 静鉴模式核心触觉代偿：50%~100% 无级振幅 + 复杂固定语义节奏 + 高危“强震2秒→停顿→未划走再提醒一次”
+                            val presentation = SensoryCompensationFormatter.format(report)
+                            val semantic = presentation.hapticSemantic
+                            if (!isDev && settings.hapticAlertEnabled && semantic != null && presentation.hapticScore >= 0.50f) {
+                                val isNewVideo = lastHapticVideoKey != currentVideoKey
+                                val escalatedToHigh = presentation.isHighRisk && !lastHapticWasHigh
+                                val jumpedStronger = (presentation.hapticScore - lastHapticScore) >= 0.14f
+                                val shouldVibrate = isNewVideo || escalatedToHigh || (!settings.alertOncePerVideo && jumpedStronger)
+                                if (shouldVibrate) {
+                                    lastHapticVideoKey = currentVideoKey
+                                    lastHapticScore = presentation.hapticScore
+                                    lastHapticWasHigh = presentation.isHighRisk
+                                    hapticManager.triggerContinuousAlert(
+                                        score = presentation.hapticScore,
+                                        semantic = semantic,
+                                        highRiskRepeatEnabled = settings.hapticHighRiskRepeat,
+                                        isHigh = presentation.isHighRisk,
+                                    )
+                                }
+                            }
+
+                            // 检出高风险时：可按需自动展开手帐细节卡；语音外放默认关闭（仅用户显式开启时朗读）
+                            val isHighOrFraud = report.verdict.level == VerdictLevel.HIGH || report.verdict.textRiskFlagged
+                            if (!isDev && isHighOrFraud && (!settings.alertOncePerVideo || lastAlertVideoKey != currentVideoKey)) {
                                 lastAlertVideoKey = currentVideoKey
-                                if (!isExpanded) toggleExpanded(true, byUser = false)
-                                if (report.verdict.level == VerdictLevel.HIGH && settings.ttsAutoReadHighRisk) {
-                                    speakText(report.verdict.headline, "se_alert")
+                                if (settings.ttsAutoReadHighRisk) {
+                                    speakText(presentation.mainTitle, "se_alert")
                                 }
                             }
                         }
@@ -783,21 +829,29 @@ class FloatingGuardService : Service() {
         val pv = v.visionProbGated
         val pa = v.audioProbGated
 
+        val settings = (application as SilverEyeApplication).settingsRepo.state.value
+        val isWarmup = v.level == VerdictLevel.INSUFFICIENT && pv == null && pa == null
+        val allElems = report.vision?.pageElements.orEmpty()
         if (isDev) {
-            val isWarmup = v.level == VerdictLevel.INSUFFICIENT && pv == null && pa == null
-            val allElems = report.vision?.pageElements.orEmpty()
             val allowDrawBoxes = !isWarmup && (allElems.size >= 2 || (pv != null && pv >= v.visionWatchThreshold && v.level != VerdictLevel.LOW))
             val alertElems = if (allowDrawBoxes) {
                 allElems.map { e ->
                     if (allElems.size == 1 && pv != null) e.copy(prob = pv) else e
                 }.filter { it.prob >= v.visionWatchThreshold }
             } else emptyList()
-            devOverlayView?.updateBoxes(alertElems, v.visionThreshold, v.visionWatchThreshold)
-            // 无框时彻底 GONE，避免空闲全屏穿透窗触发 Android 12+ Untrusted Touch 拦截
+            devOverlayView?.updateBoxes(alertElems, v.visionThreshold, v.visionWatchThreshold, journalMode = false)
             devOverlayView?.visibility = if (alertElems.isNotEmpty()) View.VISIBLE else View.GONE
         } else {
-            devOverlayView?.visibility = View.GONE
-            devOverlayView?.clearBoxes()
+            // 静鉴普通模式：仅在“画面分支异常”且开启手帐高亮时柔和框出可疑画面；仅配音异常时保持屏幕洁净绝不画框
+            val presentation = SensoryCompensationFormatter.format(report)
+            val allowJournalBox = !isWarmup && settings.journalVisualHighlight && presentation.shouldHighlightVisionOnScreen
+            val alertElems = if (allowJournalBox) {
+                allElems.map { e ->
+                    if (allElems.size == 1 && pv != null) e.copy(prob = pv) else e
+                }.filter { it.prob >= v.visionWatchThreshold }
+            } else emptyList()
+            devOverlayView?.updateBoxes(alertElems, v.visionThreshold, v.visionWatchThreshold, journalMode = true)
+            devOverlayView?.visibility = if (alertElems.isNotEmpty()) View.VISIBLE else View.GONE
         }
 
         overlayUiState.value = overlayUiState.value.copy(
@@ -808,10 +862,10 @@ class FloatingGuardService : Service() {
     }
 
     private fun targetSizePx(isDev: Boolean, expanded: Boolean): Pair<Int, Int> = when {
-        expanded && isDev -> Pair(dp(306), dp(334))
-        expanded -> Pair(dp(294), dp(314))
-        isDev -> Pair(dp(122), dp(38))
-        else -> Pair(dp(40), dp(40))
+        expanded && isDev -> Pair(dp(318), dp(404))
+        expanded -> Pair(dp(308), dp(388))
+        isDev -> Pair(dp(132), dp(38))
+        else -> Pair(dp(166), dp(42))
     }
 
     private fun updateWindowGlassBackground(isDev: Boolean, cornerRadiusPx: Float, rebindWindow: Boolean = true) {
@@ -886,6 +940,10 @@ class FloatingGuardService : Service() {
     }
 
     private fun toggleExpanded(expand: Boolean, byUser: Boolean = true) {
+        if (byUser) {
+            // 用户主动点开或收起悬浮窗即视为已确认，立刻停止震动与二次重提醒
+            hapticManager.cancel()
+        }
         if (expand == isExpanded) {
             if (expand && byUser) expandedByUser = true
             return
@@ -1152,7 +1210,7 @@ class FloatingGuardService : Service() {
 
     private fun createNotificationChannel() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val ch = NotificationChannel(CHANNEL_ID, "银龄慧眼守护服务", NotificationManager.IMPORTANCE_DEFAULT).apply {
+        val ch = NotificationChannel(CHANNEL_ID, "静鉴 · 无声守护服务", NotificationManager.IMPORTANCE_DEFAULT).apply {
             setSound(null, null)
             enableVibration(false)
             setShowBadge(false)
@@ -1168,7 +1226,7 @@ class FloatingGuardService : Service() {
             this, 1, Intent(this, FloatingGuardService::class.java).apply { action = ACTION_STOP }, PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("银龄慧眼 · 离线守护运行中")
+            .setContentTitle("静鉴 · 离线无声守护中")
             .setContentText(text)
             .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
@@ -1176,7 +1234,7 @@ class FloatingGuardService : Service() {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setSilent(true)
             .setContentIntent(openIntent)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "停止守护", stopIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "停止静鉴", stopIntent)
             .setOngoing(true)
             .build()
     }
@@ -1198,6 +1256,9 @@ class FloatingGuardService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         _running.value = false
+        if (::hapticManager.isInitialized) {
+            hapticManager.cancel()
+        }
         monitorJob?.cancel()
         domTrackJob?.cancel()
         visualTrackJob?.cancel()

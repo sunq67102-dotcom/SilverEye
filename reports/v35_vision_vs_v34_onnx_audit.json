@@ -1,0 +1,474 @@
+{
+  "v35_onnx_path": "D:\\SilverEye-Workspace\\checkpoints\\v35_vision\\v35_mid\\vision\\vision_branch_v35_fp16.onnx",
+  "v35_onnx_mb": 41.82,
+  "conv_integer_count": 0,
+  "cpu_fp16_latency_ms": 44.98,
+  "calib": {
+    "temperature": 2.1,
+    "th_alert": 0.913,
+    "th_watch": 0.8003,
+    "th_all_raw": 0.9005,
+    "th_vid_raw": 0.913,
+    "calib_nll": 0.3469
+  },
+  "val_sample_onnx_fp16": {
+    "samples": 240,
+    "onnx_fp16_auc": 0.9334,
+    "heatmap_top16_real_mean": 0.1013,
+    "heatmap_top16_fake_mean": 0.8115
+  },
+  "eco_val_10_v35": {
+    "total": 10,
+    "non_source_effect_count": 9,
+    "reassurance_triggered_count": 2,
+    "details": [
+      {
+        "file": "media_1797266484008_f69f4283.jpg",
+        "ai_prob": 0.8874,
+        "top_effect": "重度美颜",
+        "top_effect_conf": 0.5709,
+        "reassurance_triggered": false,
+        "top3_effects": [
+          [
+            "重度美颜",
+            0.5709
+          ],
+          [
+            "中度美颜",
+            0.2348
+          ],
+          [
+            "无明显后期",
+            0.0595
+          ]
+        ],
+        "patch_map_max": 0.998,
+        "patch_map_mean": 0.3189
+      },
+      {
+        "file": "media_1797329389766_96352b94.jpg",
+        "ai_prob": 0.1024,
+        "top_effect": "中度美颜",
+        "top_effect_conf": 0.4017,
+        "reassurance_triggered": false,
+        "top3_effects": [
+          [
+            "中度美颜",
+            0.4017
+          ],
+          [
+            "重度美颜",
+            0.1507
+          ],
+          [
+            "综合后期",
+            0.1116
+          ]
+        ],
+        "patch_map_max": 0.4594,
+        "patch_map_mean": 0.0057
+      },
+      {
+        "file": "media_1797329389769_11981f17.jpg",
+        "ai_prob": 0.1041,
+        "top_effect": "轻度美颜",
+        "top_effect_conf": 0.2407,
+        "reassurance_triggered": false,
+        "top3_effects": [
+          [
+            "轻度美颜",
+            0.2407
+          ],
+          [
+            "中度美颜",
+            0.2109
+          ],
+          [
+            "调色滤镜",
+            0.174
+          ]
+        ],
+        "patch_map_max": 0.0159,
+        "patch_map_mean": 0.0013
+      },
+      {
+        "file": "media_1797329389770_00c17092.jpg",
+        "ai_prob": 0.1248,
+        "top_effect": "轻度美颜",
+        "top_effect_conf": 0.2717,
+        "reassurance_triggered": false,
+        "top3_effects": [
+          [
+            "轻度美颜",
+            0.2717
+          ],
+          [
+            "无明显后期",
+            0.2052
+          ],
+          [
+            "中度美颜",
+            0.1634
+          ]
+        ],
+        "patch_map_max": 0.5905,
+        "patch_map_mean": 0.021
+      },
+      {
+        "file": "media_1797329389770_db5e9e6b.jpg",
+        "ai_prob": 0.9218,
+        "top_effect": "无明显后期",
+        "top_effect_conf": 0.5495,
+        "reassurance_triggered": false,
+        "top3_effects": [
+          [
+            "无明显后期",
+            0.5495
+          ],
+          [
+            "中度美颜",
+            0.1736
+          ],
+          [
+            "轻度美颜",
+            0.142
+          ]
+        ],
+        "patch_map_max": 0.9997,
+        "patch_map_mean": 0.5702
+      },
+      {
+        "file": "media_1797329389771_7c11fe55.jpg",
+        "ai_prob": 0.6843,
+        "top_effect": "重度美颜",
+        "top_effect_conf": 0.3923,
+        "reassurance_triggered": false,
+        "top3_effects": [
+          [
+            "重度美颜",
+            0.3923
+          ],
+          [
+            "中度美颜",
+            0.1135
+          ],
+          [
+            "轻度美颜",
+            0.1051
+          ]
+        ],
+        "patch_map_max": 0.9719,
+        "patch_map_mean": 0.2468
+      },
+      {
+        "file": "media_1797330190138_a97a92c2.jpg",
+        "ai_prob": 0.7658,
+        "top_effect": "中度美颜",
+        "top_effect_conf": 0.405,
+        "reassurance_triggered": false,
+        "top3_effects": [
+          [
+            "中度美颜",
+            0.405
+          ],
+          [
+            "无明显后期",
+            0.2455
+          ],
+          [
+            "轻度美颜",
+            0.1523
+          ]
+        ],
+        "patch_map_max": 0.9961,
+        "patch_map_mean": 0.2599
+      },
+      {
+        "file": "media_1797330193095_449965b6.jpg",
+        "ai_prob": 0.4715,
+        "top_effect": "中度美颜",
+        "top_effect_conf": 0.6509,
+        "reassurance_triggered": true,
+        "top3_effects": [
+          [
+            "中度美颜",
+            0.6509
+          ],
+          [
+            "重度美颜",
+            0.2062
+          ],
+          [
+            "无明显后期",
+            0.0671
+          ]
+        ],
+        "patch_map_max": 0.9826,
+        "patch_map_mean": 0.0636
+      },
+      {
+        "file": "media_1797330194442_614fb858.jpg",
+        "ai_prob": 0.6676,
+        "top_effect": "综合后期",
+        "top_effect_conf": 0.5563,
+        "reassurance_triggered": true,
+        "top3_effects": [
+          [
+            "综合后期",
+            0.5563
+          ],
+          [
+            "花字压缩",
+            0.3217
+          ],
+          [
+            "中度美颜",
+            0.0504
+          ]
+        ],
+        "patch_map_max": 0.9929,
+        "patch_map_mean": 0.1626
+      },
+      {
+        "file": "media_1797330202779_459e5a07.jpg",
+        "ai_prob": 0.1212,
+        "top_effect": "综合后期",
+        "top_effect_conf": 0.3873,
+        "reassurance_triggered": false,
+        "top3_effects": [
+          [
+            "综合后期",
+            0.3873
+          ],
+          [
+            "重度美颜",
+            0.3129
+          ],
+          [
+            "背景虚化",
+            0.1304
+          ]
+        ],
+        "patch_map_max": 0.065,
+        "patch_map_mean": 0.0043
+      }
+    ]
+  },
+  "eco_val_10_v34_old": {
+    "total": 10,
+    "non_source_effect_count": 0,
+    "reassurance_triggered_count": 0,
+    "details": [
+      {
+        "file": "media_1797266484008_f69f4283.jpg",
+        "ai_prob": 0.9681,
+        "top_effect": "无明显后期",
+        "top_effect_conf": 0.9507,
+        "reassurance_triggered": false,
+        "top3_effects": [
+          [
+            "无明显后期",
+            0.9507
+          ],
+          [
+            "清晰度锐化",
+            0.007
+          ],
+          [
+            "调色滤镜",
+            0.0068
+          ]
+        ]
+      },
+      {
+        "file": "media_1797329389766_96352b94.jpg",
+        "ai_prob": 0.4256,
+        "top_effect": "无明显后期",
+        "top_effect_conf": 0.9009,
+        "reassurance_triggered": false,
+        "top3_effects": [
+          [
+            "无明显后期",
+            0.9009
+          ],
+          [
+            "调色滤镜",
+            0.032
+          ],
+          [
+            "花字压缩",
+            0.0169
+          ]
+        ]
+      },
+      {
+        "file": "media_1797329389769_11981f17.jpg",
+        "ai_prob": 0.1542,
+        "top_effect": "无明显后期",
+        "top_effect_conf": 0.7677,
+        "reassurance_triggered": false,
+        "top3_effects": [
+          [
+            "无明显后期",
+            0.7677
+          ],
+          [
+            "调色滤镜",
+            0.073
+          ],
+          [
+            "花字压缩",
+            0.0613
+          ]
+        ]
+      },
+      {
+        "file": "media_1797329389770_00c17092.jpg",
+        "ai_prob": 0.1673,
+        "top_effect": "无明显后期",
+        "top_effect_conf": 0.9574,
+        "reassurance_triggered": false,
+        "top3_effects": [
+          [
+            "无明显后期",
+            0.9574
+          ],
+          [
+            "调色滤镜",
+            0.0052
+          ],
+          [
+            "背景虚化",
+            0.0048
+          ]
+        ]
+      },
+      {
+        "file": "media_1797329389770_db5e9e6b.jpg",
+        "ai_prob": 0.8175,
+        "top_effect": "无明显后期",
+        "top_effect_conf": 0.9474,
+        "reassurance_triggered": false,
+        "top3_effects": [
+          [
+            "无明显后期",
+            0.9474
+          ],
+          [
+            "花字压缩",
+            0.0107
+          ],
+          [
+            "调色滤镜",
+            0.0075
+          ]
+        ]
+      },
+      {
+        "file": "media_1797329389771_7c11fe55.jpg",
+        "ai_prob": 0.1411,
+        "top_effect": "无明显后期",
+        "top_effect_conf": 0.9487,
+        "reassurance_triggered": false,
+        "top3_effects": [
+          [
+            "无明显后期",
+            0.9487
+          ],
+          [
+            "调色滤镜",
+            0.0127
+          ],
+          [
+            "清晰度锐化",
+            0.0069
+          ]
+        ]
+      },
+      {
+        "file": "media_1797330190138_a97a92c2.jpg",
+        "ai_prob": 0.6191,
+        "top_effect": "无明显后期",
+        "top_effect_conf": 0.9463,
+        "reassurance_triggered": false,
+        "top3_effects": [
+          [
+            "无明显后期",
+            0.9463
+          ],
+          [
+            "调色滤镜",
+            0.0101
+          ],
+          [
+            "2D贴纸",
+            0.0074
+          ]
+        ]
+      },
+      {
+        "file": "media_1797330193095_449965b6.jpg",
+        "ai_prob": 0.2632,
+        "top_effect": "无明显后期",
+        "top_effect_conf": 0.953,
+        "reassurance_triggered": false,
+        "top3_effects": [
+          [
+            "无明显后期",
+            0.953
+          ],
+          [
+            "清晰度锐化",
+            0.0066
+          ],
+          [
+            "调色滤镜",
+            0.0061
+          ]
+        ]
+      },
+      {
+        "file": "media_1797330194442_614fb858.jpg",
+        "ai_prob": 0.1312,
+        "top_effect": "无明显后期",
+        "top_effect_conf": 0.9568,
+        "reassurance_triggered": false,
+        "top3_effects": [
+          [
+            "无明显后期",
+            0.9568
+          ],
+          [
+            "清晰度锐化",
+            0.0061
+          ],
+          [
+            "调色滤镜",
+            0.0048
+          ]
+        ]
+      },
+      {
+        "file": "media_1797330202779_459e5a07.jpg",
+        "ai_prob": 0.4104,
+        "top_effect": "无明显后期",
+        "top_effect_conf": 0.6016,
+        "reassurance_triggered": false,
+        "top3_effects": [
+          [
+            "无明显后期",
+            0.6016
+          ],
+          [
+            "花字压缩",
+            0.2557
+          ],
+          [
+            "轻度美颜",
+            0.0277
+          ]
+        ]
+      }
+    ]
+  }
+}

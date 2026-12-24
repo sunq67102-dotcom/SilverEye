@@ -1,16 +1,16 @@
 {
-  "modelVersion": "SilverEye-Base v3.2-mid (DINOv2-S FP16 + WavLM-6L MM8 + MiniRBT INT8)",
-  "T_vs": 1.5,
+  "modelVersion": "SilentLens v3.5 (DINOv2-S FP16 + 16x16 Map + WavLM-6L MM8 + Silero VAD v5 + MiniRBT v3.5 Token-HL INT8)",
+  "T_vs": 2.1,
   "T_as": 1.4,
-  "T_vg": 1.5,
+  "T_vg": 2.1,
   "T_ag": 1.4,
   "T_j": 1.0,
-  "th_m1_avg": 0.7273,
-  "th_m2_v": 0.7746,
+  "th_m1_avg": 0.7965,
+  "th_m2_v": 0.913,
   "th_m2_a": 0.68,
-  "th_m3_v": 0.7746,
+  "th_m3_v": 0.913,
   "th_m3_a": 0.68,
-  "th_m3_v_watch": 0.48,
+  "th_m3_v_watch": 0.76,
   "th_m3_a_watch": 0.45,
-  "th_text_risk": 0.78
+  "th_text_risk": 0.72
 }

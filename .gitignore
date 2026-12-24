@@ -29,6 +29,7 @@ reports/resume_test_*.log
 
 # Android 构建产物、本地 SDK 配置与大体积第三方开源权重（由 scripts/prepare_android_assets.py 一键自动拉齐）
 android/.gradle/
+android/.kotlin/
 android/local.properties
 android/build/
 android/app/build/
@@ -60,6 +61,11 @@ reports/v31_live/
 reports/v32_live/
 reports/v32_live_proxy_cache.json
 /checkpoints/v32_runs/
+/checkpoints/v35_text/
+/checkpoints/v35_vision/
+reports/v35_live/
+reports/v35_*train*.log
+reports/v35_vision_prepare.log
 
 # Android 本地正式签名证书与密钥属性（绝不入库）
 *.jks

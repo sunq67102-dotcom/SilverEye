@@ -5,7 +5,7 @@ import android.content.Context
 import android.os.Build
 
 /**
- * 性能等级区分配置（严格对齐项目方案第 07 节：骁龙 8 系 / 骁龙 6 系 / 老年省电档 / 自动适配）。
+ * 性能等级区分配置（旗舰高性能 / 均衡流畅档 / 轻享省电档 / 自动适配）。
  * 控制抽帧频率、双视角高清局部裁切、OCR/ASR 触发间隔、ONNX 线程数与后端加速策略。
  */
 enum class PerformanceTier(
@@ -81,9 +81,9 @@ enum class PerformanceTier(
         targetFirstAlertSec = "≤ 4.0 秒",
     ),
     ECO(
-        displayName = "省电老年档",
+        displayName = "轻享省电档",
         badge = "低耗降温",
-        targetDevices = "入门机 · 老年机 · 低电量场景",
+        targetDevices = "入门机 · 续航优先 · 低电量场景",
         description = "1 fps 轻量抽帧 + 仅整图单视角 + 优先无障碍文字少跑 OCR + 异常或无字幕时按需启 ASR，长时运行不发烫。",
         sampleFps = 1.0f,
         maxVideoFrames = 4,

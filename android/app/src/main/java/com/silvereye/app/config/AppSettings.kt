@@ -7,12 +7,12 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * 界面展示模式：
- * - ELDER_USER：适老极简守护模式（超大字号、大白话风险提示、零技术术语、支持一键 TTS 朗读）
- * - DEVELOPER ：开发者科研基准模式（6 阶段耗时拆解、PSS 内存/电池温度、M1/M2/M3 三线对照、OCR/ASR 原文、导出 JSON）
+ * - ELDER_USER：静鉴主模式（面向听障、重听与静音场景的视觉辅助、无级震动、手帐荧光批注与滚动离线字幕）
+ * - DEVELOPER ：研发模式（原始 logit、元素融合权重、10 类后期与 7 类话术概率分布、6 阶段耗时与穿透红框）
  */
 enum class AppMode(val label: String) {
-    ELDER_USER("普通用户"),
-    DEVELOPER("开发者"),
+    ELDER_USER("静鉴"),
+    DEVELOPER("研发"),
 }
 
 /**
@@ -29,9 +29,13 @@ data class SettingsState(
     val selectedTier: PerformanceTier = PerformanceTier.AUTO,
     val effectiveTier: PerformanceTier = PerformanceTier.BALANCED,
     val backend: ExecutionBackend = ExecutionBackend.CPU,
-    val ttsAutoReadHighRisk: Boolean = true,
+    val ttsAutoReadHighRisk: Boolean = false,
     val alertOncePerVideo: Boolean = true,
     val preferMicFallbackWhenCaptureMuted: Boolean = true,
+    val hapticAlertEnabled: Boolean = true,
+    val hapticHighRiskRepeat: Boolean = true,
+    val journalVisualHighlight: Boolean = true,
+    val alwaysOnSubtitles: Boolean = true,
 )
 
 class AppSettingsRepository(private val context: Context) {
@@ -57,9 +61,13 @@ class AppSettingsRepository(private val context: Context) {
             selectedTier = tier,
             effectiveTier = PerformanceTier.resolveEffective(tier, context),
             backend = backend,
-            ttsAutoReadHighRisk = prefs.getBoolean("tts_auto", true),
+            ttsAutoReadHighRisk = prefs.getBoolean("tts_auto_v34", false),
             alertOncePerVideo = prefs.getBoolean("alert_once", true),
             preferMicFallbackWhenCaptureMuted = prefs.getBoolean("mic_fallback", true),
+            hapticAlertEnabled = prefs.getBoolean("haptic_alert", true),
+            hapticHighRiskRepeat = prefs.getBoolean("haptic_repeat", true),
+            journalVisualHighlight = prefs.getBoolean("journal_visual_hl", true),
+            alwaysOnSubtitles = prefs.getBoolean("always_on_subtitles", true),
         )
     }
 
@@ -87,7 +95,7 @@ class AppSettingsRepository(private val context: Context) {
     }
 
     fun setTtsAutoRead(enabled: Boolean) {
-        prefs.edit().putBoolean("tts_auto", enabled).apply()
+        prefs.edit().putBoolean("tts_auto_v34", enabled).apply()
         _state.value = _state.value.copy(ttsAutoReadHighRisk = enabled)
     }
 
@@ -99,5 +107,25 @@ class AppSettingsRepository(private val context: Context) {
     fun setMicFallback(enabled: Boolean) {
         prefs.edit().putBoolean("mic_fallback", enabled).apply()
         _state.value = _state.value.copy(preferMicFallbackWhenCaptureMuted = enabled)
+    }
+
+    fun setHapticAlertEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("haptic_alert", enabled).apply()
+        _state.value = _state.value.copy(hapticAlertEnabled = enabled)
+    }
+
+    fun setHapticHighRiskRepeat(enabled: Boolean) {
+        prefs.edit().putBoolean("haptic_repeat", enabled).apply()
+        _state.value = _state.value.copy(hapticHighRiskRepeat = enabled)
+    }
+
+    fun setJournalVisualHighlight(enabled: Boolean) {
+        prefs.edit().putBoolean("journal_visual_hl", enabled).apply()
+        _state.value = _state.value.copy(journalVisualHighlight = enabled)
+    }
+
+    fun setAlwaysOnSubtitles(enabled: Boolean) {
+        prefs.edit().putBoolean("always_on_subtitles", enabled).apply()
+        _state.value = _state.value.copy(alwaysOnSubtitles = enabled)
     }
 }

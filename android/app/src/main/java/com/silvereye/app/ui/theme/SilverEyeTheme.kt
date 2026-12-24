@@ -12,10 +12,10 @@ import androidx.compose.ui.unit.sp
 import io.github.neoruaa.glasmio.core.GlasmioTheme
 
 /**
- * 银龄慧眼「白 · 灰 · 清透科技蓝」现代平铺内容设计系统：
+ * 静鉴（SilentLens）「白 · 灰 · 清透科技蓝」现代平铺内容设计系统：
  * - 内容层保持极简、纯平、高可读性的白灰蓝排版，绝不滥用花哨底纹与背景模糊；
  * - 液态玻璃严格限定于悬浮交互层（顶栏操作胶囊、底栏 Dock、悬浮主按钮、视频浮层），
- *   以此凸显光学折射交互层的层次职能，同时兼顾长辈清晰阅读。
+ *   在凸显光学折射交互层次的同时，保障各年龄层与无障碍场景下的高对比度清晰阅读。
  */
 object SilverEyeColors {
     // 平铺内容画布与纯平面层

@@ -39,6 +39,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.silvereye.app.accessibility.JournalColors
+import com.silvereye.app.accessibility.JournalHighlightedText
+import com.silvereye.app.accessibility.JournalStickerBadge
+import com.silvereye.app.accessibility.SensoryCompensationFormatter
+import com.silvereye.app.accessibility.channelToneColors
 import com.silvereye.app.model.FullDetectionReport
 import com.silvereye.app.model.PerfTelemetry
 import com.silvereye.app.model.VerdictLevel
@@ -174,6 +179,7 @@ fun CompactReportCard(
 ) {
     val v = report.verdict
     val vis = verdictVisualOf(v.level)
+    val sensory = SensoryCompensationFormatter.format(report)
     val key = "${sharedKeyPrefix}_${report.id}"
     val timeLabel = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(report.timestampMs))
 
@@ -216,7 +222,7 @@ fun CompactReportCard(
                         weight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = vis.badgeText,
+                        text = if (isDeveloperMode) vis.badgeText else sensory.statusBadge,
                         color = vis.accent,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -274,9 +280,9 @@ fun CompactReportCard(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = v.headline,
+                        text = if (isDeveloperMode) v.headline else sensory.mainTitle,
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = if (isDeveloperMode) 16.sp else 18.sp,
+                            fontSize = if (isDeveloperMode) 16.sp else 17.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = SilverEyeColors.InkPrimary,
                         ),
@@ -289,12 +295,22 @@ fun CompactReportCard(
                         ),
                     )
                     Text(
-                        text = v.elderAdvice,
-                        fontSize = if (isDeveloperMode) 13.sp else 14.sp,
+                        text = if (isDeveloperMode) v.elderAdvice else sensory.calmGuidance,
+                        fontSize = if (isDeveloperMode) 13.sp else 13.5.sp,
                         color = SilverEyeColors.InkSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (!isDeveloperMode && sensory.liveSubtitle.isNotBlank()) {
+                        JournalHighlightedText(
+                            text = "字幕：${sensory.liveSubtitle}",
+                            keywords = sensory.highlightedWords,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            baseColor = SilverEyeColors.TechBlueDeep,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
 
@@ -323,36 +339,69 @@ fun ReportPartTripletRow(
     modifier: Modifier = Modifier,
 ) {
     val v = report.verdict
+    val sensory = SensoryCompensationFormatter.format(report)
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        PartStatusBadge(
-            title = report.vision?.takeIf { it.available && it.effectId > 0 && it.effectConf >= 0.55f }
-                ?.let { "画面·${it.effectName.take(4)}" } ?: "画面",
-            available = v.hasVision,
-            alert = v.visionAlert,
-            prob = v.visionProbGated,
-            showNumber = isDeveloperMode,
-            modifier = Modifier.weight(1f),
-        )
-        PartStatusBadge(
-            title = report.audio?.takeIf { it.available && it.effectId > 0 && it.effectConf >= 0.55f }
-                ?.let { "声音·${it.effectName.take(4)}" } ?: "声音",
-            available = v.hasAudio,
-            alert = v.audioAlert,
-            prob = v.audioProbGated,
-            showNumber = isDeveloperMode,
-            modifier = Modifier.weight(1f),
-        )
-        PartStatusBadge(
-            title = if (report.text?.riskFlagged == true) report.text.fraudTypeName.take(6) else (report.text?.sceneName ?: "文案"),
-            available = report.text != null,
-            alert = report.text?.riskFlagged == true,
-            prob = report.text?.riskProb,
-            showNumber = isDeveloperMode,
-            modifier = Modifier.weight(1f),
-        )
+        if (isDeveloperMode) {
+            PartStatusBadge(
+                title = report.vision?.takeIf { it.available && it.effectId > 0 && it.effectConf >= 0.55f }
+                    ?.let { "画面·${it.effectName.take(4)}" } ?: "画面",
+                available = v.hasVision,
+                alert = v.visionAlert,
+                prob = v.visionProbGated,
+                showNumber = true,
+                modifier = Modifier.weight(1f),
+            )
+            PartStatusBadge(
+                title = report.audio?.takeIf { it.available && it.effectId > 0 && it.effectConf >= 0.55f }
+                    ?.let { "声音·${it.effectName.take(4)}" } ?: "声音",
+                available = v.hasAudio,
+                alert = v.audioAlert,
+                prob = v.audioProbGated,
+                showNumber = true,
+                modifier = Modifier.weight(1f),
+            )
+            PartStatusBadge(
+                title = if (report.text?.riskFlagged == true) report.text.fraudTypeName.take(6) else (report.text?.sceneName ?: "文案"),
+                available = report.text != null,
+                alert = report.text?.riskFlagged == true,
+                prob = report.text?.riskProb,
+                showNumber = true,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            listOf(sensory.visionBadge, sensory.audioBadge, sensory.textBadge).forEach { badge ->
+                val (fg, softBg) = channelToneColors(badge.tone)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(softBg.copy(alpha = 0.72f))
+                        .border(0.8.dp, fg.copy(alpha = 0.24f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 6.dp, vertical = 7.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = "${badge.iconGlyph} ${badge.channelName}",
+                        fontSize = 11.sp,
+                        color = SilverEyeColors.InkSecondary,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = badge.statusPhrase,
+                        fontSize = 12.sp,
+                        color = fg,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -638,6 +687,95 @@ fun VisionFramesStrip(report: FullDetectionReport) {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * 研发模式专属全量权重、原始 Logit、Top-3 后期与 7 类话术概率明细卡。
+ */
+@Composable
+fun DeveloperWeightsAndProbsCard(report: FullDetectionReport) {
+    val v = report.verdict
+    FlatSectionCard {
+        Text("研发明细 · 原始 Logit / 元素融合权重 / 概率分布", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = SilverEyeColors.InkPrimary)
+        Spacer(Modifier.height(8.dp))
+
+        val vLogit = v.visionRawLogit?.let { "${"%.3f".format(it)} (T=${v.visionTemp})" } ?: "跳过"
+        val aLogit = v.audioRawLogit?.let { "${"%.3f".format(it)} (T=${v.audioTemp})" } ?: "跳过"
+        Text(
+            text = "Vision Logit: $vLogit  |  Audio Logit: $aLogit",
+            fontSize = 11.5.sp,
+            fontFamily = FontFamily.Monospace,
+            color = SilverEyeColors.TechBlueDeep,
+        )
+
+        report.audio?.let { a ->
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = if (a.available) {
+                    "Silero VAD 占比: ${(a.vadSpeechRatio * 100).toInt()}% | 均置信: ${"%.2f".format(a.vadActiveMeanProb)} | SNR: ${"%.1f".format(a.snrDb)} dB | 带宽: ${a.specBandwidthHz.toInt()} Hz"
+                } else {
+                    "声学通道跳过原因: ${a.skipReason ?: "无有效人声"}"
+                },
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace,
+                color = SilverEyeColors.InkSecondary,
+            )
+        }
+
+        val elems = report.vision?.pageElements.orEmpty()
+        if (elems.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            HorizontalDivider(color = SilverEyeColors.Hairline)
+            Spacer(Modifier.height(8.dp))
+            Text("视觉多元素融合权重（面积 × 中心 × 清晰度）", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = SilverEyeColors.InkPrimary)
+            Spacer(Modifier.height(4.dp))
+            elems.forEach { el ->
+                Text(
+                    text = "• #${el.index} [${el.label}] AI=${"%.1f".format(el.prob * 100f)}% | L=${"%.2f".format(el.logit)} | 权重w=${"%.2f".format(el.weight)} | 面积=${(el.areaRatio * 100).toInt()}% | 质量=${"%.2f".format(el.availWeight)}",
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = if (el.prob >= v.visionThreshold) SilverEyeColors.AlertRed else SilverEyeColors.InkSecondary,
+                )
+            }
+        }
+
+        val vTop = report.vision?.topEffects.orEmpty()
+        val aTop = report.audio?.topEffects.orEmpty()
+        val fProbs = report.text?.fraudProbs.orEmpty()
+        if (vTop.isNotEmpty() || aTop.isNotEmpty() || fProbs.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            HorizontalDivider(color = SilverEyeColors.Hairline)
+            Spacer(Modifier.height(8.dp))
+            if (vTop.isNotEmpty()) {
+                Text(
+                    text = "视觉后期 Top-3: " + vTop.joinToString(" · ") { "${it.first} ${"%.1f".format(it.second * 100f)}%" },
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = SilverEyeColors.InkSecondary,
+                )
+            }
+            if (aTop.isNotEmpty()) {
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = "声学后期 Top-3: " + aTop.joinToString(" · ") { "${it.first} ${"%.1f".format(it.second * 100f)}%" },
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = SilverEyeColors.InkSecondary,
+                )
+            }
+            if (fProbs.isNotEmpty()) {
+                Spacer(Modifier.height(3.dp))
+                val topFraud = fProbs.entries.sortedByDescending { it.value }.take(4)
+                    .joinToString(" · ") { "${it.key.substringBefore("/")} ${"%.1f".format(it.value * 100f)}%" }
+                Text(
+                    text = "7类话术 Top-4: $topFraud",
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = SilverEyeColors.TechBlueDeep,
+                )
             }
         }
     }

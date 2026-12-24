@@ -163,16 +163,16 @@ fun GuardHomeScreen(
 
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = if (isGuardRunning) "实时防伪守护中" else "一键开启短视频守护",
-                            fontSize = 21.sp,
+                            text = if (isGuardRunning) "静鉴 · 无声守护中" else "静鉴 · 无声之处明辨真伪",
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
                             color = SilverEyeColors.InkPrimary,
                         )
                         Text(
                             text = if (isGuardRunning) {
-                                "离线监测画面、配音与话术 · ${a11ySnapshot.foregroundAppLabel}"
+                                "离线识别音画真伪 + 滚动字幕 + 无级震动 · ${a11ySnapshot.foregroundAppLabel}"
                             } else {
-                                "完全在手机端侧离线运行，绝不上传您的隐私视频与声音"
+                                "面向听障与静音场景：100% 手机离线运行，用文字、荧光批注与手心震动代偿听觉"
                             },
                             fontSize = 13.sp,
                             lineHeight = 19.sp,
@@ -205,7 +205,7 @@ fun GuardHomeScreen(
                             weight = FontWeight.SemiBold,
                         )
                         Text(
-                            text = if (isGuardRunning) "停止跨应用悬浮守护" else "开启悬浮窗全链路守护",
+                            text = if (isGuardRunning) "停止静鉴悬浮守护" else "开启静鉴全链路悬浮守护",
                             color = Color.White,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -325,8 +325,8 @@ fun GuardHomeScreen(
                     iconName = "play.rectangle.fill",
                     iconBg = SilverEyeColors.TechBlueSoft,
                     iconTint = SilverEyeColors.TechBlue,
-                    title = "本机连播台",
-                    sub = "上下滑刷视频实时检测",
+                    title = "静音连播演示",
+                    sub = "静音也抓假配音 + 出字幕",
                     onClick = onOpenFeed,
                     modifier = Modifier.weight(1f),
                 )

@@ -61,11 +61,12 @@ data class VisionResult(
     val frames: List<VisionFrameDetail>,
     val skipReason: String? = null,
     val pageElements: List<PageElementScore> = emptyList(),
-    // v3 多任务加工解耦输出（10 类美颜/后期 + 轻/中/重强度）
+    // v3 多任务加工解耦输出（10 类美颜/后期 + 轻/中/重强度 + Top-3 概率分布）
     val effectId: Int = 0,
     val effectName: String = "无明显后期",
     val effectConf: Float = 0f,
     val strengthName: String = "",
+    val topEffects: List<Pair<String, Float>> = emptyList(),
 )
 
 data class AudioWindowDetail(
@@ -86,11 +87,15 @@ data class AudioResult(
     val specBandwidthHz: Float,
     val windows: List<AudioWindowDetail>,
     val skipReason: String? = null,
-    // v3 多任务声学加工解耦输出（10 类变声/降噪/BGM + 轻/重强度）
+    // v3 多任务声学加工解耦输出（10 类变声/降噪/BGM + 轻/重强度 + VAD/采集状态）
     val effectId: Int = 0,
     val effectName: String = "无明显后期",
     val effectConf: Float = 0f,
     val strengthName: String = "",
+    val topEffects: List<Pair<String, Float>> = emptyList(),
+    val vadSpeechRatio: Float = 0f,
+    val vadActiveMeanProb: Float = 0f,
+    val captureRestricted: Boolean = false,
 )
 
 data class OcrResult(
@@ -127,10 +132,12 @@ data class TextResult(
     val aiTextNote: String?,
     val riskProb: Float,
     val riskFlagged: Boolean,
-    // v3 新增：7 类涉老高危诈骗套路精准细分
+    // v3 新增：7 类涉老高危诈骗套路精准细分 + 概率分布 + 命中高危词（供手帐荧光笔圈画）
     val fraudTypeId: Int = 0,
     val fraudTypeName: String = "正常安全",
     val fraudTypeConf: Float = 0f,
+    val fraudProbs: Map<String, Float> = emptyMap(),
+    val matchedClueWords: List<String> = emptyList(),
 )
 
 data class FusionVerdict(
@@ -155,13 +162,18 @@ data class FusionVerdict(
     val m3GatedAlert: Boolean,
     val visionAlert: Boolean,
     val audioAlert: Boolean,
-    // v3 扩展：音画后期温和提示 + 独立话术风险轨结论（严守零串扰）
+    // v3 扩展：音画后期温和提示 + 独立话术风险轨 + 静鉴滚动字幕与研发全量校准遥测
     val visionEffectNote: String? = null,
     val audioEffectNote: String? = null,
     val textRiskFlagged: Boolean = false,
     val textFraudTypeName: String? = null,
     val textRiskProb: Float? = null,
     val isV3Isolated: Boolean = false,
+    val rollingSubtitle: String = "",
+    val visionRawLogit: Float? = null,
+    val audioRawLogit: Float? = null,
+    val visionTemp: Float = 1.5f,
+    val audioTemp: Float = 1.4f,
 )
 
 data class PerfTelemetry(

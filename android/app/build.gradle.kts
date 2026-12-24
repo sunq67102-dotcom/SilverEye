@@ -27,8 +27,8 @@ android {
         applicationId = "com.silvereye.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 8
-        versionName = "3.3.0-liquid"
+        versionCode = 10
+        versionName = "3.5.0-silentlens"
 
         ndk {
             // 覆盖主流真机 arm64-v8a 与常见模拟器 x86_64
@@ -127,4 +127,7 @@ dependencies {
     // 协程与 JSON 序列化（读取校准配置 & 导出开发者实验日志）
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("com.google.code.gson:gson:2.11.0")
+
+    // JVM 本地单元测试（验证感官代偿映射、无级震动波形与高危词高亮）
+    testImplementation("junit:junit:4.13.2")
 }

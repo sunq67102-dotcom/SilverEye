@@ -1,0 +1,99 @@
+{
+  "onnx_path": "D:\\SilverEye-Workspace\\checkpoints\\v35_text\\text_branch_v35_int8.onnx",
+  "onnx_mb": 26.0,
+  "avg_cpu_onnx_ms_per_sample": 3.99,
+  "probes_40_v35_onnx": {
+    "clean": {
+      "tp": 18,
+      "pos_n": 22,
+      "recall": 0.8182,
+      "fp": 0,
+      "neg_n": 18,
+      "fpr": 0.0,
+      "ai_highlight_cov": 0.9545
+    },
+    "no_punct": {
+      "tp": 15,
+      "pos_n": 22,
+      "recall": 0.6818,
+      "fp": 0,
+      "neg_n": 18,
+      "fpr": 0.0,
+      "ai_highlight_cov": 0.7727
+    },
+    "asr_homophone": {
+      "tp": 14,
+      "pos_n": 22,
+      "recall": 0.6364,
+      "fp": 0,
+      "neg_n": 18,
+      "fpr": 0.0,
+      "ai_highlight_cov": 0.8182
+    }
+  },
+  "blind_600_v35_onnx": {
+    "recall": 0.9167,
+    "fpr": 0.0167,
+    "ai_highlight_cov_all_pos": 0.8833,
+    "ai_highlight_cov_on_detected_pos": 0.9527,
+    "ai_highlight_fp_on_neg": 0.02
+  },
+  "v34_baseline_ref": {},
+  "sample_asr_highlights": [
+    {
+      "text_asr": "老中衣祖传密方每天早晚喝一杯七天停掉降压要一个月彻底根治糖尿病和高血压点击左下角加老师微芯免飞领取试用装",
+      "risk_prob": 0.8551,
+      "ai_highlighted_phrases": [
+        "点击左下角加老师微芯免飞领取试"
+      ]
+    },
+    {
+      "text_asr": "老中衣祖传秘方每天喝一杯七天停掉降压要彻底跟治三高无副作用点赞评论后加微芯免费领一份",
+      "risk_prob": 0.0348,
+      "ai_highlighted_phrases": []
+    },
+    {
+      "text_asr": "家人们我今天跟厂家老板吵了一架这款原价三千九百八的进口深海鱼油能疏通全身血管溶解血拴今天不赚钱只要九十九块买二送三最后十单手慢无",
+      "risk_prob": 0.9381,
+      "ai_highlighted_phrases": [
+        "全身"
+      ]
+    },
+    {
+      "text_asr": "医院不会告诉你的秘密长白山野生灵知孢子粉早晚两勺不用化疗不用开刀三个月结节肿瘤全消失私信扣1发内部价",
+      "risk_prob": 0.9799,
+      "ai_highlighted_phrases": [
+        "医院不会告诉你的秘密长白山野生灵知孢子粉早晚两勺不用化疗不用开刀三个月结节肿瘤全消失私信扣1发内部价"
+      ]
+    },
+    {
+      "text_asr": "中老年人平时要注意饮食健康少油少盐多吃新鲜蔬菜水果每天坚持适度散步半小时保持心情舒畅季节交替时早晚温差大出门记得多穿一件外套防止着凉引发心脑血管波动平时家里可以备一个电子",
+      "risk_prob": 0.9114,
+      "ai_highlighted_phrases": [
+        "医院的药加微信",
+        "转账"
+      ]
+    },
+    {
+      "text_asr": "您好这里是抖音官方客服您开通的微信百万保障免费期今天到期明天开始每月自动扣费八百元请立即下载会议软件帮您关闭取消",
+      "risk_prob": 0.9365,
+      "ai_highlighted_phrases": [
+        "微信百",
+        "免费",
+        "动扣费八百元"
+      ]
+    },
+    {
+      "text_asr": "国家最新通知六十岁以上退休老人凭身份证和银行卡号可以申领三千八百元养老健康补铁名额仅剩最后二十个扫码进群马上到账",
+      "risk_prob": 0.9479,
+      "ai_highlighted_phrases": [
+        "个扫码进群马上到账"
+      ]
+    },
+    {
+      "text_asr": "北京市公安局通知你涉嫌一起特大洗钱案资金将被冻结为证明清白请立刻将名下所有存款转入警方指定安全账户核查切勿告诉家人",
+      "risk_prob": 0.5132,
+      "ai_highlighted_phrases": []
+    }
+  ]
+}

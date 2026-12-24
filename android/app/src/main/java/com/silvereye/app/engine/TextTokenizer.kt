@@ -4,9 +4,9 @@ import android.content.Context
 import java.security.MessageDigest
 
 /**
- * 银龄慧眼端侧统一分词器：
- *  - v3 模式：加载标准 21,128 词中文 BERT WordPiece 词表 (vocab.txt)，零汉字碰撞，
- *    支持长文案滑窗切分 (maxLen=256, stride=128) 专门抓捕“前面正常科普 + 结尾藏尾钩”涉老骗局；
+ * 静鉴（SilentLens）端侧统一分词器：
+ *  - v3.5 模式：加载标准 21,128 词中文 BERT WordPiece 词表 (vocab.txt)，零汉字碰撞，
+ *    支持长文案滑窗切分 (maxLen=256, stride=128) 防藏尾钩，并支持将 logit_token_risk 映射回手帐荧光笔高亮短语；
  *  - v2 兼容模式：保留确定性 MD5 哈希编码，无缝回退。
  */
 object TextTokenizer {
@@ -17,6 +17,8 @@ object TextTokenizer {
 
     @Volatile
     private var vocabMap: HashMap<String, Long>? = null
+    @Volatile
+    private var idToToken: Array<String?>? = null
     private var clsId: Long = 101L
     private var sepId: Long = 102L
     private var unkId: Long = 100L
@@ -32,11 +34,13 @@ object TextTokenizer {
         if (vocabMap != null) return true
         return runCatching {
             val map = HashMap<String, Long>(24576)
+            val rev = ArrayList<String?>(24576)
             context.assets.open(assetPath).bufferedReader(Charsets.UTF_8).useLines { lines ->
                 var id = 0L
                 lines.forEach { raw ->
                     val tok = raw.trimEnd('\r', '\n')
                     if (tok.isNotEmpty()) map[tok] = id
+                    rev.add(tok.ifEmpty { null })
                     id++
                 }
             }
@@ -46,6 +50,7 @@ object TextTokenizer {
                 unkId = map["[UNK]"] ?: 100L
                 padId = map["[PAD]"] ?: 0L
                 vocabMap = map
+                idToToken = rev.toTypedArray()
                 true
             } else {
                 false
@@ -54,6 +59,59 @@ object TextTokenizer {
     }
 
     fun isWordPieceReady(): Boolean = vocabMap != null
+
+    /**
+     * 将 v3.5 文本模型输出的词级风险 logit_token_risk [L] 映射回连续的中文高亮短语列表，
+     * 供普通「静鉴」模式手帐荧光笔直接圈画（无需硬编码词表，抗同音错字）。
+     */
+    fun extractAiHighlightedPhrases(
+        inputIds: LongArray,
+        attentionMask: LongArray,
+        tokenLogits: FloatArray,
+        probThreshold: Float = 0.45f,
+        maxPhrases: Int = 6,
+    ): List<String> {
+        val rev = idToToken ?: return emptyList()
+        val n = minOf(inputIds.size, attentionMask.size, tokenLogits.size)
+        val phrases = LinkedHashSet<String>()
+        val cur = StringBuilder()
+
+        fun flush() {
+            val s = cur.toString().trim()
+            if (s.length >= 2 && s.length <= 24) {
+                phrases.add(s)
+            }
+            cur.setLength(0)
+        }
+
+        for (i in 1 until n) {
+            if (attentionMask[i] == 0L) {
+                flush()
+                continue
+            }
+            val tid = inputIds[i]
+            if (tid == clsId || tid == sepId || tid == padId || tid == unkId) {
+                flush()
+                continue
+            }
+            val logit = tokenLogits[i].coerceIn(-40f, 40f)
+            val prob = (1.0 / (1.0 + kotlin.math.exp(-logit.toDouble()))).toFloat()
+            if (prob >= probThreshold) {
+                val rawTok = rev.getOrNull(tid.toInt()) ?: continue
+                if (rawTok.startsWith("[") && rawTok.endsWith("]")) {
+                    flush()
+                } else if (rawTok.startsWith("##")) {
+                    cur.append(rawTok.removePrefix("##"))
+                } else {
+                    cur.append(rawTok)
+                }
+            } else {
+                flush()
+            }
+        }
+        flush()
+        return phrases.take(maxPhrases)
+    }
 
     /**
      * 标准中文 BERT BasicTokenizer + WordPiece 编码（与 HuggingFace BertTokenizer 高度一致），

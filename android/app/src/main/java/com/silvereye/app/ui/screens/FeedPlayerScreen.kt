@@ -50,6 +50,10 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import com.silvereye.app.accessibility.HapticAlertManager
+import com.silvereye.app.accessibility.JournalColors
+import com.silvereye.app.accessibility.JournalHighlightedText
+import com.silvereye.app.accessibility.SensoryCompensationFormatter
 import com.silvereye.app.config.SettingsState
 import com.silvereye.app.engine.FullPipelineCoordinator
 import com.silvereye.app.model.FullDetectionReport
@@ -114,7 +118,7 @@ fun FeedPlayerScreen(
                 }
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = "本机短视频连播实测台",
+                    text = "静鉴 · 静音连播演示台",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = SilverEyeColors.InkPrimary,
@@ -122,7 +126,7 @@ fun FeedPlayerScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "一次从相册导入多条短视频，上下滑动沉浸连播；每次切视频自动清空旧结果并离线运行全链路鉴伪。",
+                    text = "导入多条本机短视频即可沉浸连播。即使一键静音，引擎仍直接离线解析原视频音轨，同步给出手心震动、音画分离结论与荧光笔字幕。",
                     fontSize = 14.sp,
                     lineHeight = 21.sp,
                     color = SilverEyeColors.InkSecondary,
@@ -162,21 +166,31 @@ fun FeedPlayerScreen(
     }
 
     val context = LocalContext.current
+    val hapticManager = remember { HapticAlertManager(context.applicationContext) }
     val pagerState = rememberPagerState(pageCount = { videos.size })
     val reportsByIndex = remember { mutableStateMapOf<Int, FullDetectionReport>() }
     var analyzingIndex by remember { mutableStateOf<Int?>(null) }
     var isPaused by remember { mutableStateOf(false) }
+    var isMutedDemo by remember { mutableStateOf(true) }
     var playbackProgress by remember { mutableFloatStateOf(0f) }
 
     val exoPlayer = remember {
         ExoPlayer.Builder(context).build().apply {
             repeatMode = Player.REPEAT_MODE_ONE
             playWhenReady = true
+            volume = 0f
         }
     }
 
+    LaunchedEffect(isMutedDemo) {
+        exoPlayer.volume = if (isMutedDemo) 0f else 1f
+    }
+
     DisposableEffect(Unit) {
-        onDispose { exoPlayer.release() }
+        onDispose {
+            hapticManager.cancel()
+            exoPlayer.release()
+        }
     }
 
     // 轻量级播放进度条刷新
@@ -192,24 +206,37 @@ fun FeedPlayerScreen(
         }
     }
 
-    // 切换页面 -> 立即切播 + 清除旧状态 + 若未检测则异步离线推理
+    // 切换页面 -> 立即止震 + 切播 + 清除旧状态 + 离线解码原视频音轨全链路鉴伪（静音演示同样 100% 拿音轨！）
     LaunchedEffect(pagerState.currentPage, videos) {
         val page = pagerState.currentPage
         val uri = videos.getOrNull(page) ?: return@LaunchedEffect
+        hapticManager.cancel()
         isPaused = false
         exoPlayer.setMediaItem(MediaItem.fromUri(uri))
         exoPlayer.prepare()
+        exoPlayer.volume = if (isMutedDemo) 0f else 1f
         exoPlayer.playWhenReady = true
 
         if (!reportsByIndex.containsKey(page)) {
             analyzingIndex = page
             val rep = runCatching {
-                coordinator.analyzeVideoUri(uri, sourceLabel = "连播视频 #${page + 1}")
+                coordinator.analyzeVideoUri(uri, sourceLabel = "静鉴连播 #${page + 1}")
             }.getOrNull()
             if (rep != null) {
                 reportsByIndex[page] = rep
-                if (settings.ttsAutoReadHighRisk && rep.verdict.level == VerdictLevel.HIGH && pagerState.currentPage == page) {
-                    onSpeak(rep.verdict.headline)
+                if (pagerState.currentPage == page) {
+                    val sensory = SensoryCompensationFormatter.format(rep)
+                    if (!isDeveloperMode && settings.hapticAlertEnabled && sensory.hapticSemantic != null && sensory.hapticScore >= 0.50f) {
+                        hapticManager.triggerContinuousAlert(
+                            score = sensory.hapticScore,
+                            semantic = sensory.hapticSemantic,
+                            highRiskRepeatEnabled = settings.hapticHighRiskRepeat,
+                            isHigh = sensory.isHighRisk,
+                        )
+                    }
+                    if (settings.ttsAutoReadHighRisk && rep.verdict.level == VerdictLevel.HIGH) {
+                        onSpeak(sensory.mainTitle)
+                    }
                 }
             }
             if (analyzingIndex == page) analyzingIndex = null
@@ -300,29 +327,44 @@ fun FeedPlayerScreen(
                                 )
                             }
 
-                            FloatingGlassCapsule(
-                                shape = CircleShape,
-                                surfaceTint = SilverEyeColors.TechBlue.copy(alpha = 0.85f),
-                                onClick = onAddVideos,
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                FloatingGlassCapsule(
+                                    shape = CircleShape,
+                                    surfaceTint = if (isMutedDemo) Color(0x880F172A) else SilverEyeColors.SafeGreen.copy(alpha = 0.78f),
+                                    onClick = { isMutedDemo = !isMutedDemo },
                                 ) {
-                                    SfIcon(
-                                        systemName = "plus",
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        size = 12.dp,
-                                        weight = FontWeight.SemiBold,
-                                    )
                                     Text(
-                                        text = "换/添视频",
+                                        text = if (isMutedDemo) "🔇 静音演示" else "🔊 已开声",
                                         color = Color.White,
-                                        fontSize = 12.sp,
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                                     )
+                                }
+                                FloatingGlassCapsule(
+                                    shape = CircleShape,
+                                    surfaceTint = SilverEyeColors.TechBlue.copy(alpha = 0.85f),
+                                    onClick = onAddVideos,
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        SfIcon(
+                                            systemName = "plus",
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            size = 12.dp,
+                                            weight = FontWeight.SemiBold,
+                                        )
+                                        Text(
+                                            text = "换/添视频",
+                                            color = Color.White,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -356,10 +398,11 @@ fun FeedPlayerScreen(
                             }
                         }
 
-                        // 已出结果：悬浮液态玻璃结论胶囊（点击通过共享元素平滑展开为完整详情页！）
+                        // 已出结果：悬浮液态玻璃结论胶囊（点击止震并通过共享元素平滑展开为完整详情页！）
                         if (report != null) {
                             val v = report.verdict
                             val vis = verdictVisualOf(v.level)
+                            val sensory = SensoryCompensationFormatter.format(report)
                             val key = "feed_${report.id}"
                             FloatingGlassCapsule(
                                 modifier = Modifier
@@ -371,7 +414,10 @@ fun FeedPlayerScreen(
                                     ),
                                 shape = RoundedCornerShape(22.dp),
                                 material = NavigationGlassMaterial.RegularMedium,
-                                onClick = { onOpenReportDetail(report, "feed") },
+                                onClick = {
+                                    hapticManager.cancel()
+                                    onOpenReportDetail(report, "feed")
+                                },
                             ) {
                                 Column(
                                     modifier = Modifier
@@ -392,20 +438,13 @@ fun FeedPlayerScreen(
                                                     boundsTransform = LiquidMotion.SharedBoundsTransform,
                                                 )
                                                 .clip(CircleShape)
-                                                .background(vis.accent.copy(alpha = 0.22f))
+                                                .background(vis.accent.copy(alpha = 0.28f))
                                                 .padding(horizontal = 9.dp, vertical = 3.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                                         ) {
-                                            SfIcon(
-                                                systemName = vis.iconName,
-                                                contentDescription = null,
-                                                tint = Color.White,
-                                                size = 11.dp,
-                                                weight = FontWeight.SemiBold,
-                                            )
                                             Text(
-                                                text = vis.shortTag,
+                                                text = if (isDeveloperMode) vis.shortTag else sensory.statusBadge,
                                                 color = Color.White,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
@@ -417,15 +456,15 @@ fun FeedPlayerScreen(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
                                             Text(
-                                                text = "点击展开详情",
+                                                text = if (isDeveloperMode) "点击展开详情" else sensory.capsuleStage2Issue,
                                                 color = SilverEyeColors.TechBlueBright,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                             )
                                             FloatingGlassIconButton(
                                                 systemIcon = "speaker.wave.2.fill",
-                                                contentDescription = "播报",
-                                                onClick = { onSpeak("${v.headline}。${v.elderAdvice}") },
+                                                contentDescription = "按需朗读",
+                                                onClick = { onSpeak("${sensory.mainTitle}。${sensory.calmGuidance}") },
                                                 tint = Color.White,
                                                 size = 32.dp,
                                                 iconSize = 14.dp,
@@ -435,7 +474,7 @@ fun FeedPlayerScreen(
                                     }
 
                                     Text(
-                                        text = v.headline,
+                                        text = if (isDeveloperMode) v.headline else sensory.mainTitle,
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color.White,
@@ -449,17 +488,38 @@ fun FeedPlayerScreen(
                                     )
 
                                     Text(
-                                        text = v.elderAdvice,
-                                        fontSize = 13.sp,
-                                        color = Color.White.copy(alpha = 0.84f),
+                                        text = if (isDeveloperMode) v.elderAdvice else sensory.calmGuidance,
+                                        fontSize = 12.5.sp,
+                                        color = Color.White.copy(alpha = 0.86f),
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
 
+                                    if (!isDeveloperMode && sensory.liveSubtitle.isNotBlank()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(Color.Black.copy(alpha = 0.28f))
+                                                .padding(horizontal = 9.dp, vertical = 6.dp),
+                                        ) {
+                                            JournalHighlightedText(
+                                                text = "🎙 ${sensory.liveSubtitle}",
+                                                keywords = sensory.highlightedWords,
+                                                fontSize = 12.sp,
+                                                lineHeight = 17.sp,
+                                                baseColor = Color.White.copy(alpha = 0.94f),
+                                                markerColor = JournalColors.MarkerCoral.copy(alpha = 0.72f),
+                                                underlineColor = Color(0xFFFFE4E6),
+                                                maxLines = 2,
+                                            )
+                                        }
+                                    }
+
                                     if (isDeveloperMode) {
                                         val t = report.telemetry
-                                        val pv = v.visionProbGated?.let { "${(it * 100).toInt()}%" } ?: "--"
-                                        val pa = v.audioProbGated?.let { "${(it * 100).toInt()}%" } ?: "--"
+                                        val pv = v.visionProbGated?.let { "${"%.1f".format(it * 100f)}%" } ?: "--"
+                                        val pa = v.audioProbGated?.let { "${"%.1f".format(it * 100f)}%" } ?: "--"
                                         Text(
                                             text = "DEV | 画 $pv · 音 $pa · ${report.text?.sceneName ?: "--"} | ${t.totalMs}ms · ${t.pssMemoryMb.toInt()}MB ${t.batteryTempC}°C",
                                             fontSize = 10.sp,

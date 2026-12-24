@@ -376,7 +376,7 @@ fun FloatingGlassActionPill(
 }
 
 /**
- * 顶栏悬浮液态玻璃「守护 / 开发」模式切换：
+ * 顶栏悬浮液态玻璃「静鉴 | 研发」两段式模式切换：
  * 直接使用 Glasmio 原生 `GlasmioSegmentedControl`（自带 ControlLens 液态折射透镜滑块，支持拖动折射放大）。
  */
 @Composable
@@ -388,8 +388,8 @@ fun ModeSwitchGlassPill(
 ) {
     val items = remember {
         listOf(
-            AppMode.ELDER_USER to "守护",
-            AppMode.DEVELOPER to "开发",
+            AppMode.ELDER_USER to "静鉴",
+            AppMode.DEVELOPER to "研发",
         )
     }
     GlasmioSegmentedControl(

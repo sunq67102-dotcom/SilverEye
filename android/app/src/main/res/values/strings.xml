@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">银龄慧眼</string>
-    <string name="accessibility_service_label">银龄慧眼 · 短视频智能守护服务</string>
-    <string name="accessibility_service_desc">用于识别您正在观看的短视频是否切换（切换后自动清除上一条提示），并辅助读取屏幕标题与商品文案以识别夸张诈骗话术。全流程完全在手机本地离线运行，绝不上传任何隐私数据。</string>
+    <string name="app_name">静鉴</string>
+    <string name="accessibility_service_label">静鉴 · 无声场景短视频守护服务</string>
+    <string name="accessibility_service_desc">用于感知您正在观看的短视频切换（切视频即刻止震并清除旧结果），并辅助提取屏幕标题与字幕供静鉴离线视觉辅助与防骗圈画。全流程 100% 在手机本地离线运行，绝不上传任何隐私数据。</string>
 </resources>
