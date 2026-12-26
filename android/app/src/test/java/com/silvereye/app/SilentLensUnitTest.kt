@@ -4,6 +4,7 @@ import com.silvereye.app.accessibility.ChannelTone
 import com.silvereye.app.accessibility.HapticAlertManager
 import com.silvereye.app.accessibility.HapticSemantic
 import com.silvereye.app.accessibility.SensoryCompensationFormatter
+import com.silvereye.app.engine.LiveTemporalSmoother
 import com.silvereye.app.engine.SilverEyeOrtEngine
 import com.silvereye.app.model.AsrResult
 import com.silvereye.app.model.AudioResult
@@ -281,5 +282,135 @@ class SilentLensUnitTest {
         assertNotEquals(tVision, tBoth)
         assertNotEquals(tAudio, tText)
         assertNotEquals(tBoth, tText)
+    }
+
+    private fun makeRawVerdict(vProb: Float, aProb: Float? = null): FusionVerdict {
+        val thV = 0.7746f
+        val thA = 0.68f
+        val vAlert = vProb >= thV
+        val aAlert = aProb != null && aProb >= thA
+        val lv = when {
+            vAlert || aAlert -> VerdictLevel.HIGH
+            vProb >= 0.48f || (aProb != null && aProb >= 0.45f) -> VerdictLevel.MEDIUM
+            else -> VerdictLevel.LOW
+        }
+        return FusionVerdict(
+            level = lv,
+            headline = "",
+            elderAdvice = "",
+            verifyTips = listOf("核实来源"),
+            hasVision = true,
+            hasAudio = aProb != null,
+            visionProbSingle = vProb,
+            audioProbSingle = aProb,
+            visionProbGated = vProb,
+            audioProbGated = aProb,
+            jointProb = null,
+            visionThreshold = thV,
+            audioThreshold = thA,
+            visionWatchThreshold = 0.48f,
+            audioWatchThreshold = 0.45f,
+            m1SimpleAvg = null,
+            m1Alert = false,
+            m2SplitAlert = vAlert || aAlert,
+            m3GatedAlert = vAlert || aAlert,
+            visionAlert = vAlert,
+            audioAlert = aAlert,
+            isV3Isolated = true,
+        )
+    }
+
+    @Test
+    fun testSasteShotCutInstantDetectionAndZeroTrailingFalseAlarm() {
+        val smoother = LiveTemporalSmoother()
+        // 镜头 1：4 帧实拍
+        smoother.smoothVerdict(makeRawVerdict(0.08f), visionQuality = 0.90f, shotCutScore = 0.0f)
+        val r2 = smoother.smoothVerdict(makeRawVerdict(0.10f), visionQuality = 0.90f, shotCutScore = 0.05f)
+        assertEquals(VerdictLevel.LOW, r2.level)
+        smoother.smoothVerdict(makeRawVerdict(0.09f), visionQuality = 0.90f, shotCutScore = 0.04f)
+
+        // 镜头 2：硬切入短 AI 片段（仅 2 帧）—— 第 1 帧必须 0 延迟立刻告警！
+        val ai1 = smoother.smoothVerdict(makeRawVerdict(0.91f), visionQuality = 0.92f, shotCutScore = 0.34f)
+        assertEquals("硬切入 AI 片段应 0 帧延迟立即报高危", VerdictLevel.HIGH, ai1.level)
+        assertTrue(ai1.visionAlert)
+        assertEquals(2, ai1.spliceSummary?.currentShotId)
+        assertEquals(1, ai1.spliceSummary?.aiSegmentCount)
+        assertTrue(ai1.spliceSummary?.hasMixedSplice == true)
+
+        val ai2 = smoother.smoothVerdict(makeRawVerdict(0.89f), visionQuality = 0.90f, shotCutScore = 0.05f)
+        assertEquals(VerdictLevel.HIGH, ai2.level)
+
+        // 镜头 3：硬切回实拍 —— 第 1 帧必须 0 拖尾立刻回落 LOW，同时保留混剪账本提示！
+        val backReal = smoother.smoothVerdict(makeRawVerdict(0.07f), visionQuality = 0.91f, shotCutScore = 0.36f)
+        assertEquals("硬切回实拍应 0 拖尾立刻回落安全", VerdictLevel.LOW, backReal.level)
+        assertFalse(backReal.visionAlert)
+        val ledger = backReal.spliceSummary!!
+        assertEquals(3, ledger.currentShotId)
+        assertTrue(ledger.hasMixedSplice)
+        assertTrue(ledger.currentShotIsSafe)
+        assertEquals(1, ledger.aiSegmentCount)
+        assertTrue(ledger.peakVisionProb >= 0.89f)
+
+        // 验证无障碍展示层：切回实拍时不误震、不划框，但明确提醒含 AI 混剪
+        val report = FullDetectionReport(
+            id = "splice01",
+            timestampMs = 1L,
+            sourceLabel = "混剪测试",
+            mediaType = "live_guard",
+            verdict = backReal,
+            vision = VisionResult(true, FloatArray(4), 0f, 0.07f, 0.91f, false, emptyList()),
+            audio = null, ocr = null, asr = null, text = null,
+            telemetry = baseTelemetry(),
+        )
+        val pres = SensoryCompensationFormatter.format(report)
+        assertEquals(0f, pres.hapticScore, 1e-4f)
+        assertNull(pres.hapticSemantic)
+        assertFalse(pres.shouldHighlightVisionOnScreen)
+        assertTrue(pres.capsuleStage2Issue.contains("AI混剪"))
+        assertTrue(pres.mainTitle.contains("AI 混剪"))
+    }
+
+    @Test
+    fun testSasteSingleFrameGlitchRejection() {
+        val smoother = LiveTemporalSmoother()
+        // 同镜头持续实拍 4 帧后，出现 1 帧孤立花屏毛刺（0.93，无硬切），随后恢复实拍
+        smoother.smoothVerdict(makeRawVerdict(0.08f), 0.9f, 0.0f)
+        smoother.smoothVerdict(makeRawVerdict(0.09f), 0.9f, 0.03f)
+        smoother.smoothVerdict(makeRawVerdict(0.10f), 0.9f, 0.04f)
+        val glitch = smoother.smoothVerdict(makeRawVerdict(0.93f), 0.85f, 0.06f)
+        assertNotEquals("同镜头单帧孤立毛刺不应误报高危", VerdictLevel.HIGH, glitch.level)
+        val recover = smoother.smoothVerdict(makeRawVerdict(0.09f), 0.9f, 0.04f)
+        assertEquals(VerdictLevel.LOW, recover.level)
+        assertEquals(0, recover.spliceSummary?.aiSegmentCount)
+    }
+
+    @Test
+    fun testSasteDissolveTransitionConvergesWithinTwoFrames() {
+        val smoother = LiveTemporalSmoother()
+        smoother.smoothVerdict(makeRawVerdict(0.08f), 0.9f, 0.0f)
+        smoother.smoothVerdict(makeRawVerdict(0.09f), 0.9f, 0.04f)
+        smoother.smoothVerdict(makeRawVerdict(0.10f), 0.9f, 0.05f)
+        // 无硬切的渐变溶解切入 AI 片段：第 1 帧试探防毛刺，第 2 帧触发 Soft-Cut Reset 瞬间锁定 HIGH！
+        val d1 = smoother.smoothVerdict(makeRawVerdict(0.90f), 0.9f, 0.08f)
+        assertNotEquals("渐变首帧先防毛刺不误报", VerdictLevel.HIGH, d1.level)
+        val d2 = smoother.smoothVerdict(makeRawVerdict(0.92f), 0.9f, 0.07f)
+        assertEquals("渐变第 2 帧触发 Soft-Cut Reset 必须直接锁定 HIGH", VerdictLevel.HIGH, d2.level)
+        assertTrue("渐变第 2 帧应直接锚定到新段高分", (d2.visionProbGated ?: 0f) >= 0.89f)
+    }
+
+    @Test
+    fun testOfflineBurstAggregationCatchesShortSpliceAndRejectsGlitch() {
+        // 场景 A：12 帧离线视频仅含 2 帧连续 AI 混剪（16.7% 占比）：旧 P75 落于实拍帧(-2.1)，Burst-Aware 必须精准捞出！
+        val shortSplice = listOf(-2.2f, -2.0f, -2.1f, -2.3f, 2.8f, 3.0f, -2.1f, -2.0f, -1.9f, -2.2f, -2.1f, -2.0f)
+        val resSplice = SilverEyeOrtEngine.aggregateSegmentLogits(shortSplice)
+        assertTrue("旧 P75 应明显低于 0（漏检短混剪）", resSplice.p75Logit < 0f)
+        assertTrue("Burst-Aware 应精准检出局部 AI 片段", resSplice.aggLogit >= 2.5f)
+        assertTrue("应标记为局部混剪", resSplice.isLocalizedSplice)
+        assertEquals(4, resSplice.burstStartIdx)
+
+        // 场景 B：12 帧纯实拍视频中仅 1 帧孤立花屏冲高（2.8），相邻帧均为实拍(-2.2)：Burst-Aware 2 帧均值仅 0.3，远低于高危红线！
+        val singleGlitch = listOf(-2.2f, -2.0f, -2.1f, -2.2f, 2.8f, -2.2f, -2.1f, -2.0f, -1.9f, -2.2f, -2.1f, -2.0f)
+        val resGlitch = SilverEyeOrtEngine.aggregateSegmentLogits(singleGlitch)
+        assertTrue("孤立单帧毛刺不应被误判为高危（aggLogit < 0.6）", resGlitch.aggLogit < 0.6f)
     }
 }

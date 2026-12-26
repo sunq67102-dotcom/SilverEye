@@ -11,6 +11,7 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.silvereye.app.model.MediaElementBox
+import com.silvereye.app.model.ScreenTextBox
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +38,7 @@ class SilverEyeAccessibilityService : AccessibilityService() {
         val extractedScreenText: String = "",
         val primaryMediaBoundsNorm: FloatArray? = null,
         val mediaElements: List<MediaElementBox> = emptyList(),
+        val textBoxes: List<ScreenTextBox> = emptyList(),
         val updatedAtMs: Long = 0L,
     )
 
@@ -265,11 +267,12 @@ class SilverEyeAccessibilityService : AccessibilityService() {
         // 1. 先高频提取当前屏幕全部可见媒体元素坐标（深度放宽至 28 层，支持双列瀑布流/九宫格最多 8 块）
         val texts = LinkedHashSet<String>()
         val rawCandidates = mutableListOf<MediaElementBox>()
+        val textBoxes = mutableListOf<ScreenTextBox>()
         val (sw, sh) = resolveRealScreenSize()
         val screenArea = sw.toLong() * sh.toLong()
         val root = rootInActiveWindow
         if (root != null) {
-            collectVisibleTextAndMedia(root, texts, 0, sw, sh, screenArea, rawCandidates)
+            collectVisibleTextAndMedia(root, texts, 0, sw, sh, screenArea, rawCandidates, textBoxes)
             runCatching { root.recycle() }
         }
         val mediaElements = deduplicateAndRankElements(rawCandidates, maxElements = 8)
@@ -386,6 +389,7 @@ class SilverEyeAccessibilityService : AccessibilityService() {
                 extractedScreenText = merged,
                 primaryMediaBoundsNorm = normMediaBounds,
                 mediaElements = mediaElements,
+                textBoxes = textBoxes.take(24),
                 updatedAtMs = now,
             )
         }
@@ -424,6 +428,7 @@ class SilverEyeAccessibilityService : AccessibilityService() {
         sh: Int,
         screenArea: Long,
         mediaOut: MutableList<MediaElementBox>,
+        textBoxesOut: MutableList<ScreenTextBox>,
     ) {
         if (node == null || depth > 28) return
         val cls = node.className?.toString() ?: ""
@@ -464,24 +469,47 @@ class SilverEyeAccessibilityService : AccessibilityService() {
             }
         }
 
-        // 跳过明确的系统按钮与 Tab 导航控件，避免把 App 按钮文字喂给风控模型
-        if (out.size < 10) {
-            val isButton = cls.endsWith("Button") || cls.endsWith("ImageButton") || cls.endsWith("Tab")
-            if (!isButton) {
+        // 跳过明确的系统按钮与 Tab 导航控件，避免把 App 按钮文字喂给风控模型；同时记录可见文字屏幕坐标供原屏荧光笔圈画
+        if (out.size < 16 && node.isVisibleToUser) {
+            val isNavTab = cls.endsWith("ImageButton") || cls.endsWith("Tab")
+            if (!isNavTab) {
                 val t = node.text?.toString()?.trim()
                 if (!t.isNullOrEmpty() && isUsefulContentText(t)) {
                     out.add(t)
+                    if (textBoxesOut.size < 28) {
+                        val tr = Rect()
+                        node.getBoundsInScreen(tr)
+                        val tl = tr.left.coerceIn(0, sw)
+                        val tt = tr.top.coerceIn(0, sh)
+                        val trR = tr.right.coerceIn(0, sw)
+                        val tb = tr.bottom.coerceIn(0, sh)
+                        if (trR - tl >= 24 && tb - tt >= 14) {
+                            textBoxesOut.add(
+                                ScreenTextBox(
+                                    text = t,
+                                    normLeft = tl.toFloat() / sw,
+                                    normTop = tt.toFloat() / sh,
+                                    normRight = trR.toFloat() / sw,
+                                    normBottom = tb.toFloat() / sh,
+                                    source = "a11y",
+                                ),
+                            )
+                        }
+                    }
                 }
-                val desc = node.contentDescription?.toString()?.trim()
-                if (!desc.isNullOrEmpty() && desc.length >= 10 && isUsefulContentText(desc) && out.size < 10) {
-                    out.add(desc)
+                val isButton = cls.endsWith("Button")
+                if (!isButton) {
+                    val desc = node.contentDescription?.toString()?.trim()
+                    if (!desc.isNullOrEmpty() && desc.length >= 10 && isUsefulContentText(desc) && out.size < 16) {
+                        out.add(desc)
+                    }
                 }
             }
         }
         for (i in 0 until node.childCount) {
             val child = node.getChild(i)
             if (child != null) {
-                collectVisibleTextAndMedia(child, out, depth + 1, sw, sh, screenArea, mediaOut)
+                collectVisibleTextAndMedia(child, out, depth + 1, sw, sh, screenArea, mediaOut, textBoxesOut)
                 runCatching { child.recycle() }
             }
         }

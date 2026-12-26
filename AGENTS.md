@@ -19,7 +19,7 @@
 
 ---
 
-## 2. 当前版本与端侧四模态模型资产（`v3.5.0-silentlens`）
+## 2. 当前版本与端侧四模态模型资产（`v3.5.3-silentlens`）
 
 端侧 100% 离线运行，单份 `onnxruntime-android:1.22.0` 驱动，全部位于 `android/app/src/main/assets/models/silvereye/`，**100% 通过递归全子图零 `ConvInteger` 硬门禁**：
 
@@ -41,6 +41,8 @@
 2. **两段式悬浮胶囊**：收起态先呈 AI 真伪程度，紧接着在胶囊上直出核心问题病灶（如 `配音疑似 AI` / `画面疑似伪造` / `正常美颜放心看`）；展开态为轻手帐风证据披露卡 + **AI 词级荧光笔自动圈画**风险短语与字幕对照；研发模式提供三页签 HUD（`权重与AI率 | 后期与话术 | OCR/ASR`）。
 3. **无级语义触觉反馈**（`HapticAlertManager.kt`）：AI 风险率 `50%–100%` 无级线性映射马达振幅（`1..255`），绑定 4 套固定辨识节律（仅配音异常声波起伏 / 仅画面异常快门三连 / 音画同假交错重锤 / 高危话术沉稳双敲），高危停顿复震，切视频/点击/待机即刻止震。
 4. **“正常后期定心丸”机制**：当画面识别为常规美颜/滤镜/压缩且未达 AI 警戒线时，明确安抚为“正常后期实拍，非 AI 换脸”，直击静音与听障场景下的高误报焦虑。
+5. **原屏幕上下文语义荧光圈词（`v3.5.2`）**：严禁静态词表“见词就划”，全屏穿透层仅在整屏上下文高危且单段落/气泡经 `v3.5` 模型复核高危后，才直接于原屏幕文字位置绘制手帐荧光笔圈画。
+6. **SASTE 镜头感知混剪鉴伪与局部突发聚合（`v3.5.3`）**：双域镜头硬切检测（`0.59 ms`）+ 硬/软切双模分段复位 + 视频级混剪账本 + 悬浮窗片段真伪时间轴色条 + 切回实拍瞬时止震；离线视频采用 Burst-Aware 局部连续突发聚合替代 P75/均值（实测消融见 `reports/v35_splice_temporal_ablation.json`）。
 
 ---
 
@@ -82,4 +84,4 @@
 - 感官代偿与交互规范：[docs/ACCESSIBILITY_SENSORY_COMPENSATION_SPEC.md](docs/ACCESSIBILITY_SENSORY_COMPENSATION_SPEC.md)
 - 文档总索引：[docs/README.md](docs/README.md)
 - 历史演进档案（`v1.0 → v3.2.1`）：[docs/PROJECT_EVOLUTION_v1.0_to_v3.2.1.md](docs/PROJECT_EVOLUTION_v1.0_to_v3.2.1.md)
-- 最新 `v3.5` 验收报告：`reports/v35_all_models_gate_audit.json`、`reports/v35_text_vs_v34_onnx_audit.json`、`reports/v35_vision_vs_v34_onnx_audit.json`
+- 最新 `v3.5` 验收与消融报告：`reports/v35_all_models_gate_audit.json`、`reports/v35_text_vs_v34_onnx_audit.json`、`reports/v35_vision_vs_v34_onnx_audit.json`、`reports/v35_splice_temporal_ablation.json`（复现脚本：`scripts/eval_v35_splice_ablation.py`）

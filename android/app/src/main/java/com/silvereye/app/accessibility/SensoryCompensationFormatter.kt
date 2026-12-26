@@ -1,6 +1,7 @@
 package com.silvereye.app.accessibility
 
 import com.silvereye.app.model.FullDetectionReport
+import com.silvereye.app.model.SpliceLedgerSummary
 import com.silvereye.app.model.VerdictLevel
 import kotlin.math.max
 
@@ -50,6 +51,8 @@ data class SensoryPresentation(
     val shouldHighlightVisionOnScreen: Boolean,
     /** 是否处于高危需要二次重提醒 */
     val isHighRisk: Boolean,
+    /** 镜头感知混剪片段账本（SASTE，供迷你时间轴色条与混剪提醒渲染） */
+    val spliceSummary: SpliceLedgerSummary? = null,
 )
 
 /**
@@ -89,7 +92,11 @@ object SensoryCompensationFormatter {
         val pa = v.audioProbGated
         val pr = txt?.riskProb ?: v.textRiskProb ?: 0f
 
-        val isWarmup = v.level == VerdictLevel.INSUFFICIENT && pv == null && pa == null && !v.textRiskFlagged
+        val isWarmup = v.level == VerdictLevel.INSUFFICIENT &&
+            pv == null &&
+            pa == null &&
+            !v.textRiskFlagged &&
+            (v.headline.contains("采样稳帧") || (txt == null && report.ocr?.mergedText.isNullOrBlank()))
         if (isWarmup) {
             return SensoryPresentation(
                 capsuleStage1Degree = "稳帧采样中",
@@ -217,17 +224,21 @@ object SensoryCompensationFormatter {
             report.ocr?.mergedText?.trim().orEmpty()
         }
 
+        val splice = v.spliceSummary
+        val hasMixedSplice = splice?.hasMixedSplice == true
+        val spliceCount = splice?.aiSegmentCount ?: 0
+
         // 3. 按 6 大感官代偿场景生成两段式胶囊文案 + 展开卡大白话细节 + 无级震动语义
         return when {
             // 场景 3：音画双高危
             v.visionAlert && v.audioAlert -> SensoryPresentation(
                 capsuleStage1Degree = "高危 AI · $maxPct%",
-                capsuleStage2Issue = "音画均疑似 AI",
+                capsuleStage2Issue = if (hasMixedSplice) "AI混剪·音画异常" else "音画均疑似 AI",
                 degreeScore = maxAv,
-                statusBadge = "✕ 音画双异常",
-                mainTitle = "高危：画面与配音均疑似 AI 合成",
+                statusBadge = if (hasMixedSplice) "✕ AI 混剪双异常" else "✕ 音画双异常",
+                mainTitle = if (hasMixedSplice) "当前片段高危：音画均疑似 AI 混剪" else "高危：画面与配音均疑似 AI 合成",
                 calmGuidance = "视觉（${vPct ?: 0}%）与听觉（${aPct ?: 0}%）同时检出合成证据。请直接远离其中转账、保健品或领福利引导。",
-                journalSticker = "双轨高危 · 切勿轻信",
+                journalSticker = if (hasMixedSplice) "混剪片段高危 · 第 ${spliceCount} 段" else "双轨高危 · 切勿轻信",
                 visionBadge = visionBadge,
                 audioBadge = audioBadge,
                 textBadge = textBadge,
@@ -237,6 +248,7 @@ object SensoryCompensationFormatter {
                 hapticSemantic = HapticSemantic.BOTH_AV_AI,
                 shouldHighlightVisionOnScreen = true,
                 isHighRisk = true,
+                spliceSummary = splice,
             )
 
             // 场景 1：仅声音高危（听障最容易漏检的假配音！）
@@ -257,21 +269,22 @@ object SensoryCompensationFormatter {
                 hapticSemantic = HapticSemantic.AUDIO_ONLY_AI,
                 shouldHighlightVisionOnScreen = false,
                 isHighRisk = true,
+                spliceSummary = splice,
             )
 
             // 场景 2：仅画面高危
             v.visionAlert && !v.audioAlert -> SensoryPresentation(
                 capsuleStage1Degree = "疑似 AI · ${vPct ?: maxPct}%",
-                capsuleStage2Issue = "画面疑似换脸 · ${vPct ?: maxPct}%",
+                capsuleStage2Issue = if (hasMixedSplice) "AI混剪片段 · ${vPct ?: maxPct}%" else "画面疑似换脸 · ${vPct ?: maxPct}%",
                 degreeScore = pv ?: maxAv,
-                statusBadge = "⚠ 仅画面异常",
-                mainTitle = "声音正常 · 请重点核查画面",
-                calmGuidance = if (v.hasAudio) {
-                    "配音通道未见克隆痕迹，但画面检出明显 AI 生成/换脸特征（${vPct ?: 0}%），请重点观察面部边缘与口型。"
-                } else {
-                    "当前无明显人声，画面检出明显 AI 生成/换脸特征（${vPct ?: 0}%），请勿轻信出镜身份。"
+                statusBadge = if (hasMixedSplice) "⚠ 当前为 AI 混剪段" else "⚠ 仅画面异常",
+                mainTitle = if (hasMixedSplice) "当前切入 AI 混剪片段 · 请核查画面" else "声音正常 · 请重点核查画面",
+                calmGuidance = when {
+                    hasMixedSplice -> "${splice?.spliceNote.orEmpty()}。眼前正在播放的片段检出明显 AI 生成/换脸特征（${vPct ?: 0}%），切勿将拼接片段当成实拍证据。"
+                    v.hasAudio -> "配音通道未见克隆痕迹，但画面检出明显 AI 生成/换脸特征（${vPct ?: 0}%），请重点观察面部边缘与口型。"
+                    else -> "当前无明显人声，画面检出明显 AI 生成/换脸特征（${vPct ?: 0}%），请勿轻信出镜身份。"
                 },
-                journalSticker = "重点核查画面 · 疑似换脸",
+                journalSticker = if (hasMixedSplice) "AI 混剪片段 · 切勿轻信" else "重点核查画面 · 疑似换脸",
                 visionBadge = visionBadge,
                 audioBadge = audioBadge,
                 textBadge = textBadge,
@@ -281,6 +294,7 @@ object SensoryCompensationFormatter {
                 hapticSemantic = HapticSemantic.VISION_ONLY_AI,
                 shouldHighlightVisionOnScreen = true,
                 isHighRisk = true,
+                spliceSummary = splice,
             )
 
             // 场景 6A：独立涉诈话术预警（音画正常但话术高危）
@@ -303,6 +317,7 @@ object SensoryCompensationFormatter {
                     hapticSemantic = HapticSemantic.TEXT_RISK,
                     shouldHighlightVisionOnScreen = false,
                     isHighRisk = pr >= 0.85f,
+                    spliceSummary = splice,
                 )
             }
 
@@ -342,6 +357,31 @@ object SensoryCompensationFormatter {
                     },
                     shouldHighlightVisionOnScreen = vWatch,
                     isHighRisk = false,
+                    spliceSummary = splice,
+                )
+            }
+
+            // 场景 4B：当前镜头已切回实拍，但本视频含已确认的 AI 混剪片段（不误震、不乱划真人，但诚实保留混剪提醒！）
+            hasMixedSplice -> {
+                val peakPct = (max(splice?.peakVisionProb ?: 0f, splice?.peakAudioProb ?: 0f) * 100f).toInt().coerceIn(0, 99)
+                SensoryPresentation(
+                    capsuleStage1Degree = "当前实拍",
+                    capsuleStage2Issue = "含${spliceCount}段AI混剪 · 峰${peakPct}%",
+                    degreeScore = maxAv,
+                    statusBadge = "⚠ 含 AI 混剪片段",
+                    mainTitle = "当前镜头实拍 · 但本视频含 AI 混剪",
+                    calmGuidance = "${splice?.spliceNote.orEmpty()}。眼前这一段符合常规实拍（已停止震动），但整条视频夹带了拼接 AI 片段，请查看下方分段色条。",
+                    journalSticker = "当前实拍 · 前段含 AI 混剪",
+                    visionBadge = visionBadge,
+                    audioBadge = audioBadge,
+                    textBadge = textBadge,
+                    liveSubtitle = liveSubtitle,
+                    highlightedWords = clueWords,
+                    hapticScore = 0f,
+                    hapticSemantic = null,
+                    shouldHighlightVisionOnScreen = false,
+                    isHighRisk = false,
+                    spliceSummary = splice,
                 )
             }
 
@@ -368,6 +408,7 @@ object SensoryCompensationFormatter {
                     hapticSemantic = null,
                     shouldHighlightVisionOnScreen = false,
                     isHighRisk = false,
+                    spliceSummary = splice,
                 )
             }
 
@@ -395,6 +436,7 @@ object SensoryCompensationFormatter {
                     hapticSemantic = null,
                     shouldHighlightVisionOnScreen = false,
                     isHighRisk = false,
+                    spliceSummary = splice,
                 )
             }
         }

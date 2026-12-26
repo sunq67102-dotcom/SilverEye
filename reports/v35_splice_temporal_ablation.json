@@ -1,0 +1,278 @@
+{
+  "meta": {
+    "experiment": "SilentLens v3.5.3 SASTE & Burst-Aware Splice Video Ablation (Real ONNX + Real Image Shot-Cut)",
+    "onnx_model": "D:\\SilverEye-Workspace\\android\\app\\src\\main\\assets\\models\\silvereye\\vision_branch.onnx",
+    "dataset_split": "vision_splits_v35.parquet (zero-leakage val)",
+    "calibration": {
+      "th_v": 0.913,
+      "th_vw": 0.76,
+      "T_vs": 2.1
+    },
+    "streaming_videos_per_scenario": 500,
+    "offline_videos_per_bucket": 500
+  },
+  "part_0_dual_domain_shot_cut_real_audit": {
+    "real_val_images": 150,
+    "fake_val_images": 150,
+    "onnx_infer_total_sec": 24.13,
+    "shot_sig_avg_ms_cpu": 0.593,
+    "threshold": 0.22,
+    "intra_shot_score_mean": 0.0893,
+    "intra_shot_score_p95": 0.1683,
+    "inter_shot_score_mean": 0.4655,
+    "inter_shot_score_p05": 0.2349,
+    "shot_cut_precision": 0.9595,
+    "shot_cut_recall": 0.9627,
+    "shot_cut_f1": 0.9611,
+    "real_prob_mean": 0.1304,
+    "real_prob_p95": 0.5933,
+    "fake_prob_mean": 0.7762,
+    "fake_prob_median": 0.9067,
+    "fake_above_alert_ratio": 0.4667
+  },
+  "part_a_realtime_streaming": {
+    "raw_frame": {
+      "overall": {
+        "frame_f1": 0.9675,
+        "frame_precision": 0.937,
+        "frame_recall": 1.0,
+        "segment_recall": 1.0,
+        "mean_onset_latency_frames": 0.0,
+        "trailing_spillover_fpr": 0.0001,
+        "single_frame_glitch_rejection": 0.0
+      },
+      "by_scenario": {
+        "short_ai_insert_2frames": {
+          "frame_f1": 0.9985,
+          "frame_precision": 0.997,
+          "frame_recall": 1.0,
+          "segment_recall": 1.0,
+          "mean_onset_latency_frames": 0.0,
+          "trailing_spillover_fpr": 0.0,
+          "single_frame_glitch_rejection": null,
+          "video_alert_rate": 1.0
+        },
+        "medium_ai_insert_4frames": {
+          "frame_f1": 1.0,
+          "frame_precision": 1.0,
+          "frame_recall": 1.0,
+          "segment_recall": 1.0,
+          "mean_onset_latency_frames": 0.0,
+          "trailing_spillover_fpr": 0.0,
+          "single_frame_glitch_rejection": null,
+          "video_alert_rate": 1.0
+        },
+        "multi_splice_alternating": {
+          "frame_f1": 0.9998,
+          "frame_precision": 0.9996,
+          "frame_recall": 1.0,
+          "segment_recall": 1.0,
+          "mean_onset_latency_frames": 0.0,
+          "trailing_spillover_fpr": 0.0003,
+          "single_frame_glitch_rejection": null,
+          "video_alert_rate": 1.0
+        },
+        "dissolve_no_hard_cut": {
+          "frame_f1": 1.0,
+          "frame_precision": 1.0,
+          "frame_recall": 1.0,
+          "segment_recall": 1.0,
+          "mean_onset_latency_frames": 0.0,
+          "trailing_spillover_fpr": 0.0,
+          "single_frame_glitch_rejection": null,
+          "video_alert_rate": 1.0
+        },
+        "pure_real_with_single_glitch": {
+          "frame_f1": 0.0,
+          "frame_precision": 0.0,
+          "frame_recall": 0.0,
+          "segment_recall": null,
+          "mean_onset_latency_frames": null,
+          "trailing_spillover_fpr": null,
+          "single_frame_glitch_rejection": 0.0,
+          "video_alert_rate": 1.0
+        }
+      }
+    },
+    "legacy_median_ema_v352": {
+      "overall": {
+        "frame_f1": 0.0005,
+        "frame_precision": 0.0714,
+        "frame_recall": 0.0003,
+        "segment_recall": 0.0008,
+        "mean_onset_latency_frames": 3.0,
+        "trailing_spillover_fpr": 0.0033,
+        "single_frame_glitch_rejection": 1.0
+      },
+      "by_scenario": {
+        "short_ai_insert_2frames": {
+          "frame_f1": 0.0,
+          "frame_precision": 0.0,
+          "frame_recall": 0.0,
+          "segment_recall": 0.0,
+          "mean_onset_latency_frames": null,
+          "trailing_spillover_fpr": 0.0,
+          "single_frame_glitch_rejection": null,
+          "video_alert_rate": 0.0
+        },
+        "medium_ai_insert_4frames": {
+          "frame_f1": 0.0,
+          "frame_precision": 0.0,
+          "frame_recall": 0.0,
+          "segment_recall": 0.0,
+          "mean_onset_latency_frames": null,
+          "trailing_spillover_fpr": 0.008,
+          "single_frame_glitch_rejection": null,
+          "video_alert_rate": 0.02
+        },
+        "multi_splice_alternating": {
+          "frame_f1": 0.0,
+          "frame_precision": 0.0,
+          "frame_recall": 0.0,
+          "segment_recall": 0.0,
+          "mean_onset_latency_frames": null,
+          "trailing_spillover_fpr": 0.001,
+          "single_frame_glitch_rejection": null,
+          "video_alert_rate": 0.002
+        },
+        "dissolve_no_hard_cut": {
+          "frame_f1": 0.002,
+          "frame_precision": 0.1667,
+          "frame_recall": 0.001,
+          "segment_recall": 0.004,
+          "mean_onset_latency_frames": 3.0,
+          "trailing_spillover_fpr": 0.0067,
+          "single_frame_glitch_rejection": null,
+          "video_alert_rate": 0.012
+        },
+        "pure_real_with_single_glitch": {
+          "frame_f1": 0.0,
+          "frame_precision": 0.0,
+          "frame_recall": 0.0,
+          "segment_recall": null,
+          "mean_onset_latency_frames": null,
+          "trailing_spillover_fpr": null,
+          "single_frame_glitch_rejection": 1.0,
+          "video_alert_rate": 0.0
+        }
+      }
+    },
+    "saste_v353": {
+      "overall": {
+        "frame_f1": 0.9599,
+        "frame_precision": 0.9967,
+        "frame_recall": 0.9257,
+        "segment_recall": 1.0,
+        "mean_onset_latency_frames": 0.223,
+        "trailing_spillover_fpr": 0.0001,
+        "single_frame_glitch_rejection": 0.956
+      },
+      "by_scenario": {
+        "short_ai_insert_2frames": {
+          "frame_f1": 0.9914,
+          "frame_precision": 1.0,
+          "frame_recall": 0.983,
+          "segment_recall": 1.0,
+          "mean_onset_latency_frames": 0.034,
+          "trailing_spillover_fpr": 0.0,
+          "single_frame_glitch_rejection": null,
+          "video_alert_rate": 1.0
+        },
+        "medium_ai_insert_4frames": {
+          "frame_f1": 0.995,
+          "frame_precision": 1.0,
+          "frame_recall": 0.99,
+          "segment_recall": 1.0,
+          "mean_onset_latency_frames": 0.04,
+          "trailing_spillover_fpr": 0.0,
+          "single_frame_glitch_rejection": null,
+          "video_alert_rate": 1.0
+        },
+        "multi_splice_alternating": {
+          "frame_f1": 0.9915,
+          "frame_precision": 0.9996,
+          "frame_recall": 0.9836,
+          "segment_recall": 1.0,
+          "mean_onset_latency_frames": 0.041,
+          "trailing_spillover_fpr": 0.0003,
+          "single_frame_glitch_rejection": null,
+          "video_alert_rate": 1.0
+        },
+        "dissolve_no_hard_cut": {
+          "frame_f1": 0.864,
+          "frame_precision": 1.0,
+          "frame_recall": 0.7605,
+          "segment_recall": 1.0,
+          "mean_onset_latency_frames": 0.958,
+          "trailing_spillover_fpr": 0.0,
+          "single_frame_glitch_rejection": null,
+          "video_alert_rate": 1.0
+        },
+        "pure_real_with_single_glitch": {
+          "frame_f1": 0.0,
+          "frame_precision": 0.0,
+          "frame_recall": 0.0,
+          "segment_recall": null,
+          "mean_onset_latency_frames": null,
+          "trailing_spillover_fpr": null,
+          "single_frame_glitch_rejection": 0.956,
+          "video_alert_rate": 0.044
+        }
+      }
+    }
+  },
+  "part_b_offline_aggregation": {
+    "global_mean": {
+      "overall_recall_on_splice": 0.0,
+      "overall_fpr_on_real_and_glitch": 0.0,
+      "overall_f1": 0.0,
+      "alert_rate_by_bucket": {
+        "splice_12.5pct_2of16": 0.0,
+        "splice_16.7pct_2of12": 0.0,
+        "splice_25.0pct_3of12": 0.0,
+        "splice_41.7pct_5of12": 0.0,
+        "pure_real_clean": 0.0,
+        "pure_real_1frame_glitch": 0.0
+      }
+    },
+    "legacy_p75_v352": {
+      "overall_recall_on_splice": 0.2405,
+      "overall_fpr_on_real_and_glitch": 0.0,
+      "overall_f1": 0.3877,
+      "alert_rate_by_bucket": {
+        "splice_12.5pct_2of16": 0.0,
+        "splice_16.7pct_2of12": 0.0,
+        "splice_25.0pct_3of12": 0.0,
+        "splice_41.7pct_5of12": 0.962,
+        "pure_real_clean": 0.0,
+        "pure_real_1frame_glitch": 0.0
+      }
+    },
+    "global_max": {
+      "overall_recall_on_splice": 0.994,
+      "overall_fpr_on_real_and_glitch": 0.5,
+      "overall_f1": 0.8859,
+      "alert_rate_by_bucket": {
+        "splice_12.5pct_2of16": 0.986,
+        "splice_16.7pct_2of12": 0.992,
+        "splice_25.0pct_3of12": 0.998,
+        "splice_41.7pct_5of12": 1.0,
+        "pure_real_clean": 0.0,
+        "pure_real_1frame_glitch": 1.0
+      }
+    },
+    "burst_aware_v353": {
+      "overall_recall_on_splice": 0.9865,
+      "overall_fpr_on_real_and_glitch": 0.003,
+      "overall_f1": 0.9925,
+      "alert_rate_by_bucket": {
+        "splice_12.5pct_2of16": 0.98,
+        "splice_16.7pct_2of12": 0.978,
+        "splice_25.0pct_3of12": 0.99,
+        "splice_41.7pct_5of12": 0.998,
+        "pure_real_clean": 0.0,
+        "pure_real_1frame_glitch": 0.006
+      }
+    }
+  }
+}

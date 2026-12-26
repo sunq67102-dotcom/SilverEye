@@ -14,7 +14,9 @@ import com.silvereye.app.model.CalibrationConfig
 import com.silvereye.app.model.FusionVerdict
 import com.silvereye.app.model.MediaElementBox
 import com.silvereye.app.model.PageElementScore
+import com.silvereye.app.model.SpliceLedgerSummary
 import com.silvereye.app.model.TextResult
+import com.silvereye.app.model.TimelineSegmentSample
 import com.silvereye.app.model.VerdictLevel
 import com.silvereye.app.model.VisionFrameDetail
 import com.silvereye.app.model.VisionResult
@@ -81,11 +83,59 @@ class SilverEyeOrtEngine(private val context: Context) {
             "稳赚不赔", "内幕消息", "内部消息", "涨停板", "高息返利", "翻倍收益", "带单", "VIP群", "免费领股",
             "中奖", "手续费", "保证金", "解冻费", "验证码", "安全账户", "公检法", "通缉", "涉嫌洗钱",
             "加微信", "加V", "私信领", "免费领钱", "补贴申领", "点击下方链接", "下载指定", "扫码领", "限时免费领",
+            "验证帐号", "验证账号", "高风险帐号", "高风险账号", "自动注销", "数据泄漏", "数据泄露",
+            "非法行为", "不同IP", "异地登录", "24小时内", "账户维护", "确认您的资料", "冻结账户", "立即验证",
         )
 
         fun findMatchedClueWords(text: String): List<String> {
             if (text.isBlank()) return emptyList()
             return HIGH_RISK_CLUE_WORDS.filter { text.contains(it, ignoreCase = true) }.distinct()
+        }
+
+        /**
+         * 离线多帧/多窗局部连续突发聚合结果（Burst-Aware Segment Aggregation）：
+         * 克服全局平均与 P75 分位数在“AI 占比 < 25% 的局部混剪视频”上严重漏检的缺陷，
+         * 同时通过 >= 2 帧连续滑动均值天然压制孤立单帧转场花屏毛刺！
+         */
+        data class BurstAggregationResult(
+            val aggLogit: Float,
+            val p75Logit: Float,
+            val bestBurstLogit: Float,
+            val burstStartIdx: Int,
+            val burstEndIdx: Int,
+            val isLocalizedSplice: Boolean,
+        )
+
+        fun aggregateSegmentLogits(logits: List<Float>): BurstAggregationResult {
+            if (logits.isEmpty()) return BurstAggregationResult(0f, 0f, 0f, -1, -1, false)
+            if (logits.size == 1) return BurstAggregationResult(logits[0], logits[0], logits[0], 0, 0, false)
+
+            val sorted = logits.sorted()
+            val pos = ((sorted.size - 1) * 0.75f).coerceIn(0f, (sorted.size - 1).toFloat())
+            val lo = pos.toInt()
+            val hi = min(sorted.lastIndex, lo + 1)
+            val p75 = sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo)
+
+            // 扫描所有相邻 2 帧连续窗口，寻找最强局部连续 AI 片段（孤立单帧毛刺会被邻帧拉低，真实 2+ 帧混剪被精准捞出）
+            var bestPairMean = Float.NEGATIVE_INFINITY
+            var bestStart = 0
+            for (i in 0 until logits.lastIndex) {
+                val pairMean = 0.5f * (logits[i] + logits[i + 1])
+                if (pairMean > bestPairMean) {
+                    bestPairMean = pairMean
+                    bestStart = i
+                }
+            }
+            val agg = max(p75, bestPairMean)
+            val localized = logits.size >= 4 && (bestPairMean - p75) >= 0.45f
+            return BurstAggregationResult(
+                aggLogit = agg,
+                p75Logit = p75,
+                bestBurstLogit = bestPairMean,
+                burstStartIdx = bestStart,
+                burstEndIdx = min(logits.lastIndex, bestStart + 1),
+                isLocalizedSplice = localized,
+            )
         }
 
         private fun topKLabels(probs: FloatArray?, labels: Array<String>, k: Int = 3): List<Pair<String, Float>> {
@@ -701,7 +751,8 @@ class SilverEyeOrtEngine(private val context: Context) {
             for (f in feats) if (d < f.size) s += f[d]
             s / feats.size
         }
-        val aggLogit = percentile(logits, 75f)
+        val burstAgg = aggregateSegmentLogits(logits)
+        val aggLogit = burstAgg.aggLogit
         val meanAvail = avails.average().toFloat()
         val avgEffProbs = averageProbs(effProbList)
         val (effId, effConf) = argmaxWithConf(avgEffProbs)
@@ -811,7 +862,8 @@ class SilverEyeOrtEngine(private val context: Context) {
             for (f in feats) if (d < f.size) acc += f[d]
             acc / feats.size
         }
-        val rawAggLogit = percentile(logits, 75f)
+        val burstAgg = aggregateSegmentLogits(logits)
+        val rawAggLogit = burstAgg.aggLogit
         val avgEffProbs = averageProbs(effProbList)
         val (effId, effConf) = argmaxWithConf(avgEffProbs)
         val (strId, _) = argmaxWithConf(averageProbs(strProbList))
@@ -922,7 +974,7 @@ class SilverEyeOrtEngine(private val context: Context) {
             var bestAi = 0f
             var bestSceneProbs = FloatArray(SCENE_LABELS.size)
             var bestFraudProbs = FloatArray(FRAUD_TYPE_LABELS.size)
-            val aiTokenPhrases = LinkedHashSet<String>()
+            var bestWinAiPhrases: List<String> = emptyList()
 
             for (win in windows) {
                 val tIds = OnnxTensor.createTensor(env, LongBuffer.wrap(win.inputIds), longArrayOf(1, win.inputIds.size.toLong()))
@@ -932,24 +984,24 @@ class SilverEyeOrtEngine(private val context: Context) {
                         s.run(mapOf("input_ids" to ti, "attention_mask" to tm)).use { res ->
                             val m = extractResultMap(res)
                             val pr = sigmoid(readScalarFloat(m["logit_risk"]))
-                            val tokLogits = m["logit_token_risk"]?.let { readVectorFloat(it) }
-                            if (tokLogits != null && tokLogits.isNotEmpty()) {
-                                aiTokenPhrases.addAll(
-                                    TextTokenizer.extractAiHighlightedPhrases(
-                                        inputIds = win.inputIds,
-                                        attentionMask = win.attentionMask,
-                                        tokenLogits = tokLogits,
-                                        probThreshold = 0.48f,
-                                        maxPhrases = 6,
-                                    ),
-                                )
-                            }
                             if (pr > bestRisk) {
                                 bestRisk = pr
                                 bestFeat = readVectorFloat(m["feat_t"])
                                 bestAi = sigmoid(readScalarFloat(m["logit_ai_text"]))
                                 bestSceneProbs = softmax(readVectorFloat(m["logit_scene"]))
                                 bestFraudProbs = softmax(readVectorFloat(m["logit_fraud_type"]))
+                                val tokLogits = m["logit_token_risk"]?.let { readVectorFloat(it) }
+                                bestWinAiPhrases = if (tokLogits != null && tokLogits.isNotEmpty()) {
+                                    TextTokenizer.extractAiHighlightedPhrases(
+                                        inputIds = win.inputIds,
+                                        attentionMask = win.attentionMask,
+                                        tokenLogits = tokLogits,
+                                        probThreshold = 0.56f,
+                                        maxPhrases = 6,
+                                    )
+                                } else {
+                                    emptyList()
+                                }
                             }
                         }
                     }
@@ -958,7 +1010,7 @@ class SilverEyeOrtEngine(private val context: Context) {
 
             val (topSc, topScConf) = argmaxWithConf(bestSceneProbs)
             val (topFtRaw, topFtConfRaw) = argmaxWithConf(bestFraudProbs)
-            val effectiveTh = max(calibration.th_text_risk, 0.70f)
+            val effectiveTh = max(calibration.th_text_risk, 0.78f)
             // 若命中风险但 argmax 落在第 0 类(正常安全)，则取 1..6 类里最高概率的具体诈骗套路
             var topFt = topFtRaw
             var topFtConf = topFtConfRaw
@@ -968,16 +1020,29 @@ class SilverEyeOrtEngine(private val context: Context) {
                 topFt = bestIdx
                 topFtConf = bestFraudProbs[bestIdx]
             }
-            // 第 6 类（垃圾引流/赌博/办证黑产）在短视频 OCR 碎片下更易被正常科技/App 介绍词误触发，要求更高置信度
-            val needTh = if (topFt == 6) max(effectiveTh, 0.85f) else effectiveTh
-            val isRiskFlagged = !tooShort && (bestRisk >= needTh)
-
-            // 合并 v3.5 AI 词级荧光笔自动圈词（仅风险较高或明确检出时附着）与规则高危线索词
+            // 第 6 类（垃圾引流/赌博/办证黑产）要求更高上下文置信度；严禁仅凭零散关键词误报！
+            val needTh = if (topFt == 6) max(effectiveTh, 0.88f) else effectiveTh
             val ruleClues = findMatchedClueWords(combined)
-            val matchedClues = if (isRiskFlagged || bestRisk >= 0.55f) {
-                (aiTokenPhrases.toList() + ruleClues).distinct().take(10)
+            // 仅在极端高密度强钓鱼组合（>=4 个独立强威胁词同时出现且非反诈科普）时做极严兜底
+            val strongPhishConsensus = ruleClues.size >= 4 && bestRisk >= 0.45f &&
+                !combined.contains("反诈") && !combined.contains("警方提醒") && !combined.contains("切勿轻信") && !combined.contains("科普")
+            val isRiskFlagged = !tooShort && (bestRisk >= needTh || strongPhishConsensus)
+            val effectiveRiskProb = if (strongPhishConsensus) max(bestRisk, 0.84f) else bestRisk
+            if (isRiskFlagged && topFt == 0) {
+                topFt = 1
+                topFtConf = max(topFtConf, 0.78f)
+            }
+
+            // 严格上下文门控：未确认整段话术高风险时，绝不输出任何荧光笔圈词！
+            // 确认高风险后，优先采用 v3.5 上下文注意力模型指认的 AI 短语（绝不靠静态词表乱划无关词）
+            val matchedClues = if (isRiskFlagged) {
+                if (bestWinAiPhrases.isNotEmpty()) {
+                    bestWinAiPhrases.take(6)
+                } else {
+                    ruleClues.take(4)
+                }
             } else {
-                ruleClues
+                emptyList()
             }
             val fraudProbMap = FRAUD_TYPE_LABELS.indices.associate { idx ->
                 FRAUD_TYPE_LABELS[idx] to bestFraudProbs.getOrElse(idx) { 0f }
@@ -998,7 +1063,7 @@ class SilverEyeOrtEngine(private val context: Context) {
                 sceneProbs = SCENE_LABELS.indices.associate { SCENE_LABELS[it] to bestSceneProbs.getOrElse(it) { 0f } },
                 aiTextProb = if (tooShort) null else bestAi,
                 aiTextNote = if (tooShort) "文本不足 15 字，依据边界规范不强判 AI 文案" else null,
-                riskProb = bestRisk,
+                riskProb = effectiveRiskProb,
                 riskFlagged = isRiskFlagged,
                 fraudTypeId = if (isRiskFlagged) topFt else 0,
                 fraudTypeName = if (isRiskFlagged) FRAUD_TYPE_LABELS.getOrElse(topFt) { "疑似涉诈话术" } else "正常安全",
@@ -1032,11 +1097,10 @@ class SilverEyeOrtEngine(private val context: Context) {
                     val (topSc, topScConf) = argmaxWithConf(scProbs)
                     val pAi = if (tooShort) null else sigmoid(lAi)
                     val pRisk = sigmoid(lRisk)
-                    val matchedClues = findMatchedClueWords(combined)
-                    val hasRiskClue = matchedClues.isNotEmpty()
-                    val isRiskFlagged = !tooShort && (pRisk >= TEXT_RISK_THRESHOLD || (pRisk >= 0.72f && hasRiskClue))
+                    val isRiskFlagged = !tooShort && (pRisk >= TEXT_RISK_THRESHOLD)
+                    val matchedClues = if (isRiskFlagged) findMatchedClueWords(combined) else emptyList()
 
-                    TextResult(
+        TextResult(
                         available = true,
                         featT = featT,
                         sourceSummary = srcSummary,
@@ -1188,7 +1252,7 @@ class SilverEyeOrtEngine(private val context: Context) {
 
         val effectSummary = listOfNotNull(vEffectNote, aEffectNote).joinToString(" · ")
         val level: VerdictLevel
-        val headline: String
+        var headline: String
         var advice: String
         when {
             vAlert && aAlert -> {
@@ -1232,6 +1296,17 @@ class SilverEyeOrtEngine(private val context: Context) {
             advice += "\n【独立话术预警】命中「$fTag」（风险分 ${(text.riskProb * 100).toInt()}%）：切勿私加微信、透露验证码或轻信神效包治，请务必先找家人核实！"
         }
 
+        // 若为离线多帧视频检测，自动构建片段级时间轴账本，精准标注混剪 AI 片段占比与起止时间
+        val offlineSplice = buildOfflineSpliceSummary(vision, audio, thV, thA, thVW, thAW)
+        if (offlineSplice != null && offlineSplice.hasMixedSplice) {
+            if (level == VerdictLevel.HIGH) {
+                headline = "警惕：检测到局部 AI 混剪片段！"
+                advice = "${offlineSplice.spliceNote}。整条视频虽包含实拍画面，但夹带了高危 AI 合成片段，切勿将拼接内容当作真实记录！\n$advice"
+            } else if (level == VerdictLevel.MEDIUM) {
+                advice = "${offlineSplice.spliceNote}。\n$advice"
+            }
+        }
+
         return FusionVerdict(
             level = level,
             headline = headline,
@@ -1264,6 +1339,87 @@ class SilverEyeOrtEngine(private val context: Context) {
             audioRawLogit = if (hasA) audio!!.logitA else null,
             visionTemp = calibration.T_vs,
             audioTemp = calibration.T_as,
+            spliceSummary = offlineSplice,
+        )
+    }
+
+    private fun buildOfflineSpliceSummary(
+        vision: VisionResult?,
+        audio: AudioResult?,
+        thV: Float,
+        thA: Float,
+        thVW: Float,
+        thAW: Float,
+    ): SpliceLedgerSummary? {
+        val frames = vision?.frames.orEmpty()
+        if (frames.size < 3) return null
+        val timeline = mutableListOf<TimelineSegmentSample>()
+        var aiFrames = 0
+        var safeFrames = 0
+        var aiSegments = 0
+        var inAi = false
+        var peakV = 0f
+        var firstAiSec: Float? = null
+        var lastAiSec: Float? = null
+
+        frames.forEachIndexed { idx, f ->
+            val p = f.probSingle
+            if (p > peakV) peakV = p
+            val lv = when {
+                p >= thV -> VerdictLevel.HIGH
+                p >= thVW -> VerdictLevel.MEDIUM
+                else -> VerdictLevel.LOW
+            }
+            if (lv == VerdictLevel.HIGH) {
+                aiFrames++
+                if (firstAiSec == null) firstAiSec = f.timeSec
+                lastAiSec = f.timeSec
+                if (!inAi) {
+                    inAi = true
+                    aiSegments++
+                }
+            } else if (lv == VerdictLevel.LOW) {
+                safeFrames++
+                inAi = false
+            }
+            timeline.add(
+                TimelineSegmentSample(
+                    shotId = idx + 1,
+                    visionProb = p,
+                    audioProb = audio?.probSingle?.takeIf { audio.available },
+                    level = lv,
+                    isShotCut = false,
+                ),
+            )
+        }
+
+        val peakA = if (audio?.available == true) audio.windows.maxOfOrNull { it.probSingle } ?: audio.probSingle else 0f
+        val hasMixed = aiSegments >= 1 && safeFrames >= 1
+        val ratioPct = ((aiFrames * 100f) / frames.size).toInt().coerceIn(1, 100)
+        val peakPct = (max(peakV, peakA) * 100f).toInt().coerceIn(0, 99)
+        val rangeStr = if (firstAiSec != null && lastAiSec != null && lastAiSec!! > 0f) {
+            "（约 ${firstAiSec!!.toInt()}s–${max(firstAiSec!!.toInt() + 1, lastAiSec!!.toInt())}s）"
+        } else {
+            ""
+        }
+        val note = when {
+            hasMixed -> "检测到 ${aiSegments} 段 AI 混剪片段$rangeStr（占比 ${ratioPct}% · 峰值 ${peakPct}%）"
+            aiSegments >= 1 -> "全片持续检出 AI 特征（峰值 ${peakPct}%）"
+            else -> ""
+        }
+        return SpliceLedgerSummary(
+            totalShots = frames.size,
+            currentShotId = frames.size,
+            shotCutJustHappened = false,
+            aiSegmentCount = aiSegments,
+            aiFrameCount = aiFrames,
+            totalFrameCount = frames.size,
+            peakVisionProb = peakV,
+            peakAudioProb = peakA,
+            hasMixedSplice = hasMixed,
+            currentShotIsSafe = timeline.lastOrNull()?.level == VerdictLevel.LOW,
+            spliceNote = note,
+            timeline = timeline,
         )
     }
 

@@ -73,6 +73,7 @@ import com.silvereye.app.accessibility.JournalStickerBadge
 import com.silvereye.app.accessibility.SensoryCompensationFormatter
 import com.silvereye.app.accessibility.channelToneColors
 import com.silvereye.app.model.FullDetectionReport
+import com.silvereye.app.model.SpliceLedgerSummary
 import com.silvereye.app.model.VerdictLevel
 import com.silvereye.app.ui.motion.LiquidMotion
 import com.silvereye.app.ui.motion.MistVisibility
@@ -572,6 +573,12 @@ private fun SilentLensJournalExpandedCard(
                     JournalChannelRow(presentation.textBadge)
                 }
 
+                // 2B. 镜头感知混剪迷你时间轴色条（一目了然分辨哪段实拍、哪段 AI 混剪，兼顾听障/静音快速定位）
+                val splice = presentation.spliceSummary
+                if (splice != null && splice.timeline.size >= 3 && (splice.totalShots >= 2 || splice.aiSegmentCount >= 1 || splice.timeline.any { it.level != VerdictLevel.LOW })) {
+                    SpliceTimelineStrip(splice)
+                }
+
                 // 3. 手帐荧光笔实时离线字幕区（听觉代偿核心：高危词用荧光笔直接圈亮！）
                 if (presentation.liveSubtitle.isNotBlank()) {
                     Column(
@@ -672,6 +679,94 @@ private fun SilentLensJournalExpandedCard(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun SpliceTimelineStrip(splice: SpliceLedgerSummary) {
+    val peakPct = (maxOf(splice.peakVisionProb, splice.peakAudioProb) * 100f).toInt().coerceIn(0, 99)
+    val summaryLabel = when {
+        splice.hasMixedSplice -> "含 ${splice.aiSegmentCount} 段 AI 混剪 · 峰 $peakPct%"
+        splice.aiSegmentCount >= 1 -> "持续 AI 片段 · 峰 $peakPct%"
+        else -> "已追踪 ${splice.totalShots} 镜头"
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White.copy(alpha = 0.62f))
+            .border(
+                0.8.dp,
+                if (splice.hasMixedSplice) SilverEyeColors.AlertRed.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.85f),
+                RoundedCornerShape(12.dp),
+            )
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "✦ 片段真伪时间轴",
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = SilverEyeColors.InkPrimary,
+            )
+            Text(
+                text = summaryLabel,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (splice.aiSegmentCount >= 1) SilverEyeColors.AlertRed else SilverEyeColors.SafeGreen,
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(10.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .background(Color.Black.copy(alpha = 0.06f)),
+            horizontalArrangement = Arrangement.spacedBy(1.5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val samples = splice.timeline
+            samples.forEachIndexed { idx, s ->
+                val segColor = when (s.level) {
+                    VerdictLevel.HIGH -> SilverEyeColors.AlertRed
+                    VerdictLevel.MEDIUM -> SilverEyeColors.WarnAmber
+                    VerdictLevel.LOW -> SilverEyeColors.SafeGreen
+                    VerdictLevel.INSUFFICIENT -> SilverEyeColors.InkSecondary.copy(alpha = 0.35f)
+                }
+                if (s.isShotCut && idx > 0) {
+                    Box(
+                        modifier = Modifier
+                            .width(1.5.dp)
+                            .fillMaxHeight()
+                            .background(Color.White),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(segColor)
+                        .then(
+                            if (idx == samples.lastIndex) {
+                                Modifier.border(1.2.dp, Color.White, RoundedCornerShape(2.dp))
+                            } else {
+                                Modifier
+                            },
+                        ),
+                )
+            }
+        }
+        Text(
+            text = "绿=实拍 · 橙=存疑 · 红=AI片段 · 白线=镜头切换",
+            fontSize = 9.5.sp,
+            color = SilverEyeColors.InkSecondary,
+        )
     }
 }
 

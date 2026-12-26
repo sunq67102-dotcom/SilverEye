@@ -98,6 +98,24 @@ data class AudioResult(
     val captureRestricted: Boolean = false,
 )
 
+data class ScreenTextBox(
+    val text: String,
+    val normLeft: Float,
+    val normTop: Float,
+    val normRight: Float,
+    val normBottom: Float,
+    val source: String = "a11y",
+)
+
+data class ScreenKeywordHighlight(
+    val keyword: String,
+    val normLeft: Float,
+    val normTop: Float,
+    val normRight: Float,
+    val normBottom: Float,
+    val isHighRisk: Boolean = true,
+)
+
 data class OcrResult(
     val ran: Boolean,
     val lines: List<String>,
@@ -105,6 +123,7 @@ data class OcrResult(
     val boxCount: Int,
     val elapsedMs: Long,
     val note: String? = null,
+    val textBoxes: List<ScreenTextBox> = emptyList(),
 )
 
 data class AsrResult(
@@ -138,6 +157,34 @@ data class TextResult(
     val fraudTypeConf: Float = 0f,
     val fraudProbs: Map<String, Float> = emptyMap(),
     val matchedClueWords: List<String> = emptyList(),
+)
+
+data class TimelineSegmentSample(
+    val shotId: Int,
+    val visionProb: Float?,
+    val audioProb: Float?,
+    val level: VerdictLevel,
+    val isShotCut: Boolean = false,
+)
+
+/**
+ * 镜头感知混剪片段账本（SASTE - Shot-Aware Segmental Temporal Engine）：
+ * 将“当前这一秒镜头是否 AI”与“整条视频是否夹带 AI 混剪片段”彻底解耦，
+ * 既保证切镜头瞬时响应不拖尾，又防止实拍片段掩盖前面出现过的 AI 伪造段。
+ */
+data class SpliceLedgerSummary(
+    val totalShots: Int = 1,
+    val currentShotId: Int = 1,
+    val shotCutJustHappened: Boolean = false,
+    val aiSegmentCount: Int = 0,
+    val aiFrameCount: Int = 0,
+    val totalFrameCount: Int = 0,
+    val peakVisionProb: Float = 0f,
+    val peakAudioProb: Float = 0f,
+    val hasMixedSplice: Boolean = false,
+    val currentShotIsSafe: Boolean = true,
+    val spliceNote: String = "",
+    val timeline: List<TimelineSegmentSample> = emptyList(),
 )
 
 data class FusionVerdict(
@@ -174,6 +221,7 @@ data class FusionVerdict(
     val audioRawLogit: Float? = null,
     val visionTemp: Float = 1.5f,
     val audioTemp: Float = 1.4f,
+    val spliceSummary: SpliceLedgerSummary? = null,
 )
 
 data class PerfTelemetry(
@@ -205,6 +253,7 @@ data class FullDetectionReport(
     val asr: AsrResult?,
     val text: TextResult?,
     val telemetry: PerfTelemetry,
+    val screenKeywordHighlights: List<ScreenKeywordHighlight> = emptyList(),
 )
 
 data class CalibrationConfig(

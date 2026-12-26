@@ -78,7 +78,8 @@ object TextTokenizer {
 
         fun flush() {
             val s = cur.toString().trim()
-            if (s.length >= 2 && s.length <= 24) {
+            val zhCnt = s.count { it in '\u4E00'..'\u9FA5' }
+            if (s.length in 2..16 && zhCnt >= 2) {
                 phrases.add(s)
             }
             cur.setLength(0)
@@ -98,12 +99,13 @@ object TextTokenizer {
             val prob = (1.0 / (1.0 + kotlin.math.exp(-logit.toDouble()))).toFloat()
             if (prob >= probThreshold) {
                 val rawTok = rev.getOrNull(tid.toInt()) ?: continue
-                if (rawTok.startsWith("[") && rawTok.endsWith("]")) {
+                val cleanTok = if (rawTok.startsWith("##")) rawTok.removePrefix("##") else rawTok
+                if ((rawTok.startsWith("[") && rawTok.endsWith("]")) ||
+                    (cleanTok.length == 1 && isPunctuation(cleanTok[0]))
+                ) {
                     flush()
-                } else if (rawTok.startsWith("##")) {
-                    cur.append(rawTok.removePrefix("##"))
                 } else {
-                    cur.append(rawTok)
+                    cur.append(cleanTok)
                 }
             } else {
                 flush()

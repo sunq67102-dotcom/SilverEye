@@ -1102,4 +1102,55 @@ object VisionQuality {
         for (i in a.indices) s += abs(a[i] - b[i])
         return s / a.size
     }
+
+    /**
+     * 双域极速镜头指纹（Dual-Domain Shot Signature，< 0.25ms）：
+     * - 前 256 维：16x16 空间亮度网格，捕捉画面构图突变；
+     * - 后 48 维：归一化 RGB 16-bin 粗色度直方图（R/G/B 各 16 档），对镜头内人物移动/字幕滚动高度鲁棒，
+     *   仅在真实镜头硬切（Shot Cut）切换场景或主体时剧烈跳变。
+     */
+    fun computeShotSignature(bitmap: Bitmap): FloatArray {
+        val tiny = Bitmap.createScaledBitmap(bitmap, 16, 16, true)
+        val px = IntArray(256)
+        tiny.getPixels(px, 0, 16, 0, 0, 16, 16)
+        tiny.recycle()
+
+        val sig = FloatArray(256 + 48)
+        val invN = 1f / 256f
+        for (i in 0 until 256) {
+            val c = px[i]
+            val r = (c shr 16) and 0xFF
+            val g = (c shr 8) and 0xFF
+            val b = c and 0xFF
+            sig[i] = (0.299f * r + 0.587f * g + 0.114f * b) / 255f
+            sig[256 + (r shr 4)] += invN
+            sig[272 + (g shr 4)] += invN
+            sig[288 + (b shr 4)] += invN
+        }
+        return sig
+    }
+
+    /**
+     * 计算两帧之间的双域镜头硬切得分（0..1）：
+     * 综合空间布局 L1 差与色度直方图 L1 差；单镜头人物动作通常 < 0.14，硬切镜头通常 >= 0.22。
+     */
+    fun computeShotCutScore(prev: FloatArray?, cur: FloatArray): Float {
+        if (prev == null || prev.size != cur.size || cur.size != 304) return 0f
+        var layoutDiff = 0f
+        for (i in 0 until 256) {
+            layoutDiff += abs(prev[i] - cur[i])
+        }
+        layoutDiff /= 256f
+
+        var histL1 = 0f
+        for (i in 256 until 304) {
+            histL1 += abs(prev[i] - cur[i])
+        }
+        // RGB 三通道直方图 L1 最大值为 6.0，归一化到 0..1
+        val histDiff = (histL1 / 6f).coerceIn(0f, 1f)
+
+        // 若色度直方图高度一致（< 0.10）则大概率是同镜头人物大幅移动，对布局差适度降权防误切
+        val dampedLayout = if (histDiff < 0.10f) layoutDiff * 0.65f else layoutDiff
+        return max(0.55f * dampedLayout + 0.45f * histDiff, histDiff * 0.92f).coerceIn(0f, 1f)
+    }
 }

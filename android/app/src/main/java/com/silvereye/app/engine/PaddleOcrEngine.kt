@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import com.silvereye.app.config.ExecutionBackend
 import com.silvereye.app.model.OcrResult
+import com.silvereye.app.model.ScreenTextBox
 import java.nio.FloatBuffer
 import kotlin.math.max
 import kotlin.math.min
@@ -72,6 +73,9 @@ class PaddleOcrEngine(
         }
 
         val lines = LinkedHashSet<String>()
+        val textBoxes = mutableListOf<ScreenTextBox>()
+        val bw = bitmap.width.toFloat().coerceAtLeast(1f)
+        val bh = bitmap.height.toFloat().coerceAtLeast(1f)
         for (rect in boxes) {
             val crop = runCatching {
                 Bitmap.createBitmap(bitmap, rect.left, rect.top, rect.width(), rect.height())
@@ -81,6 +85,16 @@ class PaddleOcrEngine(
             val cleaned = text.trim()
             if (cleaned.length >= 2) {
                 lines.add(cleaned)
+                textBoxes.add(
+                    ScreenTextBox(
+                        text = cleaned,
+                        normLeft = (rect.left / bw).coerceIn(0f, 1f),
+                        normTop = (rect.top / bh).coerceIn(0f, 1f),
+                        normRight = (rect.right / bw).coerceIn(0f, 1f),
+                        normBottom = (rect.bottom / bh).coerceAtLeast((rect.top / bh) + 0.01f).coerceAtMost(1f),
+                        source = "ocr",
+                    ),
+                )
             }
         }
         val list = lines.toList()
@@ -90,6 +104,7 @@ class PaddleOcrEngine(
             mergedText = list.joinToString(" "),
             boxCount = boxes.size,
             elapsedMs = System.currentTimeMillis() - t0,
+            textBoxes = textBoxes,
         )
     }
 

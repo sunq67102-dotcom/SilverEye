@@ -6,16 +6,17 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sunq67102-dotcom/SilverEye/releases/tag/v3.5.0-silentlens"><img alt="Latest Release" src="https://img.shields.io/badge/Release-v3.5.0--silentlens-2563EB?style=for-the-badge&logo=github" /></a>
+  <a href="https://github.com/sunq67102-dotcom/SilverEye/releases/tag/v3.5.3-silentlens"><img alt="Latest Release" src="https://img.shields.io/badge/Release-v3.5.3--silentlens-2563EB?style=for-the-badge&logo=github" /></a>
+  <img alt="SASTE Splice Recall" src="https://img.shields.io/badge/混剪短AI片段检出-100%25_(SASTE)-EF4444?style=for-the-badge" />
   <img alt="Vision Effect Fix" src="https://img.shields.io/badge/真机美颜后期识别-9%2F10_(合成95%25)-10B981?style=for-the-badge" />
-  <img alt="AI Token Highlighter" src="https://img.shields.io/badge/AI词级荧光圈词覆盖-95.3%25_(抗错字)-0D9488?style=for-the-badge" />
+  <img alt="AI Token Highlighter" src="https://img.shields.io/badge/AI词级荧光圈词覆盖-95.3%25_(上下文审查)-0D9488?style=for-the-badge" />
   <img alt="Zero ConvInteger" src="https://img.shields.io/badge/ONNX_ARM64-Zero_ConvInteger-7C3AED?style=for-the-badge" />
   <img alt="Android 16KB" src="https://img.shields.io/badge/Android_15%2F16-16KB_Page_Aligned-0F172A?style=for-the-badge" />
   <img alt="100% Offline" src="https://img.shields.io/badge/Privacy-100%25_On--Device_Offline-475569?style=for-the-badge" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/sunq67102-dotcom/SilverEye/releases/tag/v3.5.0-silentlens">📦 下载 SilentLens v3.5.0 正式签名 APK 与开源权重</a>
+  <a href="https://github.com/sunq67102-dotcom/SilverEye/releases/tag/v3.5.3-silentlens">📦 下载 SilentLens v3.5.3 正式签名 APK 与开源权重</a>
   &nbsp;·&nbsp;
   <a href="AGENTS.md">🧭 开发者与 AI Agent 协作规范 (AGENTS.md)</a>
   &nbsp;·&nbsp;
@@ -28,7 +29,7 @@
 
 > **项目定位**：在地铁通勤、办公室、深夜不方便开外放，以及天生/后天听障或听力退化等**无声 / 弱听觉短视频浏览场景**中，用户往往面临双重信息盲区——既听不见隐藏在正常画面背后的 **AI 克隆假配音**，又因为缺乏声音辅助线索而过度怀疑画面，极易把正常的美颜磨皮、调色滤镜和视频压缩误判为 AI 造假（无障碍安全研究表明，缺失听觉线索时真实视频误报焦虑可飙升至 **29.7%**）。
 >
-> **静鉴 · SilentLens**（前身开源技术底座 `SilverEye`，历经 **`v1.0 → v3.5.0-silentlens`** 持续迭代）构建了一套**完全在手机本地离线运行、零隐私上传、跨应用实时守护**的多模态 AI 鉴伪与视觉/触觉感官代偿系统：用**手帐荧光视觉标注 + 50%–100% 无级语义震动 + 正常后期定心丸**，让每一个人即使关掉声音，也能一眼看清、一摸即知内容真伪。
+> **静鉴 · SilentLens**（前身开源技术底座 `SilverEye`，历经 **`v1.0 → v3.5.3-silentlens`** 持续迭代）构建了一套**完全在手机本地离线运行、零隐私上传、跨应用实时守护**的多模态 AI 鉴伪与视觉/触觉感官代偿系统：用**手帐荧光视觉标注 + 50%–100% 无级语义震动 + 正常后期定心丸 + SASTE 混剪镜头分段时间轴**，让每一个人即使关掉声音，也能一眼看清、一摸即知内容真伪。
 
 ![多模态演进全景](docs/charts/10_v1_to_v321_hero_evolution.png)
 
@@ -59,6 +60,7 @@
 | **3. 50%–100% 无级语义触觉震动** | 听障与静音场景无法依赖 TTS 外放播报 | 基于 `VibratorManager` 实现 50%–100% AI 风险无级线性调幅 + 4 套固定复杂语义节律（仅配音异常声波起伏 / 仅画面异常快门三连 / 音画同假交错重锤 / 高危话术沉稳双敲），切屏即止震 |
 | **4. 入口级人声门控 + 架构级双轨物理隔离** | 纯 BGM/环境音误报；科普/讨论文案反向污染音画 AI 分数 | 内置 `2.14 MB` `Silero VAD v5`（噪声拦截 `100%`、BGM 拦截 `90%`）；音画真伪轨与话术风险轨数学绝对隔离（串扰恒为 `0.000`） |
 | **5. 16×16 局部伪造热力图 + 全线零 `ConvInteger`** | 只报分不指部位；Android ARM64 ORT 动态量化崩溃 | 视觉 `v3.5-mid` 零增重（`41.82 MB` FP16）新增 `patch_risk_map [1,16,16]` 真假分离度 **8×**；4 个端侧 ONNX 全员递归 `ConvInteger = 0`，通过 Android 15/16 **16 KB 页面对齐** |
+| **6. SASTE 镜头感知混剪鉴伪 + 离线突发聚合（`v3.5.3`）** | 实拍穿插短 AI 片段被滑窗均值/P75 稀释漏检，或切回实拍后拖尾误报误震 | 双域极速镜头硬切（`0.59 ms`，`F1 96.1%`）+ 硬/软切双模复位 + 悬浮窗**片段真伪时间轴**：实时混剪片段检出 **`0.08% → 100.0%`**（延迟 `0.22` 帧、拖尾 `0.01%`、毛刺抑制 `95.6%`）；离线 12.5% 局部混剪检出 **`0.0% → 98.0%`**（综合 `F1 99.25%`） |
 
 ---
 
@@ -92,6 +94,17 @@
 | **验证集通用 AUC / 干净 AUC / UI 误报 / 视频真误报** | — | **`0.9782`** / **`0.9557`** / **`0.0%`** / **`1.97%`** |
 | **`16×16` 局部伪造热力图（真图 vs 假图 Top-16%）** | 无 | **`0.1013` vs `0.8115`**（8 倍清晰分离） |
 
+### 2.4 `v3.5.1 → v3.5.3` 真机体验与混剪视频核心突破（[真实 ONNX 消融报告](reports/v35_splice_temporal_ablation.json)）
+- **原屏幕上下文语义荧光笔圈词（`v3.5.1–v3.5.2`）**：修复静止聊天/图文页稳帧超时卡死；取消“见词就划”静态词表扫屏，在全屏穿透层逐段落/气泡调用 `v3.5` 文本上下文复核（`~3.5 ms/块`），仅在上下文确认高危的消息内直接用半透明手帐荧光笔圈亮 AI 指认短语，正常文章/科普零误划。
+- **SASTE 镜头感知分段鉴伪 + 离线 Burst-Aware 局部突发聚合（`v3.5.3`）**：针对实拍与 AI 交替穿插的混剪视频，引入双域镜头硬切检测（`16×16` 空间布局 + `48-bin` RGB 直方图，`0.59 ms`、`F1 = 96.11%`）、硬切 0 帧 + 软切 2 帧双模分段复位、视频级混剪账本、悬浮窗**片段真伪时间轴色条**与切回实拍瞬时止震。
+
+| 真实部署 `vision_branch_v35_fp16.onnx` 实测消融（`val` 零泄露） | 旧版基线 (`v3.5.2` Median-EMA / P75) | **`v3.5.3` SASTE / Burst-Aware** |
+| :--- | :---: | :---: |
+| **实时混剪（2,500 条流）· 帧级 F1 / 短 AI 片段检出率** | `0.05%` / `0.08%` | **`95.99%`** / **`100.0%`** |
+| **实时混剪 · 切入响应延迟 / 切回实拍拖尾 FPR / 单帧毛刺抑制** | `3.00` 帧 / `0.33%` / `100%` | **`0.22` 帧**（硬切 `0.04`） / **`0.01%`** / **`95.6%`** |
+| **离线局部混剪（3,000 视频）· 12.5% / 16.7% / 25% 占比检出** | `0.0%` / `0.0%` / `0.0%` | **`98.0%`** / **`97.8%`** / **`99.0%`** |
+| **离线局部混剪 · 综合 F1 / 单帧花屏毛刺误报率** | `38.77%` / `0.0%` | **`99.25%`** / **`0.6%`**（对比 Max `100%` 误报） |
+
 ---
 
 ## 三、系统全景架构（全离线双轨物理隔离 × 感官代偿输出层）
@@ -120,13 +133,13 @@ flowchart LR
 | `v1.0 → v2.1` | 轻量端侧基线与 64ms 优化 | 轻量 CNN（Blind AUC `0.596`） | 频谱轻量流 | 哈希分词基线 | 逐步演进 | `11–42 MB` |
 | `v3.0 → v3.1` | 预训练三模态范式升级 | DINOv2-S + 58 种现代 AI 补盲 | WavLM-6L（盲测 AUC `0.9226` / 未知真人 `0.0%` 误报） | MiniRBT 21k 词表（Blind AUC `0.9898`） | PASS | `144.50 MB` |
 | `v3.2.1-mid-vad` | 反视频捷径 + Silero VAD v5 | 13 张实拍 ROI `0/13` 误报，Blind AUC `0.7445` | 噪声/BGM 误报 `0.0% / 4.2%` | 物理隔离双轨 | PASS | `146.64 MB` |
-| **`v3.5.0-silentlens` ★** | **全面升级为「静鉴」感官代偿体系 + 双模型重训** | **真机后期 `0/10 → 9/10` + 16×16 伪造热力图 + UI 0% 误报** | **沿用 `WavLM-6L` + `Silero VAD v5`（噪声拦截 100% / BGM 90%）** | **抗错字 ASR 召回 `22.7% → 63.6%+` + AI 词级荧光笔 `95.3%` + 无级语义震动** | **PASS (4/4)** | **`146.56 MB`** |
+| **`v3.5.3-silentlens` ★** | **SASTE 镜头感知混剪鉴伪 + 上下文原屏圈词 + 感官代偿** | **真机后期 `9/10` + 16×16 热力图 + SASTE 混剪检出 `100%` + 离线 Burst `F1 99.25%`** | **沿用 `WavLM-6L` + `Silero VAD v5`（噪声拦截 100% / BGM 90%）** | **抗错字 ASR 召回 `63.6%+` + 上下文原屏荧光笔 + 片段时间轴 + 切镜瞬时止震** | **PASS (4/4)** | **`146.56 MB`** |
 
 ---
 
 ## 五、开箱即用：Release APK 下载与端侧开源模型清单
 
-前往 [**GitHub Releases (`v3.5.0-silentlens`)**](https://github.com/sunq67102-dotcom/SilverEye/releases/tag/v3.5.0-silentlens) 即可直接下载已签名的正式版安装包 **`SilentLens-v3.5.0-release.apk`**（内置全套离线鉴伪模型、`PP-OCRv4` 与 `Paraformer-zh-small INT8`，安装后断网开箱即用，无需配置云端 API）。
+前往 [**GitHub Releases (`v3.5.3-silentlens`)**](https://github.com/sunq67102-dotcom/SilverEye/releases/tag/v3.5.3-silentlens) 即可直接下载已签名的正式版安装包 **`SilentLens-v3.5.3-release.apk`**（内置全套离线鉴伪模型、`PP-OCRv4` 与 `Paraformer-zh-small INT8`，安装后断网开箱即用，无需配置云端 API）。
 
 仓库直接内置全部核心端侧 ONNX 模型与标定文件（`android/app/src/main/assets/models/silvereye/`）：
 

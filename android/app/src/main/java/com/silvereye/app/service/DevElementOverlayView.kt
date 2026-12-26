@@ -13,18 +13,20 @@ import android.util.DisplayMetrics
 import android.view.View
 import android.view.WindowManager
 import com.silvereye.app.model.PageElementScore
+import com.silvereye.app.model.ScreenKeywordHighlight
 import kotlin.math.max
 import kotlin.math.min
 
 /**
  * 静鉴（SilentLens）全屏透明触摸穿透视觉高亮层（100% 不拦截点击与滑屏）：
- * - 静鉴普通模式（isJournalMode = true）：轻手帐荧光笔高亮风！仅在画面分支异常时温和照亮可疑图片/区域，
- *   绘制柔和荧光双层发光边 + 轻暖色微高光衬底 + 手帐便签贴纸角标（仅配音异常时绝不画框）；
- * - 研发模式（isJournalMode = false）：精准瞄准框 + 完整角标披露（AI 率 + 融合权重 w）。
+ * - 直接在原手机屏幕上圈画【疑似 AI 图片/视频区域】与【高危风险关键词手帐荧光笔】；
+ * - 静鉴普通模式（isJournalMode = true）：手帐荧光笔涂抹底色 + 波浪荧光下划线 + 暖荧光柔光图片框 + 便签贴纸；
+ * - 研发模式（isJournalMode = false）：精准瞄准框 + 完整角标披露（AI 率 + 融合权重 w）+ 关键词坐标框。
  */
 class DevElementOverlayView(context: Context) : View(context) {
 
     private var boxes: List<PageElementScore> = emptyList()
+    private var keywordHighlights: List<ScreenKeywordHighlight> = emptyList()
     private var thHigh: Float = 0.78f
     private var thWatch: Float = 0.48f
     private var isJournalMode: Boolean = false
@@ -34,6 +36,17 @@ class DevElementOverlayView(context: Context) : View(context) {
     private val drawRect = RectF()
     private val tagRect = RectF()
     private val cornerPath = Path()
+    private val wavePath = Path()
+
+    private val kwFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    private val kwStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        strokeWidth = 2.0f * density
+    }
 
     private val highStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -88,17 +101,20 @@ class DevElementOverlayView(context: Context) : View(context) {
         highThreshold: Float = 0.78f,
         watchThreshold: Float = 0.48f,
         journalMode: Boolean = false,
+        keywords: List<ScreenKeywordHighlight> = keywordHighlights,
     ) {
         isJournalMode = journalMode
         thHigh = max(0.72f, highThreshold)
-        thWatch = watchThreshold.coerceIn(0.45f, 0.55f)
+        thWatch = watchThreshold.coerceIn(0.45f, 0.85f)
         boxes = elements.filter { it.prob >= thWatch }
+        keywordHighlights = keywords
         invalidate()
     }
 
     fun clearBoxes() {
-        if (boxes.isNotEmpty()) {
+        if (boxes.isNotEmpty() || keywordHighlights.isNotEmpty()) {
             boxes = emptyList()
+            keywordHighlights = emptyList()
             invalidate()
         }
     }
@@ -121,7 +137,7 @@ class DevElementOverlayView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (boxes.isEmpty()) return
+        if (boxes.isEmpty() && keywordHighlights.isEmpty()) return
 
         getLocationOnScreen(winLoc)
         val offX = winLoc[0].toFloat()
@@ -134,6 +150,62 @@ class DevElementOverlayView(context: Context) : View(context) {
         val dotGap = 5.5f * density
         val fm = textPaint.fontMetrics
         val tagH = (fm.descent - fm.ascent) + tagPadV * 2f
+
+        // 1. 先在原屏幕文字上方绘制手帐荧光笔圈词（半透明荧光底带 + 波浪荧光下划线 + 首枚手帐风险便签）
+        if (keywordHighlights.isNotEmpty()) {
+            var drewHeaderSticker = false
+            for (kw in keywordHighlights) {
+                val padX = 4f * density
+                val padY = 2.5f * density
+                val l = (kw.normLeft * realW - offX - padX).coerceIn(4f * density, width - 24f * density)
+                val t = (kw.normTop * realH - offY - padY).coerceIn(32f * density, height - 18f * density)
+                val r = (kw.normRight * realW - offX + padX).coerceIn(l + 26f * density, width - 4f * density)
+                val b = (kw.normBottom * realH - offY + padY).coerceIn(t + 16f * density, height - 4f * density)
+                drawRect.set(l, t, r, b)
+
+                // 半透明手帐荧光笔涂抹底色（绝不遮挡底下文字，一眼高亮！）
+                kwFillPaint.color = if (kw.isHighRisk) Color.parseColor("#66FB7185") else Color.parseColor("#75FDE047")
+                canvas.drawRoundRect(drawRect, 7f * density, 7f * density, kwFillPaint)
+
+                // 手帐柔光圆角圈框 + 底部荧光波浪划重点
+                kwStrokePaint.color = if (kw.isHighRisk) Color.parseColor("#D9E11D48") else Color.parseColor("#D9D97706")
+                kwStrokePaint.strokeWidth = 1.6f * density
+                canvas.drawRoundRect(drawRect, 7f * density, 7f * density, kwStrokePaint)
+
+                wavePath.reset()
+                val step = 7f * density
+                val amp = 1.8f * density
+                val baseY = b + 2.2f * density
+                var wx = l + 3f * density
+                var up = true
+                wavePath.moveTo(wx, baseY)
+                while (wx < r - 3f * density) {
+                    val nx = min(wx + step, r - 3f * density)
+                    val mx = (wx + nx) * 0.5f
+                    wavePath.quadTo(mx, if (up) baseY - amp else baseY + amp, nx, baseY)
+                    wx = nx
+                    up = !up
+                }
+                kwStrokePaint.strokeWidth = 2.2f * density
+                canvas.drawPath(wavePath, kwStrokePaint)
+
+                if (!drewHeaderSticker) {
+                    drewHeaderSticker = true
+                    val stickerText = "✎ 高危词：${kw.keyword.take(8)}"
+                    val tw = textPaint.measureText(stickerText)
+                    val sw = tagPadH * 1.8f + tw
+                    val sl = min(max(l, 6f * density), width - sw - 6f * density)
+                    val st = if (t - tagH - 4f * density >= 38f * density) t - tagH - 4f * density else b + 5f * density
+                    tagRect.set(sl, st, sl + sw, st + tagH)
+                    tagBgPaint.color = Color.parseColor("#F5FFF1F4")
+                    tagBorderPaint.color = Color.parseColor("#E11D48")
+                    canvas.drawRoundRect(tagRect, 9f * density, 9f * density, tagBgPaint)
+                    canvas.drawRoundRect(tagRect, 9f * density, 9f * density, tagBorderPaint)
+                    textPaint.color = Color.parseColor("#BE123C")
+                    canvas.drawText(stickerText, sl + tagPadH * 0.9f, st + tagPadV - fm.ascent, textPaint)
+                }
+            }
+        }
 
         for (el in boxes) {
             if (el.prob < thWatch) continue

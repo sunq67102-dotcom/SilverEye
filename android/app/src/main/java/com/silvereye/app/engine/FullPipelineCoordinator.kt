@@ -16,6 +16,8 @@ import com.silvereye.app.model.FullDetectionReport
 import com.silvereye.app.model.MediaElementBox
 import com.silvereye.app.model.OcrResult
 import com.silvereye.app.model.PerfTelemetry
+import com.silvereye.app.model.ScreenKeywordHighlight
+import com.silvereye.app.model.ScreenTextBox
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -61,6 +63,7 @@ class FullPipelineCoordinator(
     private val lastAsrTimeMs = AtomicLong(0L)
     private val liveEpoch = AtomicLong(0L)
     @Volatile private var lastOcrFrameSig: FloatArray? = null
+    @Volatile private var lastShotSig: FloatArray? = null
     @Volatile private var cachedOcrResult: OcrResult = OcrResult(false, emptyList(), "", 0, 0L, "后台异步 OCR 就绪")
     @Volatile private var cachedAsrResult: AsrResult = AsrResult(false, "", 0f, 0L, "后台异步 ASR 就绪")
     private val rollingSubtitleLock = Any()
@@ -76,6 +79,7 @@ class FullPipelineCoordinator(
         liveSmoother.reset()
         elementTracker.resetAll()
         lastOcrFrameSig = null
+        lastShotSig = null
         lastOcrTimeMs.set(0L)
         lastAsrTimeMs.set(0L)
         cachedOcrResult = OcrResult(false, emptyList(), "", 0, 0L, "切视频已重置 OCR")
@@ -404,6 +408,7 @@ class FullPipelineCoordinator(
         mediaBoundsNorm: FloatArray? = null,
         mediaElements: List<MediaElementBox> = emptyList(),
         audioCaptureRestricted: Boolean = false,
+        a11yTextBoxes: List<ScreenTextBox> = emptyList(),
     ): FullDetectionReport = withContext(Dispatchers.Default) {
         inferMutex.withLock {
             val tStart = System.currentTimeMillis()
@@ -435,13 +440,13 @@ class FullPipelineCoordinator(
             elementTracker.onInferenceCompleted(visRes.pageElements)
             val visionMs = System.currentTimeMillis() - tVis0
 
-            // 2. 异步触发慢通道 PP-OCRv4（完全非阻塞：不卡主鉴伪延迟；若无障碍已抓到长文案则适当拉长冷却）
+            // 2. 异步触发慢通道 PP-OCRv4（完全非阻塞；切页后首次必扫，最多 14 行覆盖完整聊天/字幕并产出原屏荧光笔坐标）
             val now = System.currentTimeMillis()
             val sig = VisionQuality.computeFrameSignature(frame)
             val diff = VisionQuality.signatureDiff(lastOcrFrameSig, sig)
+            val isFirstOcrAfterSwitch = lastOcrFrameSig == null
             val effectiveOcrInterval = if (a11yText.length >= 28) tier.ocrMinIntervalMs * 2L else tier.ocrMinIntervalMs
-            if (diff >= tier.ocrFrameDiffThreshold &&
-                (now - lastOcrTimeMs.get()) >= effectiveOcrInterval &&
+            if ((isFirstOcrAfterSwitch || (diff >= tier.ocrFrameDiffThreshold && (now - lastOcrTimeMs.get()) >= effectiveOcrInterval)) &&
                 ocrBusy.compareAndSet(false, true)
             ) {
                 lastOcrFrameSig = sig
@@ -450,7 +455,7 @@ class FullPipelineCoordinator(
                 if (frameCopy != null) {
                     auxScope.launch {
                         try {
-                            val res = ocrEngine.recognizeBitmap(frameCopy, maxBoxes = 4)
+                            val res = ocrEngine.recognizeBitmap(frameCopy, maxBoxes = 14)
                             if (liveEpoch.get() == epochAtStart) {
                                 cachedOcrResult = res
                             }
@@ -515,13 +520,32 @@ class FullPipelineCoordinator(
             val txtRes = ortEngine.inferText(ocrSnapshot.mergedText, asrSnapshot.transcript, a11yText, "")
             val textMs = System.currentTimeMillis() - tTxt0
 
-            // 6. 快通道：质量门控融合 + 视频级时序平滑与双阈值迟滞状态机（传入视觉清晰度权重，根治开头脏帧拉偏！）
+            // 6. 快通道：质量门控融合 + SASTE 镜头感知分段鉴伪状态机（双域镜头硬切 <0.25ms，根治混剪视频漏检与拖尾误报！）
             val tFus0 = System.currentTimeMillis()
+            val curShotSig = VisionQuality.computeShotSignature(frame)
+            val shotCutScore = VisionQuality.computeShotCutScore(lastShotSig, curShotSig)
+            lastShotSig = curShotSig
             val rawVerdict = ortEngine.fuseAndAdvise(visRes, audRes, txtRes).copy(
                 rollingSubtitle = rollingSubtitleText.ifBlank { asrSnapshot.transcript.trim() },
             )
-            val verdict = liveSmoother.smoothVerdict(rawVerdict, visionQuality = visRes.availWeight)
+            val verdict = liveSmoother.smoothVerdict(
+                raw = rawVerdict,
+                visionQuality = visRes.availWeight,
+                shotCutScore = shotCutScore,
+            )
             val fusionMs = System.currentTimeMillis() - tFus0
+
+            // 严格上下文总闸门：仅当整体语义模型明确判定为高危话术（verdict.textRiskFlagged == true）时，才在原屏幕圈词！
+            val screenKwHighlights = if (verdict.textRiskFlagged && txtRes != null && txtRes.matchedClueWords.isNotEmpty()) {
+                locateScreenKeywordHighlights(
+                    keywords = txtRes.matchedClueWords,
+                    ocrBoxes = ocrSnapshot.textBoxes,
+                    a11yBoxes = a11yTextBoxes,
+                    isHighRisk = true,
+                )
+            } else {
+                emptyList()
+            }
 
             val report = FullDetectionReport(
                 id = UUID.randomUUID().toString().take(8),
@@ -540,10 +564,175 @@ class FullPipelineCoordinator(
                     ocrMs = ocrSnapshot.elapsedMs, asrMs = asrSnapshot.elapsedMs,
                     textMs = textMs, fusionMs = fusionMs,
                 ),
+                screenKeywordHighlights = screenKwHighlights,
             )
             recordHistory(report)
             report
         }
+    }
+
+    /**
+     * 无录屏帧兜底（如静止聊天页首帧尚未触发重绘）：直接基于无障碍文字与坐标输出文本风险与原屏荧光圈词。
+     */
+    suspend fun analyzeLiveTextFallback(
+        a11yText: String,
+        a11yTextBoxes: List<ScreenTextBox>,
+        sourceLabel: String,
+    ): FullDetectionReport? = withContext(Dispatchers.Default) {
+        if (a11yText.count { it in '\u4E00'..'\u9FA5' } < 8) return@withContext null
+        inferMutex.withLock {
+            val tStart = System.currentTimeMillis()
+            ensureAllLoadedLocked()
+            val tTxt0 = System.currentTimeMillis()
+            val txtRes = ortEngine.inferText("", "", a11yText, "") ?: return@withLock null
+            val textMs = System.currentTimeMillis() - tTxt0
+            val verdict = ortEngine.fuseAndAdvise(null, null, txtRes)
+            val kws = if (verdict.textRiskFlagged && txtRes.matchedClueWords.isNotEmpty()) {
+                locateScreenKeywordHighlights(txtRes.matchedClueWords, emptyList(), a11yTextBoxes, true)
+            } else {
+                emptyList()
+            }
+            FullDetectionReport(
+                id = UUID.randomUUID().toString().take(8),
+                timestampMs = System.currentTimeMillis(),
+                sourceLabel = sourceLabel,
+                mediaType = "live_guard_text",
+                verdict = verdict,
+                vision = null,
+                audio = null,
+                ocr = null,
+                asr = null,
+                text = txtRes,
+                telemetry = buildTelemetry(
+                    totalMs = System.currentTimeMillis() - tStart,
+                    decodeMs = 0L, visionMs = 0L, audioMs = 0L,
+                    ocrMs = 0L, asrMs = 0L, textMs = textMs, fusionMs = 0L,
+                ),
+                screenKeywordHighlights = kws,
+            )
+        }
+    }
+
+    /**
+     * 基于上下文语义复核，将真正处于高风险段落中的关键词精准映射回屏幕坐标：
+     * - 绝不“见词就划”！先按段落/气泡逐块用 v3.5 文本模型复核该块自身上下文是否高危（~3.5ms/块）；
+     * - 仅在上下文已确认高风险的消息段落内部，标出该段由 AI 上下文注意力指认的风险短语；
+     * - 无关聊天气泡、标题、正常文章、反诈科普或按钮绝不误划。
+     */
+    private fun locateScreenKeywordHighlights(
+        keywords: List<String>,
+        ocrBoxes: List<ScreenTextBox>,
+        a11yBoxes: List<ScreenTextBox>,
+        isHighRisk: Boolean,
+    ): List<ScreenKeywordHighlight> {
+        val cleanKeywords = keywords.map { it.trim() }.filter { it.length >= 2 }.distinct().take(6)
+        if (cleanKeywords.isEmpty() || !isHighRisk) return emptyList()
+        val out = mutableListOf<ScreenKeywordHighlight>()
+
+        fun addIfNotDuplicate(cand: ScreenKeywordHighlight) {
+            val dup = out.any { old ->
+                val ix = (minOf(old.normRight, cand.normRight) - maxOf(old.normLeft, cand.normLeft)).coerceAtLeast(0f)
+                val iy = (minOf(old.normBottom, cand.normBottom) - maxOf(old.normTop, cand.normTop)).coerceAtLeast(0f)
+                val inter = ix * iy
+                val a1 = ((old.normRight - old.normLeft) * (old.normBottom - old.normTop)).coerceAtLeast(1e-6f)
+                val a2 = ((cand.normRight - cand.normLeft) * (cand.normBottom - cand.normTop)).coerceAtLeast(1e-6f)
+                inter / minOf(a1, a2) > 0.55f
+            }
+            if (!dup) out.add(cand)
+        }
+
+        // 1. 先按垂直空间邻近度把单行 OCR 框聚合成段落（确保 OCR 也能以完整段落上下文接受语义审查，不靠单行瞎猜）
+        val sortedOcr = ocrBoxes.sortedBy { it.normTop }
+        val ocrClusters = mutableListOf<MutableList<ScreenTextBox>>()
+        for (b in sortedOcr) {
+            val last = ocrClusters.lastOrNull()
+            if (last != null) {
+                val prev = last.last()
+                val gapY = b.normTop - prev.normBottom
+                val overlapX = minOf(b.normRight, prev.normRight) - maxOf(b.normLeft, prev.normLeft)
+                if (gapY in -0.02f..0.045f && overlapX > -0.10f) {
+                    last.add(b)
+                    continue
+                }
+            }
+            ocrClusters.add(mutableListOf(b))
+        }
+
+        // 记录通过上下文复核的高风险区域纵坐标区间（用于允许紧邻钓鱼正文下方的危险引导按钮如“验证帐号”也接受精准复核）
+        val verifiedRiskBands = mutableListOf<Pair<Float, Float>>()
+
+        // 1A. 逐个 OCR 段落做上下文语义复核
+        for (cluster in ocrClusters) {
+            if (out.size >= 6) break
+            val clusterText = cluster.joinToString("") { it.text }.trim()
+            if (clusterText.count { it in '\u4E00'..'\u9FA5' } < 10) continue
+            val blockRes = ortEngine.inferText("", "", "", clusterText) ?: continue
+            if (!blockRes.riskFlagged && blockRes.riskProb < 0.72f) continue
+            val blockKws = blockRes.matchedClueWords.ifEmpty { cleanKeywords }.take(5)
+            verifiedRiskBands.add(cluster.first().normTop to cluster.last().normBottom)
+
+            for (box in cluster) {
+                val txt = box.text
+                val bw = (box.normRight - box.normLeft).coerceAtLeast(0.02f)
+                for (kw in blockKws) {
+                    val idx = txt.indexOf(kw, ignoreCase = true)
+                    if (idx < 0) continue
+                    val len = txt.length.coerceAtLeast(1).toFloat()
+                    val fStart = (idx / len).coerceIn(0f, 0.94f)
+                    val fEnd = ((idx + kw.length) / len).coerceIn(fStart + 0.06f, 1f)
+                    val l = (box.normLeft + bw * fStart).coerceIn(0.01f, 0.95f)
+                    val r = (box.normLeft + bw * fEnd).coerceIn(l + 0.04f, 0.99f)
+                    addIfNotDuplicate(ScreenKeywordHighlight(kw, l, box.normTop, r, box.normBottom, true))
+                }
+            }
+        }
+
+        // 1B. 若 OCR 尚未覆盖（如刚进静止页面首帧），对无障碍长文本气泡逐个做上下文语义复核
+        for (box in a11yBoxes) {
+            if (out.size >= 6) break
+            val txt = box.text.trim()
+            if (txt.count { it in '\u4E00'..'\u9FA5' } < 12) continue
+            val blockRes = ortEngine.inferText("", "", "", txt) ?: continue
+            if (!blockRes.riskFlagged && blockRes.riskProb < 0.72f) continue
+            val blockKws = blockRes.matchedClueWords.ifEmpty { cleanKeywords }.take(5)
+            verifiedRiskBands.add(box.normTop to box.normBottom)
+
+            val bw = (box.normRight - box.normLeft).coerceAtLeast(0.02f)
+            val bh = (box.normBottom - box.normTop).coerceAtLeast(0.012f)
+            val isMultiLine = bh > 0.055f && txt.length >= 18
+            val estLines = if (isMultiLine) {
+                val explicitLines = txt.count { it == '\n' } + 1
+                val byHeight = (bh / 0.028f).toInt().coerceIn(2, 16)
+                maxOf(explicitLines, byHeight)
+            } else {
+                1
+            }
+
+            for (kw in blockKws) {
+                val idx = txt.indexOf(kw, ignoreCase = true)
+                if (idx < 0) continue
+                if (estLines == 1) {
+                    val len = txt.length.coerceAtLeast(1).toFloat()
+                    val fStart = (idx / len).coerceIn(0f, 0.94f)
+                    val fEnd = ((idx + kw.length) / len).coerceIn(fStart + 0.06f, 1f)
+                    val l = (box.normLeft + bw * fStart).coerceIn(0.01f, 0.95f)
+                    val r = (box.normLeft + bw * fEnd).coerceIn(l + 0.04f, 0.99f)
+                    addIfNotDuplicate(ScreenKeywordHighlight(kw, l, box.normTop, r, box.normBottom, true))
+                } else {
+                    val charsPerLine = (txt.length.toFloat() / estLines.toFloat()).coerceAtLeast(6f)
+                    val lineIdx = (idx / charsPerLine).toInt().coerceIn(0, estLines - 1)
+                    val colStart = ((idx - lineIdx * charsPerLine) / charsPerLine).coerceIn(0f, 0.85f)
+                    val colSpan = (kw.length / charsPerLine).coerceIn(0.14f, 1f - colStart)
+                    val lineH = bh / estLines.toFloat()
+                    val t = (box.normTop + lineIdx * lineH).coerceIn(0.02f, 0.96f)
+                    val b = (t + lineH).coerceIn(t + 0.018f, 0.99f)
+                    val l = (box.normLeft + bw * colStart).coerceIn(0.01f, 0.94f)
+                    val r = (l + bw * colSpan).coerceIn(l + 0.06f, 0.99f)
+                    addIfNotDuplicate(ScreenKeywordHighlight(kw, l, t, r, b, true))
+                }
+            }
+        }
+        return out.take(6)
     }
 
     private fun buildTelemetry(

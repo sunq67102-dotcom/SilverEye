@@ -116,6 +116,7 @@ class FloatingGuardService : Service() {
 
     private lateinit var hapticManager: HapticAlertManager
     private var lastHapticVideoKey: Long = -1L
+    private var lastHapticShotId: Int = -1
     private var lastHapticScore: Float = 0f
     private var lastHapticWasHigh: Boolean = false
 
@@ -473,14 +474,13 @@ class FloatingGuardService : Service() {
     @Volatile private var settleUntilMs: Long = 0L
     @Volatile private var videoSwitchedAtMs: Long = 0L
 
-    /** 切视频或待机时立刻清空上一帧缓存，防止旧视频残留截图串台成为新视频第 1 帧。 */
+    /** 切视频或待机时清空上一帧软件缓存，保留 ImageReader 最新表面帧以防静止页永久无帧可取。 */
     private fun clearLastFrameCache() {
         synchronized(imageReaderLock) {
             val prev = lastFrameCopy
             lastFrameCopy = null
             lastFrameAtMs = 0L
             if (prev != null && !prev.isRecycled) prev.recycle()
-            runCatching { imageReader?.acquireLatestImage()?.close() }
         }
     }
 
@@ -692,7 +692,7 @@ class FloatingGuardService : Service() {
                     continue
                 }
 
-                val bmp = acquireLatestScreenBitmap(allowReuseMs = 150L)
+                val bmp = acquireLatestScreenBitmap(allowReuseMs = 8000L)
                 if (bmp != null) {
                     // 2. 仅在单视频全屏模式且未开无障碍时，通过画面巨变兜底感知切视频（多图列表滚动绝不误清红框！）
                     val sig = VisionQuality.computeFrameSignature(bmp)
@@ -746,6 +746,7 @@ class FloatingGuardService : Service() {
                             mediaBoundsNorm = a11y.primaryMediaBoundsNorm,
                             mediaElements = a11y.mediaElements,
                             audioCaptureRestricted = audioCaptureRestricted,
+                            a11yTextBoxes = a11y.textBoxes,
                         )
                     }.onFailure { e ->
                         Log.e(TAG, "analyzeLiveSnapshot failed", e)
@@ -753,45 +754,75 @@ class FloatingGuardService : Service() {
                     bmp.recycle()
 
                     if (report != null) {
-                        _latestLiveReport.value = report
-                        withContext(Dispatchers.Main) {
-                            renderOverlayForState(report, isDev)
-
-                            // 静鉴模式核心触觉代偿：50%~100% 无级振幅 + 复杂固定语义节奏 + 高危“强震2秒→停顿→未划走再提醒一次”
-                            val presentation = SensoryCompensationFormatter.format(report)
-                            val semantic = presentation.hapticSemantic
-                            if (!isDev && settings.hapticAlertEnabled && semantic != null && presentation.hapticScore >= 0.50f) {
-                                val isNewVideo = lastHapticVideoKey != currentVideoKey
-                                val escalatedToHigh = presentation.isHighRisk && !lastHapticWasHigh
-                                val jumpedStronger = (presentation.hapticScore - lastHapticScore) >= 0.14f
-                                val shouldVibrate = isNewVideo || escalatedToHigh || (!settings.alertOncePerVideo && jumpedStronger)
-                                if (shouldVibrate) {
-                                    lastHapticVideoKey = currentVideoKey
-                                    lastHapticScore = presentation.hapticScore
-                                    lastHapticWasHigh = presentation.isHighRisk
-                                    hapticManager.triggerContinuousAlert(
-                                        score = presentation.hapticScore,
-                                        semantic = semantic,
-                                        highRiskRepeatEnabled = settings.hapticHighRiskRepeat,
-                                        isHigh = presentation.isHighRisk,
-                                    )
-                                }
-                            }
-
-                            // 检出高风险时：可按需自动展开手帐细节卡；语音外放默认关闭（仅用户显式开启时朗读）
-                            val isHighOrFraud = report.verdict.level == VerdictLevel.HIGH || report.verdict.textRiskFlagged
-                            if (!isDev && isHighOrFraud && (!settings.alertOncePerVideo || lastAlertVideoKey != currentVideoKey)) {
-                                lastAlertVideoKey = currentVideoKey
-                                if (settings.ttsAutoReadHighRisk) {
-                                    speakText(presentation.mainTitle, "se_alert")
-                                }
-                            }
-                        }
+                        publishLiveReport(report, settings, isDev)
+                    }
+                } else if (a11y.extractedScreenText.length >= 12 && (System.currentTimeMillis() - videoSwitchedAtMs) >= 850L) {
+                    // 静止聊天/文字页无新视频帧时的即时兜底：直接依据无障碍文字与坐标输出结论并在原屏荧光笔圈词！
+                    val textFallback = runCatching {
+                        app.coordinator.analyzeLiveTextFallback(
+                            a11yText = a11y.extractedScreenText,
+                            a11yTextBoxes = a11y.textBoxes,
+                            sourceLabel = "跨应用静鉴 · ${a11y.foregroundAppLabel}",
+                        )
+                    }.getOrNull()
+                    if (textFallback != null) {
+                        publishLiveReport(textFallback, settings, isDev)
                     }
                 }
 
                 val intervalMs = (1000f / tier.sampleFps).toLong().coerceIn(200L, 1200L) + tier.cooldownMs
                 delay(intervalMs)
+            }
+        }
+    }
+
+    private suspend fun publishLiveReport(
+        report: FullDetectionReport,
+        settings: com.silvereye.app.config.SettingsState,
+        isDev: Boolean,
+    ) {
+        _latestLiveReport.value = report
+        withContext(Dispatchers.Main) {
+            renderOverlayForState(report, isDev)
+
+            // 静鉴模式核心触觉代偿：50%~100% 无级振幅 + 镜头分段同步（切回实拍瞬时止震，切入新 AI 镜头即刻预警！）
+            val presentation = SensoryCompensationFormatter.format(report)
+            val semantic = presentation.hapticSemantic
+            val curShotId = report.verdict.spliceSummary?.currentShotId ?: 1
+            if (!isDev && settings.hapticAlertEnabled && semantic != null && presentation.hapticScore >= 0.50f) {
+                val isNewVideo = lastHapticVideoKey != currentVideoKey
+                val isNewShot = lastHapticShotId != curShotId
+                val escalatedToHigh = presentation.isHighRisk && !lastHapticWasHigh
+                val jumpedStronger = (presentation.hapticScore - lastHapticScore) >= 0.14f
+                val shouldVibrate = isNewVideo || isNewShot || escalatedToHigh || (!settings.alertOncePerVideo && jumpedStronger)
+                if (shouldVibrate) {
+                    lastHapticVideoKey = currentVideoKey
+                    lastHapticShotId = curShotId
+                    lastHapticScore = presentation.hapticScore
+                    lastHapticWasHigh = presentation.isHighRisk
+                    hapticManager.triggerContinuousAlert(
+                        score = presentation.hapticScore,
+                        semantic = semantic,
+                        highRiskRepeatEnabled = settings.hapticHighRiskRepeat,
+                        isHigh = presentation.isHighRisk,
+                    )
+                }
+            } else if (!isDev && (semantic == null || presentation.hapticScore < 0.50f)) {
+                // 混剪视频切回实拍安全镜头时立刻止震并复位，杜绝拖尾震动误导听障用户！
+                if (lastHapticWasHigh || lastHapticScore >= 0.50f) {
+                    hapticManager.cancel()
+                    lastHapticWasHigh = false
+                    lastHapticScore = 0f
+                }
+            }
+
+            // 检出高风险时：语音外放默认关闭（仅用户显式开启时朗读）
+            val isHighOrFraud = report.verdict.level == VerdictLevel.HIGH || report.verdict.textRiskFlagged
+            if (!isDev && isHighOrFraud && (!settings.alertOncePerVideo || lastAlertVideoKey != currentVideoKey)) {
+                lastAlertVideoKey = currentVideoKey
+                if (settings.ttsAutoReadHighRisk) {
+                    speakText(presentation.mainTitle, "se_alert")
+                }
             }
         }
     }
@@ -830,8 +861,17 @@ class FloatingGuardService : Service() {
         val pa = v.audioProbGated
 
         val settings = (application as SilverEyeApplication).settingsRepo.state.value
-        val isWarmup = v.level == VerdictLevel.INSUFFICIENT && pv == null && pa == null
+        val isWarmup = v.level == VerdictLevel.INSUFFICIENT &&
+            pv == null &&
+            pa == null &&
+            !v.textRiskFlagged &&
+            v.headline.contains("采样稳帧")
         val allElems = report.vision?.pageElements.orEmpty()
+        val screenKws = if (!isWarmup && (isDev || settings.journalVisualHighlight)) {
+            report.screenKeywordHighlights
+        } else {
+            emptyList()
+        }
         if (isDev) {
             val allowDrawBoxes = !isWarmup && (allElems.size >= 2 || (pv != null && pv >= v.visionWatchThreshold && v.level != VerdictLevel.LOW))
             val alertElems = if (allowDrawBoxes) {
@@ -839,10 +879,10 @@ class FloatingGuardService : Service() {
                     if (allElems.size == 1 && pv != null) e.copy(prob = pv) else e
                 }.filter { it.prob >= v.visionWatchThreshold }
             } else emptyList()
-            devOverlayView?.updateBoxes(alertElems, v.visionThreshold, v.visionWatchThreshold, journalMode = false)
-            devOverlayView?.visibility = if (alertElems.isNotEmpty()) View.VISIBLE else View.GONE
+            devOverlayView?.updateBoxes(alertElems, v.visionThreshold, v.visionWatchThreshold, journalMode = false, keywords = screenKws)
+            devOverlayView?.visibility = if (alertElems.isNotEmpty() || screenKws.isNotEmpty()) View.VISIBLE else View.GONE
         } else {
-            // 静鉴普通模式：仅在“画面分支异常”且开启手帐高亮时柔和框出可疑画面；仅配音异常时保持屏幕洁净绝不画框
+            // 静鉴普通模式：直接在原屏幕上圈画【疑似 AI 图片/视频】与【手帐荧光笔高危关键词】；仅配音异常时绝不乱框图片
             val presentation = SensoryCompensationFormatter.format(report)
             val allowJournalBox = !isWarmup && settings.journalVisualHighlight && presentation.shouldHighlightVisionOnScreen
             val alertElems = if (allowJournalBox) {
@@ -850,8 +890,8 @@ class FloatingGuardService : Service() {
                     if (allElems.size == 1 && pv != null) e.copy(prob = pv) else e
                 }.filter { it.prob >= v.visionWatchThreshold }
             } else emptyList()
-            devOverlayView?.updateBoxes(alertElems, v.visionThreshold, v.visionWatchThreshold, journalMode = true)
-            devOverlayView?.visibility = if (alertElems.isNotEmpty()) View.VISIBLE else View.GONE
+            devOverlayView?.updateBoxes(alertElems, v.visionThreshold, v.visionWatchThreshold, journalMode = true, keywords = screenKws)
+            devOverlayView?.visibility = if (alertElems.isNotEmpty() || screenKws.isNotEmpty()) View.VISIBLE else View.GONE
         }
 
         overlayUiState.value = overlayUiState.value.copy(
