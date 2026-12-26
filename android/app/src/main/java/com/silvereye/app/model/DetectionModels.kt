@@ -49,6 +49,8 @@ data class PageElementScore(
     val stableKey: String = "",
     val dHash: Long = 0L,
     val availWeight: Float = 1f,
+    /** v3.5-mid 16×16 空间局部伪造概率热力图（256 维，0..1，行优先），供原屏手帐局部光晕与研发热力云图渲染 */
+    val patchRiskMap: FloatArray? = null,
 )
 
 data class VisionResult(

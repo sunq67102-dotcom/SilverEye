@@ -413,4 +413,22 @@ class SilentLensUnitTest {
         val resGlitch = SilverEyeOrtEngine.aggregateSegmentLogits(singleGlitch)
         assertTrue("孤立单帧毛刺不应被误判为高危（aggLogit < 0.6）", resGlitch.aggLogit < 0.6f)
     }
+
+    @Test
+    fun testPatchHeatmapExtractionAndPeakLocalization() {
+        // 构造模拟 [1][16][16] 原始 logits：背景为 -4.0（实拍），中心 (6..9, 6..9) 换脸区域为 +3.5（高危）
+        val grid = Array(16) { r ->
+            FloatArray(16) { c ->
+                if (r in 6..9 && c in 6..9) 3.5f else -4.0f
+            }
+        }
+        val batch = arrayOf(grid)
+        val map = SilverEyeOrtEngine.parsePatchRiskMap16x16(batch)
+        assertTrue("应正确解析 256 维 16x16 热力图", map != null && map.size == 256)
+        val m = map!!
+        assertTrue("中心伪造热点概率应 > 0.95", m[7 * 16 + 7] > 0.95f)
+        assertTrue("背景实拍区域概率应 < 0.05", m[0] < 0.05f)
+        val highCount = m.count { it >= 0.80f }
+        assertEquals("应精确锁定 4x4=16 个热点网格", 16, highCount)
+    }
 }

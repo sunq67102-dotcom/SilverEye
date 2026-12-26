@@ -1,11 +1,13 @@
 package com.silvereye.app.service
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Build
@@ -34,9 +36,20 @@ class DevElementOverlayView(context: Context) : View(context) {
     private val density = context.resources.displayMetrics.density
     private val winLoc = IntArray(2)
     private val drawRect = RectF()
+    private val hotspotRect = RectF()
     private val tagRect = RectF()
     private val cornerPath = Path()
     private val wavePath = Path()
+    private val heatmapSrcRect = Rect(0, 0, 16, 16)
+    private val heatmapBitmap: Bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+    private val heatmapPixels = IntArray(256)
+    private val heatmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val hotspotRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2.0f * density
+        strokeCap = Paint.Cap.ROUND
+        pathEffect = DashPathEffect(floatArrayOf(6f * density, 4f * density), 0f)
+    }
 
     private val kwFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -224,8 +237,11 @@ class DevElementOverlayView(context: Context) : View(context) {
                 val coreColor = if (isHigh) Color.parseColor("#E6E11D48") else Color.parseColor("#E6D97706")
 
                 fillPaint.color = if (isHigh) Color.parseColor("#FFF1F2") else Color.parseColor("#FEFCE8")
-                fillPaint.alpha = if (isHigh) 28 else 22
+                fillPaint.alpha = if (isHigh) 24 else 18
                 canvas.drawRoundRect(drawRect, radius, radius, fillPaint)
+
+                // v3.5.4：叠加 16×16 局部伪造热力荧光光晕（平滑双线性插值 + 局部热点柔光虚线圈，直指疑似造假部位）
+                val hmPeak = drawPatchHeatmapIfAvailable(canvas, drawRect, el.patchRiskMap, journal = true, isHigh = isHigh)
 
                 journalOuterGlowPaint.color = glowColor
                 canvas.drawRoundRect(drawRect, radius, radius, journalOuterGlowPaint)
@@ -234,7 +250,11 @@ class DevElementOverlayView(context: Context) : View(context) {
                 canvas.drawRoundRect(drawRect, radius, radius, journalCoreStrokePaint)
 
                 // 手帐风暖白便签角标
-                val labelText = if (isHigh) "✦ 此处疑似 AI 画面 $pct%" else "✦ 画面存疑 $pct% · 请核实"
+                val labelText = when {
+                    isHigh && hmPeak >= 0.60f -> "✦ 局部疑似 AI 伪造 $pct%"
+                    isHigh -> "✦ 此处疑似 AI 画面 $pct%"
+                    else -> "✦ 画面存疑 $pct% · 请核实"
+                }
                 val textW = textPaint.measureText(labelText)
                 val tagW = tagPadH * 2f + textW
                 val tagL = min(max(l, 8f * density), width - tagW - 8f * density)
@@ -260,8 +280,12 @@ class DevElementOverlayView(context: Context) : View(context) {
                 val accentColor = if (isHigh) Color.parseColor("#E11D48") else Color.parseColor("#007AFF")
 
                 fillPaint.color = accentColor
-                fillPaint.alpha = if (isHigh) 18 else 12
+                fillPaint.alpha = if (isHigh) 14 else 10
                 canvas.drawRoundRect(drawRect, radius, radius, fillPaint)
+
+                // 研发模式：叠加 16×16 完整蓝-黄-红局部伪造热力云图
+                val hmPeak = drawPatchHeatmapIfAvailable(canvas, drawRect, el.patchRiskMap, journal = false, isHigh = isHigh)
+
                 canvas.drawRoundRect(drawRect, radius, radius, if (isHigh) highStrokePaint else watchStrokePaint)
 
                 val arm = min(18f * density, min(drawRect.width(), drawRect.height()) * 0.22f)
@@ -276,7 +300,8 @@ class DevElementOverlayView(context: Context) : View(context) {
                 drawCornerBracket(canvas, l, b, l + arm, b, l, b - arm, cr, 90f, 90f)
 
                 val wStr = "%.2f".format(el.weight)
-                val labelText = if (isHigh) "AI $pct% · w=$wStr" else "观察 $pct% · w=$wStr"
+                val hmStr = if (hmPeak > 0f) " · hm=${(hmPeak * 100f).toInt()}%" else ""
+                val labelText = if (isHigh) "AI $pct% · w=$wStr$hmStr" else "观察 $pct% · w=$wStr$hmStr"
                 val textW = textPaint.measureText(labelText)
                 val tagW = tagPadH * 2f + dotR * 2f + dotGap + textW
                 val tagL = min(max(l, 6f * density), width - tagW - 6f * density)
@@ -328,5 +353,103 @@ class DevElementOverlayView(context: Context) : View(context) {
         cornerPath.arcTo(arcL, arcT, arcL + 2f * r, arcT + 2f * r, startAngle, sweepAngle, false)
         cornerPath.lineTo(vx, vy)
         canvas.drawPath(cornerPath, cornerPaint)
+    }
+
+    /**
+     * 端侧 GPU 双线性平滑渲染 16×16 局部伪造热力图（< 0.1ms）：
+     * - 静鉴手帐模式：仅柔和点亮最可疑局部热点（暖玫红/琥珀荧光水彩光晕）并圈出局部热点区，绝不糊满整屏；
+     * - 研发模式：完整呈现 16×16 空间伪造热力云图（透明→科技蓝→琥珀→深红），直观展示模型空间注意力依据。
+     * @return 该热力图的最高局部伪造概率（无有效热力图返回 0f）
+     */
+    private fun drawPatchHeatmapIfAvailable(
+        canvas: Canvas,
+        rect: RectF,
+        patchMap: FloatArray?,
+        journal: Boolean,
+        isHigh: Boolean,
+    ): Float {
+        if (patchMap == null || patchMap.size != 256) return 0f
+        var maxVal = 0f
+        for (v in patchMap) if (v > maxVal) maxVal = v
+        if (maxVal < 0.35f) return maxVal
+
+        var minC = 16
+        var maxC = -1
+        var minR = 16
+        var maxR = -1
+        val focusTh = max(0.55f, maxVal * 0.68f)
+
+        for (i in 0 until 256) {
+            val v = patchMap[i].coerceIn(0f, 1f)
+            val r = i / 16
+            val c = i % 16
+            if (v >= focusTh) {
+                if (c < minC) minC = c
+                if (c > maxC) maxC = c
+                if (r < minR) minR = r
+                if (r > maxR) maxR = r
+            }
+            heatmapPixels[i] = if (journal) {
+                if (v < 0.45f) {
+                    Color.TRANSPARENT
+                } else {
+                    val norm = ((v - 0.45f) / 0.55f).coerceIn(0f, 1f)
+                    val alpha = (norm * norm * (if (isHigh) 102f else 78f)).toInt().coerceIn(0, 110)
+                    if (isHigh) {
+                        Color.argb(alpha, 244, 63, 94) // 手帐荧光玫瑰红
+                    } else {
+                        Color.argb(alpha, 245, 158, 11) // 手帐荧光琥珀黄
+                    }
+                }
+            } else {
+                if (v < 0.32f) {
+                    Color.TRANSPARENT
+                } else {
+                    val norm = ((v - 0.32f) / 0.68f).coerceIn(0f, 1f)
+                    val alpha = (norm * 124f).toInt().coerceIn(0, 128)
+                    val red: Int
+                    val green: Int
+                    val blue: Int
+                    if (norm < 0.5f) {
+                        val t = norm * 2f
+                        red = (54 + t * (245 - 54)).toInt()
+                        green = (155 + t * (190 - 155)).toInt()
+                        blue = (255 * (1f - t)).toInt()
+                    } else {
+                        val t = (norm - 0.5f) * 2f
+                        red = (245 + t * (225 - 245)).toInt()
+                        green = (190 * (1f - t)).toInt()
+                        blue = (t * 72).toInt()
+                    }
+                    Color.argb(alpha, red.coerceIn(0, 255), green.coerceIn(0, 255), blue.coerceIn(0, 255))
+                }
+            }
+        }
+
+        heatmapBitmap.setPixels(heatmapPixels, 0, 16, 0, 0, 16, 16)
+        canvas.save()
+        val clipPath = Path().apply {
+            val rCorner = if (journal) 18f * density else 14f * density
+            addRoundRect(rect, rCorner, rCorner, Path.Direction.CW)
+        }
+        canvas.clipPath(clipPath)
+        canvas.drawBitmap(heatmapBitmap, heatmapSrcRect, rect, heatmapPaint)
+
+        // 若存在清晰局部热点（覆盖面积 < 75% 全图，确实是局部伪造如换脸/口型），加一圈柔和荧光虚线精准指明部位
+        if (maxC >= minC && maxR >= minR) {
+            val spanW = (maxC - minC + 1) / 16f
+            val spanH = (maxR - minR + 1) / 16f
+            if (spanW * spanH in 0.02f..0.72f) {
+                val hl = rect.left + rect.width() * (minC / 16f)
+                val ht = rect.top + rect.height() * (minR / 16f)
+                val hr = rect.left + rect.width() * ((maxC + 1) / 16f)
+                val hb = rect.top + rect.height() * ((maxR + 1) / 16f)
+                hotspotRect.set(hl, ht, hr, hb)
+                hotspotRingPaint.color = if (isHigh) Color.parseColor("#E6E11D48") else Color.parseColor("#E6D97706")
+                canvas.drawRoundRect(hotspotRect, 10f * density, 10f * density, hotspotRingPaint)
+            }
+        }
+        canvas.restore()
+        return maxVal
     }
 }

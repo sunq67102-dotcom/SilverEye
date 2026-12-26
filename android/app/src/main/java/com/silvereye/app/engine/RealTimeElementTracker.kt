@@ -25,6 +25,7 @@ class RealTimeElementTracker(
         val logit: Float,
         val availWeight: Float,
         val updatedAtMs: Long,
+        val patchRiskMap: FloatArray? = null,
     )
 
     private val lock = Any()
@@ -72,7 +73,7 @@ class RealTimeElementTracker(
             for (el in scored) {
                 if (el.dHash != 0L) {
                     scoreCache.removeAll { VisionQuality.hammingDistance(it.dHash, el.dHash) <= 4 }
-                    scoreCache.addLast(CachedScore(el.dHash, el.prob, el.logit, el.availWeight, now))
+                    scoreCache.addLast(CachedScore(el.dHash, el.prob, el.logit, el.availWeight, now, el.patchRiskMap))
                     while (scoreCache.size > maxCacheEntries) scoreCache.removeFirst()
                 }
             }

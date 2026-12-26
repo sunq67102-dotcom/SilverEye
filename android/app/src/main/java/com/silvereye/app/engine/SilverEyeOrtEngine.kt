@@ -93,6 +93,45 @@ class SilverEyeOrtEngine(private val context: Context) {
         }
 
         /**
+         * 解析 vision_branch v3.5-mid 输出的 `patch_risk_map [1, 16, 16]`（原始 logit），
+         * 转换为长度 256 的 0..1 空间局部伪造概率图（行优先）。
+         */
+        fun parsePatchRiskMap16x16(v: Any?): FloatArray? {
+            if (v == null) return null
+            val out = FloatArray(256)
+            var idx = 0
+            fun sig(x: Float): Float = (1.0 / (1.0 + exp(-x.coerceIn(-30f, 30f).toDouble()))).toFloat()
+            when (v) {
+                is Array<*> -> {
+                    val first = v.firstOrNull() ?: return null
+                    if (first is Array<*>) {
+                        // [B][16][16]
+                        for (rowAny in first) {
+                            val row = rowAny as? FloatArray ?: continue
+                            for (x in row) {
+                                if (idx < 256) out[idx++] = sig(x)
+                            }
+                        }
+                    } else if (first is FloatArray) {
+                        // [16][16]
+                        for (rowAny in v) {
+                            val row = rowAny as? FloatArray ?: continue
+                            for (x in row) {
+                                if (idx < 256) out[idx++] = sig(x)
+                            }
+                        }
+                    }
+                }
+                is FloatArray -> {
+                    for (x in v) {
+                        if (idx < 256) out[idx++] = sig(x)
+                    }
+                }
+            }
+            return if (idx == 256) out else null
+        }
+
+        /**
          * 离线多帧/多窗局部连续突发聚合结果（Burst-Aware Segment Aggregation）：
          * 克服全局平均与 P75 分位数在“AI 占比 < 25% 的局部混剪视频”上严重漏检的缺陷，
          * 同时通过 >= 2 帧连续滑动均值天然压制孤立单帧转场花屏毛刺！
@@ -153,6 +192,7 @@ class SilverEyeOrtEngine(private val context: Context) {
         val availWeight: Float,
         val effectProbs: FloatArray? = null,
         val strengthProbs: FloatArray? = null,
+        val patchRiskMap: FloatArray? = null,
     )
 
     val env: OrtEnvironment = OrtEnvironment.getEnvironment()
@@ -380,9 +420,10 @@ class SilverEyeOrtEngine(private val context: Context) {
                     val logit = readScalarFloat(m["logit_source"])
                     val effProbs = softmax(readVectorFloat(m["logit_effect"]))
                     val strProbs = softmax(readVectorFloat(m["logit_strength"]))
+                    val patchMap = parsePatchRiskMap16x16(m["patch_risk_map"])
                     // 依据图像清晰度与对比度给出稳定权重（范围 0.55..1.0），用于多元素页面显著度聚合
                     val avail = (0.65f + 0.35f * prep.quality.metrics.contrast.coerceIn(0f, 1f)).coerceIn(0.5f, 1f)
-                    VisionSingleOut(feat, logit, avail, effProbs, strProbs)
+                    VisionSingleOut(feat, logit, avail, effProbs, strProbs, patchMap)
                 }
             }
         } else {
@@ -462,6 +503,7 @@ class SilverEyeOrtEngine(private val context: Context) {
         val details = mutableListOf<VisionFrameDetail>()
         val elemMeta = mutableListOf<Triple<VisionQuality.CroppedRoi, MediaElementBox, String>>()
         val dHashes = mutableListOf<Long>()
+        val patchMaps = mutableListOf<FloatArray?>()
         var anyDualView = false
         val isMultiElementFeed = croppedList.size >= 2
 
@@ -476,6 +518,7 @@ class SilverEyeOrtEngine(private val context: Context) {
                 val avFinal: Float
                 val pFull: Float
                 var pCrop: Float? = null
+                var curPatchMap: FloatArray? = null
                 val metrics: com.silvereye.app.model.VisionQualityMetrics
 
                 if (cached != null) {
@@ -483,12 +526,14 @@ class SilverEyeOrtEngine(private val context: Context) {
                     featFinal = FloatArray(if (isVisionV3) 256 else 192)
                     avFinal = cached.availWeight
                     pFull = cached.prob
+                    curPatchMap = cached.patchRiskMap
                     metrics = com.silvereye.app.model.VisionQualityMetrics(0f, 1f, 0.5f, 0.2f, 4f)
                 } else {
                     val (qFull, fullOut) = runSingleVisionBitmap(bmp)
                     val fFull = fullOut.feat
                     val lvFull = fullOut.logitSource
                     val avFull = fullOut.availWeight
+                    curPatchMap = fullOut.patchRiskMap
                     fullOut.effectProbs?.let { effProbList.add(it) }
                     fullOut.strengthProbs?.let { strProbList.add(it) }
                     pFull = sigmoid(lvFull / calibration.T_vs)
@@ -532,6 +577,7 @@ class SilverEyeOrtEngine(private val context: Context) {
                 rawWeights.add(wRaw)
                 elemMeta.add(Triple(roi, srcElem, label))
                 dHashes.add(dHash)
+                patchMaps.add(curPatchMap)
 
                 details.add(
                     VisionFrameDetail(
@@ -594,6 +640,7 @@ class SilverEyeOrtEngine(private val context: Context) {
                     stableKey = srcElem.stableKey,
                     dHash = dHashes[i],
                     availWeight = avails[i],
+                    patchRiskMap = patchMaps.getOrNull(i),
                 ),
             )
         }
