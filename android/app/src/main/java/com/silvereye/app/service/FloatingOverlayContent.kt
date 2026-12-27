@@ -579,6 +579,21 @@ private fun SilentLensJournalExpandedCard(
                     SpliceTimelineStrip(splice)
                 }
 
+                // 2C. v3.5.1 声学 24 槽（125ms/格）局部伪造热力条：异常配音或局部拼接波动时直接可视化标红
+                val aFrmMap = presentation.audioFrameRiskMap
+                val aPeak = presentation.audioLocalPeakProb
+                if (aFrmMap != null && aFrmMap.size >= 8 && verdict != null &&
+                    (verdict.audioAlert || aPeak >= verdict.audioWatchThreshold || (verdict.audioProbGated ?: 0f) >= verdict.audioWatchThreshold)
+                ) {
+                    AudioFrameRiskStrip(
+                        frameRiskMap = aFrmMap,
+                        alertTh = verdict.audioThreshold,
+                        watchTh = verdict.audioWatchThreshold,
+                        localPeak = aPeak,
+                        darkTheme = false,
+                    )
+                }
+
                 // 3. 手帐荧光笔实时离线字幕区（听觉代偿核心：高危词用荧光笔直接圈亮！）
                 if (presentation.liveSubtitle.isNotBlank()) {
                     Column(
@@ -678,6 +693,93 @@ private fun SilentLensJournalExpandedCard(
                     fontWeight = FontWeight.SemiBold,
                 )
             }
+        }
+    }
+}
+
+@Composable
+internal fun AudioFrameRiskStrip(
+    frameRiskMap: FloatArray,
+    alertTh: Float,
+    watchTh: Float,
+    localPeak: Float,
+    darkTheme: Boolean,
+) {
+    val peakPct = (maxOf(localPeak, frameRiskMap.maxOrNull() ?: 0f) * 100f).toInt().coerceIn(0, 99)
+    val hotSlots = frameRiskMap.count { it >= alertTh }
+    val bgColor = if (darkTheme) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.65f)
+    val borderColor = when {
+        hotSlots > 0 -> SilverEyeColors.AlertRed.copy(alpha = if (darkTheme) 0.48f else 0.36f)
+        darkTheme -> Color.White.copy(alpha = 0.16f)
+        else -> SilverEyeColors.TechBlue.copy(alpha = 0.22f)
+    }
+    val titleColor = if (darkTheme) Color(0xFFF1F5F9) else SilverEyeColors.InkPrimary
+    val subColor = if (darkTheme) Color(0xFF94A3B8) else SilverEyeColors.InkSecondary
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(11.dp))
+            .background(bgColor)
+            .border(0.8.dp, borderColor, RoundedCornerShape(11.dp))
+            .padding(horizontal = 9.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "✦ 3s 声纹局部定位 (${frameRiskMap.size}×125ms)",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = titleColor,
+            )
+            Text(
+                text = if (hotSlots > 0) "定位 ${hotSlots} 槽异常 · 峰 $peakPct%" else "局部峰 $peakPct%",
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = FontFamily.Monospace,
+                color = when {
+                    hotSlots > 0 -> if (darkTheme) Color(0xFFFDA4AF) else SilverEyeColors.AlertRed
+                    peakPct >= (watchTh * 100).toInt() -> SilverEyeColors.WarnAmber
+                    else -> if (darkTheme) Color(0xFF86EFAC) else SilverEyeColors.SafeGreen
+                },
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(1.5.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            for (i in frameRiskMap.indices) {
+                val p = frameRiskMap[i].coerceIn(0f, 1f)
+                val barColor = when {
+                    p >= alertTh -> SilverEyeColors.AlertRed
+                    p >= watchTh -> SilverEyeColors.WarnAmber
+                    else -> if (darkTheme) Color(0xFF34D399) else SilverEyeColors.SafeGreen
+                }
+                val hFrac = (0.22f + 0.78f * p).coerceIn(0.22f, 1f)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(hFrac)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(barColor.copy(alpha = if (p >= watchTh) 0.95f else 0.70f)),
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("0.0s", fontSize = 8.5.sp, fontFamily = FontFamily.Monospace, color = subColor)
+            Text("1.0s", fontSize = 8.5.sp, fontFamily = FontFamily.Monospace, color = subColor)
+            Text("2.0s", fontSize = 8.5.sp, fontFamily = FontFamily.Monospace, color = subColor)
+            Text("3.0s", fontSize = 8.5.sp, fontFamily = FontFamily.Monospace, color = subColor)
         }
     }
 }
@@ -859,7 +961,7 @@ private fun DeveloperExpandedHudBody(
                 )
                 if (rep?.verdict?.isV3Isolated == true) {
                     Text(
-                        text = "v3.4",
+                        text = "v3.6",
                         color = SilverEyeColors.TechBlueBright,
                         fontSize = 10.sp,
                         fontFamily = FontFamily.Monospace,
@@ -1001,12 +1103,41 @@ private fun DeveloperExpandedHudBody(
                         )
                         val vadInfo = rep.audio?.let {
                             if (it.available) {
-                                "VAD占比:${(it.vadSpeechRatio * 100).toInt()}% 置信:${"%.2f".format(it.vadActiveMeanProb)} SNR:${"%.1f".format(it.snrDb)}dB"
+                                val pkStr = if (it.frameRiskMap != null) " Top4=${(it.localPeakProb * 100).toInt()}%" else ""
+                                "VAD占比:${(it.vadSpeechRatio * 100).toInt()}% SNR:${"%.1f".format(it.snrDb)}dB$pkStr"
                             } else {
                                 "声学状态: ${it.skipReason ?: "跳过"}"
                             }
                         } ?: "声学: 未采样"
                         Text(vadInfo, fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = Color(0xFFE2E8F0))
+
+                        // v3.6 视频跨帧时序头 Motion-Decoupled Temporal-Diff v3.5 实时状态
+                        val visR = rep.vision
+                        val vtStr = when {
+                            visR == null || !visR.available -> "时序头: 未激活"
+                            visR.temporalAvailable && visR.temporalProb != null ->
+                                "时序头(Temporal-Diff): ${"%.1f".format(visR.temporalProb * 100f)}% (${visR.temporalFrameCount}/8帧 L=${"%.2f".format(visR.temporalLogit ?: 0f)})"
+                            else -> "时序头队列缓存: ${visR.temporalFrameCount}/4帧（满4帧自动复核）"
+                        }
+                        Text(
+                            text = vtStr,
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = if (v.temporalAlert) Color(0xFFFDA4AF) else if (v.temporalWatch) Color(0xFFFDE68A) else Color(0xFF93C5FD),
+                        )
+
+                        // v3.5.1 声学 24 槽（125ms）实时热力条（研发 HUD 常显）
+                        val hudAudioMap = rep.audio?.frameRiskMap
+                        if (hudAudioMap != null && hudAudioMap.size >= 8) {
+                            Spacer(Modifier.height(2.dp))
+                            AudioFrameRiskStrip(
+                                frameRiskMap = hudAudioMap,
+                                alertTh = v.audioThreshold,
+                                watchTh = v.audioWatchThreshold,
+                                localPeak = rep.audio.localPeakProb,
+                                darkTheme = true,
+                            )
+                        }
                         if (elems.isNotEmpty()) {
                             Text(
                                 text = "元素权重明细 (${elems.size} 框):",

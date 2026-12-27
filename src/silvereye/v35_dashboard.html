@@ -1,0 +1,2364 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>静鉴 · SilentLens v3.5 云端双模态训练实时指挥台</title>
+<style>
+  :root {
+    --shell-bg: #f3f4f6;
+    --canvas-bg: #ffffff;
+    --line: #eaecf0;
+    --line-strong: #d5d9e2;
+    --text: #111827;
+    --text-2: #4b5563;
+    --muted: #8a94a6;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --ice: #38bdf8;
+    --violet: #7c3aed;
+    --ok: #10b981;
+    --warn: #d97706;
+    --bad: #dc2626;
+    --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    font-family: var(--sans);
+    background: var(--shell-bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    font-size: 13px;
+  }
+
+  /* 顶部 2px 渐变细进度线 */
+  .top-line {
+    position: fixed; top: 0; left: 0; right: 0; height: 2.5px; z-index: 80;
+    background: transparent;
+  }
+  .top-line-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #60a5fa, #2563eb, #38bdf8, #7c3aed);
+    background-size: 200% 100%;
+    animation: topShimmer 3s linear infinite;
+    transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes topShimmer { 0% { background-position: 0% 0%; } 100% { background-position: 200% 0%; } }
+
+  /* 左侧安静浅灰边栏 + 右侧纯白大圆角画布 */
+  .app { display: flex; min-height: 100vh; padding: 8px 8px 8px 0; }
+
+  .sidebar {
+    width: 244px; flex-shrink: 0; display: flex; flex-direction: column;
+    padding: 8px 12px 10px; position: sticky; top: 0; height: 100vh; user-select: none;
+    overflow-y: auto;
+  }
+  .sb-brand { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 14px; }
+  .sb-brand-title {
+    font-size: 14px; font-weight: 700; letter-spacing: -0.02em; color: var(--text);
+    display: flex; align-items: center; gap: 7px;
+  }
+  .sb-dot { width: 7.5px; height: 7.5px; border-radius: 50%; background: var(--accent); position: relative; }
+  .sb-dot.live::after {
+    content: ""; position: absolute; inset: -3.5px; border-radius: 50%;
+    border: 1.5px solid var(--accent); opacity: 0.55;
+    animation: quietPulse 2.2s ease-out infinite;
+  }
+  .sb-dot.done { background: var(--ok); }
+  .sb-dot.done::after { animation: none; opacity: 0; }
+  .sb-dot.error { background: var(--bad); }
+  @keyframes quietPulse {
+    0% { transform: scale(0.5); opacity: 0.75; }
+    100% { transform: scale(1.75); opacity: 0; }
+  }
+
+  .sb-new-pill {
+    display: flex; align-items: center; gap: 8px; width: 100%;
+    border: 1px solid #e5e7eb; background: #ffffff; border-radius: 10px;
+    padding: 8px 11px; margin-bottom: 6px; font-size: 12.5px; font-weight: 600;
+    color: var(--text); cursor: pointer; font-family: var(--sans);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .sb-new-pill:hover { border-color: #cbd5e1; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05); }
+  .sb-new-pill.active { border-color: rgba(37, 99, 235, 0.4); color: var(--accent); }
+
+  .sb-nav-item {
+    display: flex; align-items: center; justify-content: space-between;
+    width: 100%; border: none; background: transparent; border-radius: 9px;
+    padding: 7px 10px; margin-bottom: 2px; font-size: 12.5px; font-weight: 500;
+    color: var(--text-2); cursor: pointer; font-family: var(--sans); text-align: left;
+    transition: background 0.16s, color 0.16s;
+  }
+  .sb-nav-item:hover { background: rgba(255, 255, 255, 0.65); color: var(--text); }
+  .sb-nav-item.active { background: #ffffff; color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05); }
+  .sb-nav-left { display: flex; align-items: center; gap: 8px; }
+  .sb-nav-right { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .sb-ico { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; opacity: 0.78; }
+
+  .sb-sec-label { font-size: 11px; font-weight: 600; color: var(--muted); padding: 14px 10px 5px; letter-spacing: 0.02em; }
+
+  .sb-tier-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 5.5px 10px; border-radius: 8px; cursor: pointer;
+    font-size: 12px; color: var(--text-2); transition: background 0.16s;
+  }
+  .sb-tier-row:hover { background: rgba(255, 255, 255, 0.65); }
+  .sb-tier-row.selected { background: rgba(255, 255, 255, 0.92); color: var(--text); font-weight: 600; }
+  .sb-tier-dot { width: 5.5px; height: 5.5px; border-radius: 50%; background: #d1d5db; display: inline-block; margin-right: 7px; }
+  .sb-tier-row.running .sb-tier-dot { background: var(--accent); box-shadow: 0 0 0 3px rgba(37,99,235,0.18); animation: dotBlink 1.5s infinite; }
+  .sb-tier-row.done .sb-tier-dot, .sb-tier-row.skipped .sb-tier-dot { background: var(--ok); }
+  @keyframes dotBlink { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
+  .sb-tier-meta { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+
+  .sb-spacer { flex: 1; min-height: 10px; }
+  .sb-footer { padding-top: 8px; display: flex; flex-direction: column; gap: 3px; }
+  .sb-host-pill {
+    display: flex; align-items: center; justify-content: space-between;
+    background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px;
+    padding: 7px 10px; font-size: 11.5px; color: var(--text);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03); margin-top: 4px;
+  }
+  .sb-host-left { display: flex; align-items: center; gap: 7px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .sb-green { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex-shrink: 0; }
+  .sb-green.off { background: var(--bad); }
+  .sb-rtt { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+
+  /* 右侧纯白主画布 */
+  .canvas {
+    flex: 1; min-width: 0; background: var(--canvas-bg);
+    border: 1px solid var(--line); border-radius: 16px;
+    padding: 22px 30px 42px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.025); position: relative;
+  }
+  .canvas-head {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 16px;
+    padding-bottom: 16px; border-bottom: 1px solid var(--line); margin-bottom: 20px; flex-wrap: wrap;
+  }
+  .canvas-title { font-size: 20px; font-weight: 650; letter-spacing: -0.025em; color: var(--text); line-height: 1.25; }
+  .canvas-desc { font-size: 12px; color: var(--muted); margin-top: 4px; display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+  .canvas-head-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .pill-btn {
+    border: 1px solid var(--line); background: #fff; color: var(--text-2);
+    border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 500;
+    cursor: pointer; font-family: var(--sans); transition: all 0.18s;
+  }
+  .pill-btn:hover { border-color: var(--line-strong); color: var(--text); }
+  .pill-btn.active { border-color: rgba(37,99,235,0.4); color: var(--accent); background: var(--accent-soft); }
+
+  /* 3 秒一眼看懂卡片 */
+  .brief-box {
+    border: 1px solid #e5e7eb; border-radius: 13px; padding: 14px 18px;
+    margin-bottom: 18px; background: #fcfdff;
+    display: flex; flex-direction: column; gap: 10px;
+    animation: fadeSlide 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .brief-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+  .brief-headline { font-size: 13.8px; font-weight: 550; color: var(--text); line-height: 1.48; letter-spacing: -0.01em; }
+  .brief-headline strong { color: var(--accent); font-weight: 700; }
+  .brief-badge {
+    font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--text-2); background: #fff; white-space: nowrap;
+  }
+  .brief-badge.good { color: #059669; border-color: rgba(16,185,129,0.28); background: #f0fdf8; }
+  .brief-badge.warn { color: #d97706; border-color: rgba(217,119,6,0.28); background: #fffbeb; }
+  .brief-badge.bad  { color: #dc2626; border-color: rgba(220,38,38,0.28); background: #fef2f2; }
+  .brief-facts {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+    padding-top: 10px; border-top: 1px solid #f1f5f9; font-size: 12px;
+  }
+  @media (max-width: 900px) { .brief-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .bf-lbl { display: block; font-size: 10.5px; color: var(--muted); margin-bottom: 2px; }
+  .bf-val { font-weight: 550; color: var(--text); }
+  .bf-val.mono { font-family: var(--mono); }
+
+  /* 6 项真 3D 圆柱十棱柱物理翻滚滚筒条 */
+  .kpi-strip {
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+    border: 1px solid #e2e8f0; border-radius: 16px;
+    background: linear-gradient(180deg, rgba(239,246,255,0.45) 0%, rgba(255,255,255,0.96) 58%, rgba(248,251,255,0.75) 100%);
+    box-shadow: 0 2px 14px -8px rgba(37, 99, 235, 0.14), inset 0 1px 0 rgba(255,255,255,0.9);
+    margin-bottom: 22px; overflow: hidden;
+    animation: fadeSlide 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @media (max-width: 1240px) { .kpi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 720px) { .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  .kpi-cell { padding: 15px 17px 13px; border-right: 1px solid #f1f5f9; position: relative; transition: background 0.25s ease; }
+  .kpi-cell:last-child { border-right: none; }
+  .kpi-cell:hover { background: rgba(239, 246, 255, 0.48); }
+  .kpi-cell.flash-good { animation: cellFlashGood 1.1s ease; }
+  @keyframes cellFlashGood { 0% { background: rgba(16, 185, 129, 0.14); } 100% { background: transparent; } }
+  .kpi-label { font-size: 11px; font-weight: 600; color: var(--muted); display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
+  .kpi-foot { font-size: 11px; color: var(--muted); margin-top: 8px; font-family: var(--mono); display: flex; justify-content: space-between; gap: 6px; }
+
+  .slot-counter {
+    display: inline-flex; align-items: center;
+    font-family: var(--mono); font-variant-numeric: tabular-nums;
+    font-weight: 700; color: var(--text); line-height: 1; user-select: none; letter-spacing: -0.02em;
+  }
+  .slot-counter.size-lg { font-size: 25px; --cell-h: 32px; --cell-w: 17px; --tz: 49.2px; }
+  .slot-counter.tone-blue { color: var(--accent); }
+  .slot-counter.tone-emerald { color: #059669; }
+  .slot-counter.tone-rose { color: #dc2626; }
+  .slot-counter.tone-violet { color: #7c3aed; }
+
+  .slot-window {
+    position: relative; width: var(--cell-w); height: var(--cell-h);
+    perspective: 440px; overflow: hidden; border-radius: 5px;
+    background: linear-gradient(180deg, #f3f5f9 0%, #ffffff 32%, #ffffff 68%, #f3f5f9 100%);
+    box-shadow: inset 0 1px 3px rgba(15,23,42,0.05), inset 0 -1px 3px rgba(15,23,42,0.05), 0 0 0 1px rgba(15,23,42,0.045);
+    margin: 0 0.8px;
+  }
+  .slot-window::before {
+    content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+    background: linear-gradient(180deg, rgba(248,250,252,0.88) 0%, rgba(255,255,255,0) 28%, rgba(255,255,255,0) 72%, rgba(248,250,252,0.88) 100%);
+  }
+  .slot-window::after {
+    content: ""; position: absolute; top: 0; bottom: 0; left: -120%; width: 65%; z-index: 4; pointer-events: none;
+    background: linear-gradient(105deg, transparent 0%, rgba(96,165,250,0.34) 50%, transparent 100%);
+    transform: skewX(-18deg);
+  }
+  .slot-window.sheen::after { animation: slotSheen 0.6s ease-out; }
+  @keyframes slotSheen { 0% { left: -120%; } 100% { left: 165%; } }
+  .slot-drum { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; will-change: transform; }
+  .slot-face { position: absolute; inset: 0; display: grid; place-items: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; line-height: 1; }
+  .slot-sep { display: inline-grid; place-items: center; height: var(--cell-h); padding: 0 1px; color: var(--muted); font-weight: 600; }
+  .slot-unit { font-size: 11px; font-weight: 550; color: var(--muted); margin-left: 4px; align-self: flex-end; padding-bottom: 4px; font-family: var(--sans); }
+
+  /* 4 节点带流动光球粒子的双模态流水线 */
+  .pipe-strip {
+    display: grid; grid-template-columns: 1fr 44px 1fr 44px 1fr 44px 1fr;
+    align-items: center; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+    padding: 15px 0; margin-bottom: 22px;
+    animation: fadeSlide 0.6s 0.05s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @media (max-width: 1060px) {
+    .pipe-strip { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .pipe-svg { display: none; }
+  }
+  .pipe-node {
+    padding: 10px 13px; border-radius: 12px; border: 1px solid transparent;
+    transition: background 0.2s, border-color 0.2s, transform 0.2s; cursor: pointer;
+  }
+  .pipe-node:hover { background: #f9fafb; transform: translateY(-1px); }
+  .pipe-node.running { background: #f8fbff; border-color: rgba(37,99,235,0.28); box-shadow: 0 4px 14px -8px rgba(37,99,235,0.22); }
+  .pipe-node.done { background: #f9fefb; border-color: rgba(16,185,129,0.25); }
+  .pn-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 3px; }
+  .pn-name { font-size: 12.5px; font-weight: 650; color: var(--text); }
+  .pn-state { font-size: 10.5px; font-weight: 600; color: var(--muted); }
+  .pipe-node.running .pn-state { color: var(--accent); }
+  .pipe-node.done .pn-state { color: #059669; }
+  .pn-meta { font-size: 10.5px; font-family: var(--mono); color: var(--muted); margin-bottom: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pn-nums { display: flex; gap: 10px; font-size: 10.5px; font-family: var(--mono); color: var(--text-2); flex-wrap: wrap; }
+  .pn-nums strong { color: var(--text); font-weight: 650; }
+  .pn-bar { height: 3px; border-radius: 99px; background: #eef2f6; margin-top: 8px; overflow: hidden; }
+  .pn-bar > div { height: 100%; width: 0%; background: linear-gradient(90deg,#2563eb,#38bdf8); transition: width 0.55s cubic-bezier(0.22,1,0.36,1); }
+  .pipe-node.done .pn-bar > div { background: var(--ok); }
+  .pipe-svg { width: 44px; height: 32px; }
+  .pipe-dash { stroke-dasharray: 4 6; animation: dashMove 1.1s linear infinite; }
+  @keyframes dashMove { to { stroke-dashoffset: -20; } }
+
+  /* 画布区块 */
+  .grid-main { display: grid; grid-template-columns: 1.62fr 1fr; gap: 22px; margin-bottom: 22px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; margin-bottom: 22px; }
+  @media (max-width: 1080px) { .grid-main, .grid-2 { grid-template-columns: 1fr; } }
+
+  .sec-panel {
+    border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px 14px; background: #ffffff;
+    animation: fadeSlide 0.65s 0.08s cubic-bezier(0.22, 1, 0.36, 1) both;
+    transition: border-color 0.22s ease;
+  }
+  .sec-panel:hover { border-color: #d7deea; }
+  .sec-hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .sec-title { font-size: 13px; font-weight: 650; color: var(--text); letter-spacing: -0.01em; }
+  .sec-sub { font-size: 11px; color: var(--muted); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .leg-item { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-2); cursor: pointer; user-select: none; transition: opacity 0.16s; }
+  .leg-item.off { opacity: 0.32; text-decoration: line-through; }
+  .leg-line { width: 10px; height: 2px; border-radius: 2px; display: inline-block; }
+
+  .mini-tabs { display: inline-flex; gap: 2px; background: #f3f4f6; padding: 2px; border-radius: 7px; }
+  .mini-btn { border: none; background: transparent; padding: 3px 8px; font-size: 11px; font-weight: 550; color: var(--muted); border-radius: 5px; cursor: pointer; font-family: var(--sans); transition: all 0.16s; }
+  .mini-btn.active { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+
+  .chart-canvas { width: 100%; display: block; cursor: crosshair; }
+
+  /* 环形仪表 + 诊断 */
+  .gauges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 4px 0 12px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+  .g-box { text-align: center; }
+  .g-svg { width: 92px; height: 92px; }
+  .g-sub { font-size: 10.5px; color: var(--muted); font-family: var(--mono); margin-top: -4px; }
+
+  .alert-list { display: flex; flex-direction: column; gap: 6px; }
+  .alert-row { display: flex; align-items: flex-start; gap: 9px; font-size: 12px; line-height: 1.48; color: var(--text-2); padding: 5px 0; border-bottom: 1px solid #f5f6f8; }
+  .alert-row:last-child { border-bottom: none; }
+  .a-dot { width: 6px; height: 6px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; background: #cbd5e1; }
+  .a-dot.ok { background: var(--ok); }
+  .a-dot.warn { background: var(--warn); }
+  .a-dot.bad { background: var(--bad); }
+  .a-dot.info { background: var(--accent); }
+  .a-tag { font-weight: 600; color: var(--text); margin-right: 4px; }
+
+  /* 红线卡片 */
+  .rl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; }
+  .rl-item { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: #fff; transition: transform 0.2s; }
+  .rl-item:hover { transform: translateY(-1px); }
+  .rl-item.pass { border-color: rgba(16, 185, 129, 0.35); background: #fcfffd; }
+  .rl-item.miss { border-color: rgba(220, 38, 38, 0.25); }
+  .rl-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 9px; }
+  .rl-title { font-size: 12px; font-weight: 600; color: var(--text); }
+  .rl-state { font-size: 11px; font-family: var(--mono); color: var(--muted); }
+  .rl-item.pass .rl-state { color: #059669; font-weight: 650; }
+  .rl-item.miss .rl-state { color: #dc2626; font-weight: 650; }
+  .rl-val { font-family: var(--mono); font-size: 21px; font-weight: 700; color: var(--text); }
+  .rl-bar { height: 3.5px; background: #f1f5f9; border-radius: 99px; margin-top: 10px; overflow: hidden; }
+  .rl-bar > div { height: 100%; background: var(--accent); transition: width 0.6s cubic-bezier(.22,1,.36,1); }
+  .rl-item.pass .rl-bar > div { background: var(--ok); }
+  .rl-item.miss .rl-bar > div { background: var(--bad); }
+
+  /* 表格 */
+  .tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .tbl th { text-align: left; padding: 9px 10px; font-size: 11px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .tbl td { padding: 9px 10px; border-bottom: 1px solid #f4f5f7; font-family: var(--mono); font-size: 12px; color: var(--text-2); white-space: nowrap; }
+  .tbl tr:hover td { background: #f9fafb; }
+  .tbl td.col-name { font-family: var(--sans); font-weight: 600; color: var(--text); }
+  .tag-ok { color: #059669; font-weight: 600; font-family: var(--sans); font-size: 11.5px; }
+  .tag-no { color: #dc2626; font-weight: 600; font-family: var(--sans); font-size: 11.5px; }
+  .tag-live { color: var(--accent); font-size: 10px; font-weight: 700; margin-left: 5px; font-family: var(--mono); }
+
+  /* 日志终端 */
+  .log-input { border: 1px solid var(--line); border-radius: 8px; padding: 4px 9px; font-size: 12px; font-family: var(--mono); outline: none; width: 190px; color: var(--text); }
+  .log-input:focus { border-color: var(--accent); }
+  .log-view {
+    font-family: var(--mono); font-size: 11.5px; line-height: 1.65;
+    background: #f9fafb; border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px 14px; height: 430px; overflow-y: auto; color: #374151;
+  }
+  .log-view.compact { height: 210px; }
+  .ll { padding: 1.5px 5px; border-radius: 4px; white-space: pre-wrap; word-break: break-all; }
+  .ll.ep { color: #1d4ed8; font-weight: 600; background: #eff6ff; margin: 2px 0; }
+  .ll.ok { color: #047857; font-weight: 600; background: #ecfdf5; }
+  .ll.err { color: #b91c1c; font-weight: 600; background: #fef2f2; }
+  .ll-ts { color: #9ca3af; margin-right: 7px; }
+
+  /* Tooltip & Toast */
+  #tooltip {
+    position: fixed; pointer-events: none; z-index: 99; opacity: 0; transform: translateY(4px);
+    transition: opacity 0.12s ease, transform 0.12s ease;
+    background: rgba(255,255,255,0.97); border: 1px solid var(--line-strong);
+    border-radius: 10px; padding: 9px 12px; box-shadow: 0 12px 28px -10px rgba(15,23,42,0.16);
+    font-size: 11.5px; min-width: 185px;
+  }
+  #tooltip.show { opacity: 1; transform: translateY(0); }
+  #tooltip .tt-h { font-family: var(--mono); font-weight: 650; color: var(--text); border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-bottom: 5px; }
+  #tooltip .tt-r { display: flex; justify-content: space-between; gap: 14px; margin: 2px 0; color: var(--text-2); }
+  #tooltip .tt-v { font-family: var(--mono); font-weight: 650; color: var(--text); }
+
+  #toasts { position: fixed; top: 18px; right: 20px; z-index: 95; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+  .toast {
+    pointer-events: auto; background: #ffffff; border: 1px solid var(--line-strong);
+    border-left: 3px solid var(--accent); border-radius: 10px; padding: 10px 13px;
+    box-shadow: 0 12px 28px -12px rgba(15,23,42,0.18); font-size: 12px;
+    animation: toastIn 0.38s cubic-bezier(0.34, 1.36, 0.64, 1);
+  }
+  .toast.good { border-left-color: var(--ok); }
+  .toast-t { font-weight: 650; color: var(--text); }
+  .toast-b { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 2px; }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: translateX(0); } }
+  .toast.out { animation: toastOut 0.25s ease forwards; }
+  @keyframes toastOut { to { opacity: 0; transform: translateX(20px); } }
+
+  .view { display: none; }
+  .view.active { display: block; animation: fadeSlide 0.28s ease; }
+  @keyframes fadeSlide { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  body.present .sidebar, body.present .hide-present, body.present .mob-bar, body.present .mob-tabs { display: none !important; }
+  body.present .app { padding: 10px; }
+  body.present .canvas { border-radius: 14px; }
+  .present-exit { display: none; }
+  body.present .present-exit { display: inline-flex; }
+
+  /* 移动端专属顶部磨砂状态栏 + 底部 4-Tab 导航 + 抽屉 */
+  .mob-bar, .mob-tabs, .mob-backdrop { display: none; }
+
+  @media (max-width: 860px) {
+    html, body { font-size: 12.5px; -webkit-tap-highlight-color: transparent; }
+    .app { flex-direction: column; padding: 0; min-height: 100dvh; }
+    .mob-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      position: sticky; top: 0; z-index: 60;
+      padding: 10px 12px;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--line);
+    }
+    .mob-brand { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 13.5px; color: var(--text); min-width: 0; }
+    .mob-sub { font-size: 10.5px; font-family: var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mob-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .mob-chip {
+      border: 1px solid var(--line); background: #fff; color: var(--text-2);
+      border-radius: 999px; padding: 5px 9px; font-size: 11px; font-weight: 600;
+      cursor: pointer; font-family: var(--sans); display: inline-flex; align-items: center; gap: 4px;
+    }
+    .mob-chip.on { border-color: rgba(37,99,235,0.45); color: var(--accent); background: var(--accent-soft); }
+
+    /* 侧栏转为滑出抽屉 */
+    .sidebar {
+      position: fixed; left: 0; top: 0; bottom: 0; z-index: 75;
+      width: 268px; max-width: 82vw; height: 100dvh;
+      background: #f8fafc; border-right: 1px solid var(--line);
+      box-shadow: 12px 0 36px -12px rgba(15,23,42,0.22);
+      transform: translateX(-105%); transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      padding-bottom: 24px;
+    }
+    body.drawer-open .sidebar { transform: translateX(0); }
+    .mob-backdrop {
+      position: fixed; inset: 0; z-index: 70;
+      background: rgba(15, 23, 42, 0.28); backdrop-filter: blur(2px);
+    }
+    body.drawer-open .mob-backdrop { display: block; }
+
+    .canvas {
+      border: none; border-radius: 0; box-shadow: none;
+      padding: 14px 12px calc(76px + env(safe-area-inset-bottom, 0px));
+    }
+    .canvas-head { padding-bottom: 12px; margin-bottom: 14px; gap: 10px; }
+    .canvas-title { font-size: 17px; }
+    .canvas-head-right { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .brief-box { padding: 12px 13px; margin-bottom: 14px; }
+    .brief-headline { font-size: 13px; }
+    .brief-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+
+    .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: 13px; margin-bottom: 14px; }
+    .kpi-cell { padding: 11px 11px 10px; border-bottom: 1px solid #f1f5f9; }
+    .kpi-cell:nth-child(2n) { border-right: none; }
+    .slot-counter.size-lg { font-size: 19px; --cell-h: 25px; --cell-w: 13.5px; --tz: 38.5px; }
+    .slot-unit { font-size: 10px; margin-left: 2px; padding-bottom: 2px; }
+    .kpi-label { font-size: 10.5px; margin-bottom: 6px; }
+    .kpi-foot { font-size: 10px; margin-top: 6px; }
+
+    .pipe-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 12px 0; margin-bottom: 14px; }
+    .pipe-node { padding: 8px 10px; }
+    .pn-name { font-size: 11.8px; }
+    .pn-nums { gap: 6px; font-size: 10px; }
+
+    .grid-main, .grid-2 { gap: 14px; margin-bottom: 14px; }
+    .sec-panel { padding: 12px 12px 11px; border-radius: 12px; }
+    .sec-hd { margin-bottom: 8px; }
+    .gauges { gap: 4px; padding: 2px 0 10px; }
+    .g-svg { width: 76px; height: 76px; }
+    .rl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .rl-item { padding: 11px 12px; }
+    .rl-val { font-size: 18px; }
+    .log-input { width: 100%; }
+    .log-view { height: 55vh; font-size: 11px; padding: 10px; }
+    .tbl th, .tbl td { padding: 7px 7px; font-size: 11px; }
+    #toasts { top: 58px; right: 10px; left: 10px; }
+
+    /* 底部 iOS 风格磨砂玻璃 4-Tab 栏 */
+    .mob-tabs {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 65;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border-top: 1px solid var(--line);
+      padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+    }
+    .mob-tab {
+      border: none; background: transparent; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      font-size: 10.5px; font-weight: 600; padding: 3px 0; cursor: pointer; font-family: var(--sans);
+    }
+    .mob-tab svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .mob-tab.active { color: var(--accent); }
+  }
+</style>
+</head>
+<body>
+<div class="top-line"><div class="top-line-fill" id="topLineFill"></div></div>
+<div id="toasts"></div>
+<div id="tooltip"></div>
+<div class="mob-backdrop" id="mobBackdrop"></div>
+
+<!-- 手机端顶部磨砂快捷栏 -->
+<header class="mob-bar">
+  <div class="mob-brand">
+    <button class="mob-chip" id="btnMobDrawer" style="padding:5px 8px">☰</button>
+    <span class="sb-dot live" id="mobDot"></span>
+    <div style="min-width:0">
+      <div>静鉴 v3.5</div>
+      <div class="mob-sub" id="mobStatusTxt">连接中</div>
+    </div>
+  </div>
+  <div class="mob-actions">
+    <button class="mob-chip" id="btnMobSound">🔇 啪嗒</button>
+    <button class="mob-chip" id="btnMobRoll">🎲 试滚</button>
+  </div>
+</header>
+
+<div class="app">
+  <!-- 左侧极简浅灰边栏 -->
+  <aside class="sidebar">
+    <div class="sb-brand">
+      <div class="sb-brand-title">
+        <span class="sb-dot live" id="sbDot"></span>
+        <span>静鉴 · SilentLens</span>
+      </div>
+      <span class="sb-rtt" id="sbStatusTxt">连接中</span>
+    </div>
+
+    <button class="sb-new-pill active" data-view="live">
+      <svg class="sb-ico" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      <span>实时总览</span>
+    </button>
+
+    <button class="sb-nav-item" data-view="redline">
+      <span class="sb-nav-left"><svg class="sb-ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>红线研判</span>
+      <span class="sb-nav-right" id="sbPassCnt">—</span>
+    </button>
+    <button class="sb-nav-item" data-view="board">
+      <span class="sb-nav-left"><svg class="sb-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>盲测 PK &amp; 榜单</span>
+      <span class="sb-nav-right" id="sbPkBadge">v3.5</span>
+    </button>
+    <button class="sb-nav-item" data-view="logs">
+      <span class="sb-nav-left"><svg class="sb-ico" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>训练日志</span>
+      <span class="sb-nav-right" id="sbLogCnt">0</span>
+    </button>
+
+    <div class="sb-sec-label">v3.5 七阶段流水线</div>
+    <div id="sbStageList">
+      <div class="sb-tier-row" data-stage="audio_data"><span><i class="sb-tier-dot"></i>1. 声学数据构建</span><span class="sb-tier-meta" id="sb-st-audio_data">排队</span></div>
+      <div class="sb-tier-row" data-stage="audio_pro" data-pick="audio_pro"><span><i class="sb-tier-dot"></i>2. 声学 Pro-12L</span><span class="sb-tier-meta" id="sb-st-audio_pro">排队</span></div>
+      <div class="sb-tier-row" data-stage="audio_mid" data-pick="audio_mid"><span><i class="sb-tier-dot"></i>3. 声学 Mid+24槽</span><span class="sb-tier-meta" id="sb-st-audio_mid">排队</span></div>
+      <div class="sb-tier-row" data-stage="audio_audit"><span><i class="sb-tier-dot"></i>4. 声学 7大盲测PK</span><span class="sb-tier-meta" id="sb-st-audio_audit">排队</span></div>
+      <div class="sb-tier-row" data-stage="video_extract"><span><i class="sb-tier-dot"></i>5. AEGIS 特征抽取</span><span class="sb-tier-meta" id="sb-st-video_extract">排队</span></div>
+      <div class="sb-tier-row" data-stage="video_temporal" data-pick="video_temporal"><span><i class="sb-tier-dot"></i>6. 视频时序运动头</span><span class="sb-tier-meta" id="sb-st-video_temporal">排队</span></div>
+      <div class="sb-tier-row" data-stage="video_audit"><span><i class="sb-tier-dot"></i>7. Sora/Kling 消融</span><span class="sb-tier-meta" id="sb-st-video_audit">排队</span></div>
+    </div>
+
+    <div class="sb-sec-label">现役基线参照</div>
+    <div class="sb-tier-row" style="cursor:default"><span>声学 v3.1-mid</span><span class="sb-tier-meta">0.9226</span></div>
+    <div class="sb-tier-row" style="cursor:default"><span>视觉 v3.5-mid</span><span class="sb-tier-meta">单帧基线</span></div>
+
+    <div class="sb-spacer"></div>
+
+    <div class="sb-footer">
+      <button class="sb-nav-item" id="btnSound"><span class="sb-nav-left"><svg class="sb-ico" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/></svg><span id="soundTxt">音效：关</span></span></button>
+      <button class="sb-nav-item" id="btnTestRoll"><span class="sb-nav-left"><svg class="sb-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>试滚数字</span></button>
+      <button class="sb-nav-item" id="btnPresent"><span class="sb-nav-left"><svg class="sb-ico" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>演示模式</span></button>
+
+      <div class="sb-host-pill">
+        <span class="sb-host-left"><span class="sb-green" id="sbHostDot"></span><span id="sbGpuName">RTX 4080 SUPER</span></span>
+        <span class="sb-rtt" id="sbRtt">--ms</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 右侧纯白大画布 -->
+  <main class="canvas">
+    <div class="canvas-head">
+      <div>
+        <div class="canvas-title">静鉴 SilentLens v3.5 · 双模态云端攻坚指挥台</div>
+        <div class="canvas-desc">
+          <span id="stageLine">正在同步云端状态...</span>
+          <span>·</span>
+          <span id="resumeLine">断点续训保护</span>
+          <span>·</span>
+          <span id="updatedLine">--:--:--</span>
+        </div>
+      </div>
+      <div class="canvas-head-right">
+        <div class="mini-tabs" id="trackSelector">
+          <button class="mini-btn active" data-track="auto">自动焦点</button>
+          <button class="mini-btn" data-track="audio_pro">声学Pro</button>
+          <button class="mini-btn" data-track="audio_mid">声学Mid</button>
+          <button class="mini-btn" data-track="video_temporal">视频时序</button>
+        </div>
+        <button class="pill-btn present-exit" id="btnExitPresent">退出演示</button>
+      </div>
+    </div>
+
+    <!-- VIEW 1: 实时总览 -->
+    <section class="view active" id="view-live">
+
+      <!-- 3 秒一眼看懂卡片 -->
+      <div class="brief-box">
+        <div class="brief-top">
+          <div class="brief-headline" id="briefHeadline">正在汇总云端 7 阶段实时训练遥测...</div>
+          <span class="brief-badge" id="briefBadge">监测中</span>
+        </div>
+        <div class="brief-facts">
+          <div><span class="bf-lbl">当前执行明细</span><span class="bf-val" id="bfStage">—</span></div>
+          <div><span class="bf-lbl">核心指标进展</span><span class="bf-val mono" id="bfGain">—</span></div>
+          <div><span class="bf-lbl">下一步自动接力</span><span class="bf-val" id="bfNext">—</span></div>
+          <div><span class="bf-lbl">算力与健康状态</span><span class="bf-val" id="bfHealth">—</span></div>
+        </div>
+      </div>
+
+      <!-- 6 项真 3D 圆柱十棱柱物理翻滚数字条 -->
+      <div class="kpi-strip">
+        <div class="kpi-cell">
+          <div class="kpi-label"><span>总体进度</span><span id="kEpChip">Ep 0/0</span></div>
+          <div id="slotProg"></div>
+          <div class="kpi-foot"><span id="kStepTxt">Step 0/0</span><span id="kTrackTxt">准备中</span></div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label"><span>实时 Loss</span><span id="kLrChip">LR --</span></div>
+          <div id="slotLoss"></div>
+          <div class="kpi-foot"><span>EMA 平滑</span><span id="kLossDelta">--</span></div>
+        </div>
+        <div class="kpi-cell" id="cellAuc">
+          <div class="kpi-label"><span id="kAucTitle">最佳 Val AUC</span><span id="kBestEp">Ep --</span></div>
+          <div id="slotAuc"></div>
+          <div class="kpi-foot"><span id="kAucSubL">基线 0.923</span><span id="kAucSubR">24槽 --</span></div>
+        </div>
+        <div class="kpi-cell" id="cellGuard">
+          <div class="kpi-label"><span id="kGuardTitle">真人误报率</span><span id="kGuardTag">≤ 5%</span></div>
+          <div id="slotGuard"></div>
+          <div class="kpi-foot"><span id="kGuardFootL">核心红线</span><span id="kGuardGap">待首轮</span></div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label"><span>吞吐速度</span><span>BF16</span></div>
+          <div id="slotSpeed"></div>
+          <div class="kpi-foot"><span id="kSpdUnit">样本/秒</span><span>32GB VRAM</span></div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label"><span>预计剩余</span><span id="kFinish">--:--</span></div>
+          <div id="slotEta"></div>
+          <div class="kpi-foot"><span id="kElapsed">已跑 --</span><span>断点保护</span></div>
+        </div>
+      </div>
+
+      <!-- 4 节点带动态粒子流光的双模态流水线 -->
+      <div class="pipe-strip">
+        <div class="pipe-node" id="pn-1" data-jump="audio_pro">
+          <div class="pn-top"><span class="pn-name">① 声学数据引擎</span><span class="pn-state" id="ps-1">排队</span></div>
+          <div class="pn-meta">CFAD · AISHELL · ITW · Edge-TTS</div>
+          <div class="pn-nums"><span>零泄露 <strong>硬门禁</strong></span><span>后期 <strong>10类</strong></span></div>
+          <div class="pn-bar"><div id="pnb-1"></div></div>
+        </div>
+
+        <svg class="pipe-svg" viewBox="0 0 44 32" aria-hidden="true">
+          <line x1="2" y1="16" x2="38" y2="16" stroke="#e5e7eb" stroke-width="1.6"/>
+          <line id="pl1" x1="2" y1="16" x2="38" y2="16" stroke="#2563eb" stroke-width="1.6" opacity="0.22"/>
+          <polyline points="33,12 39,16 33,20" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle id="pd1" r="2.7" fill="#2563eb" opacity="0"><animateMotion dur="1.35s" repeatCount="indefinite" path="M 2 16 L 38 16"/></circle>
+        </svg>
+
+        <div class="pipe-node" id="pn-2" data-jump="audio_mid">
+          <div class="pn-top"><span class="pn-name">② 声学 Pro→Mid</span><span class="pn-state" id="ps-2">排队</span></div>
+          <div class="pn-meta">WavLM-12L→6L + 24槽时序定位</div>
+          <div class="pn-nums"><span>AUC <strong id="pna-2">—</strong></span><span>24槽 <strong id="pnf-2">—</strong></span></div>
+          <div class="pn-bar"><div id="pnb-2"></div></div>
+        </div>
+
+        <svg class="pipe-svg" viewBox="0 0 44 32" aria-hidden="true">
+          <line x1="2" y1="16" x2="38" y2="16" stroke="#e5e7eb" stroke-width="1.6"/>
+          <line id="pl2" x1="2" y1="16" x2="38" y2="16" stroke="#2563eb" stroke-width="1.6" opacity="0.22"/>
+          <polyline points="33,12 39,16 33,20" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle id="pd2" r="2.7" fill="#2563eb" opacity="0"><animateMotion dur="1.35s" repeatCount="indefinite" path="M 2 16 L 38 16"/></circle>
+        </svg>
+
+        <div class="pipe-node" id="pn-3" data-jump="video_temporal">
+          <div class="pn-top"><span class="pn-name">③ AEGIS 时序头</span><span class="pn-state" id="ps-3">排队</span></div>
+          <div class="pn-meta">8×268 特征 + Temporal-Diff 3MB</div>
+          <div class="pn-nums"><span>Val <strong id="pna-3">—</strong></span><span>OOD <strong id="pnf-3">—</strong></span></div>
+          <div class="pn-bar"><div id="pnb-3"></div></div>
+        </div>
+
+        <svg class="pipe-svg" viewBox="0 0 44 32" aria-hidden="true">
+          <line x1="2" y1="16" x2="38" y2="16" stroke="#e5e7eb" stroke-width="1.6"/>
+          <line id="pl3" x1="2" y1="16" x2="38" y2="16" stroke="#7c3aed" stroke-width="1.6" opacity="0.22"/>
+          <polyline points="33,12 39,16 33,20" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle id="pd3" r="2.7" fill="#7c3aed" opacity="0"><animateMotion dur="1.35s" repeatCount="indefinite" path="M 2 16 L 38 16"/></circle>
+        </svg>
+
+        <div class="pipe-node" id="pn-4" data-jump="board">
+          <div class="pn-top"><span class="pn-name">④ 盲测PK与打包</span><span class="pn-state" id="ps-4">排队</span></div>
+          <div class="pn-meta">7大声学工况 × Sora/Kling OOD</div>
+          <div class="pn-nums"><span>声学 <strong id="pna-4">待测</strong></span><span>视频 <strong id="pnf-4">待测</strong></span></div>
+          <div class="pn-bar"><div id="pnb-4"></div></div>
+        </div>
+      </div>
+
+      <!-- 主图 1: Step 级双轴实时脉搏 / 遥测心电图 + 算力环形仪表与诊断 -->
+      <div class="grid-main">
+        <div class="sec-panel">
+          <div class="sec-hd">
+            <div>
+              <div class="sec-title" id="stepChartTitle">Step 级收敛脉搏</div>
+              <div class="sec-sub" id="stepChartSub">原始 Loss · EMA 平滑 · 右轴学习率 · 底部吞吐柱（数据期自动切实时遥测脉搏）</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <div class="legend" id="legStep"></div>
+              <div class="mini-tabs" id="stepWin">
+                <button class="mini-btn active" data-win="all">全程</button>
+                <button class="mini-btn" data-win="120">120点</button>
+                <button class="mini-btn" data-win="40">40点</button>
+              </div>
+            </div>
+          </div>
+          <canvas id="cStep" class="chart-canvas" height="240"></canvas>
+        </div>
+
+        <div class="sec-panel">
+          <div class="sec-hd">
+            <div class="sec-title">算力遥测与智能研判</div>
+            <span class="sec-sub" id="gpuShort">RTX 4080 SUPER</span>
+          </div>
+          <div class="gauges">
+            <div class="g-box">
+              <svg class="g-svg" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="39" fill="none" stroke="#f1f5f9" stroke-width="5.5"/>
+                <circle id="arcUtil" cx="50" cy="50" r="39" fill="none" stroke="#2563eb" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="245.04" stroke-dashoffset="245.04" transform="rotate(-90 50 50)" style="transition:stroke-dashoffset .7s cubic-bezier(.22,1,.36,1)"/>
+                <text id="txtUtil" x="50" y="50" text-anchor="middle" font-family="ui-monospace,monospace" font-size="16" font-weight="700" fill="#111827">0%</text>
+                <text x="50" y="65" text-anchor="middle" font-size="9" fill="#8a94a6">算力</text>
+              </svg>
+              <div class="g-sub">GPU Util</div>
+            </div>
+            <div class="g-box">
+              <svg class="g-svg" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="39" fill="none" stroke="#f1f5f9" stroke-width="5.5"/>
+                <circle id="arcMem" cx="50" cy="50" r="39" fill="none" stroke="#60a5fa" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="245.04" stroke-dashoffset="245.04" transform="rotate(-90 50 50)" style="transition:stroke-dashoffset .7s cubic-bezier(.22,1,.36,1)"/>
+                <text id="txtMem" x="50" y="50" text-anchor="middle" font-family="ui-monospace,monospace" font-size="15" font-weight="700" fill="#111827">0%</text>
+                <text x="50" y="65" text-anchor="middle" font-size="9" fill="#8a94a6">显存</text>
+              </svg>
+              <div class="g-sub" id="subMem">0/32G</div>
+            </div>
+            <div class="g-box">
+              <svg class="g-svg" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="39" fill="none" stroke="#f1f5f9" stroke-width="5.5"/>
+                <circle id="arcTemp" cx="50" cy="50" r="39" fill="none" stroke="#10b981" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="245.04" stroke-dashoffset="245.04" transform="rotate(-90 50 50)" style="transition:stroke-dashoffset .7s cubic-bezier(.22,1,.36,1), stroke .35s"/>
+                <text id="txtTemp" x="50" y="50" text-anchor="middle" font-family="ui-monospace,monospace" font-size="16" font-weight="700" fill="#111827">--°</text>
+                <text x="50" y="65" text-anchor="middle" font-size="9" fill="#8a94a6">温度</text>
+              </svg>
+              <div class="g-sub" id="subTemp">&lt; 82°C</div>
+            </div>
+          </div>
+          <div class="alert-list" id="healthMini"></div>
+        </div>
+      </div>
+
+      <!-- 主图 2 & 3: 双模态 Epoch 收敛 × 基线 & 误报安全走廊 / Sora·Kling OOD 跃升 -->
+      <div class="grid-2">
+        <div class="sec-panel">
+          <div class="sec-hd">
+            <div>
+              <div class="sec-title" id="aucTitle">声学 v3.5 收敛精度 × v3.1 基线</div>
+              <div class="sec-sub">左轴 AUC / 24槽定位 F1 · 右轴 Loss · 十字准星与右图联动</div>
+            </div>
+            <div class="legend" id="legAuc"></div>
+          </div>
+          <canvas id="cAuc" class="chart-canvas" height="240"></canvas>
+        </div>
+
+        <div class="sec-panel">
+          <div class="sec-hd">
+            <div>
+              <div class="sec-title" id="guardChartTitle">真人误报 5% 安全走廊 / 视频 OOD 跃升</div>
+              <div class="sec-sub" id="guardChartSub">绿色阴影为 ≤5% 通关安全走廊 · 悬停与左图联动</div>
+            </div>
+            <div class="legend" id="legGuard"></div>
+          </div>
+          <canvas id="cGuard" class="chart-canvas" height="240"></canvas>
+        </div>
+      </div>
+
+      <!-- 主图 4 & 5: 双模态六维能力雷达 & 精度–体积帕累托前沿 -->
+      <div class="grid-2" style="margin-bottom:20px">
+        <div class="sec-panel">
+          <div class="sec-hd">
+            <div>
+              <div class="sec-title">双模态六维能力雷达</div>
+              <div class="sec-sub">虚线 = 现役 v3.1-mid 基线 · 蓝/紫面 = SilentLens v3.5 实时进化</div>
+            </div>
+            <div class="legend" id="legRadar"></div>
+          </div>
+          <canvas id="cRadar" class="chart-canvas" height="260"></canvas>
+        </div>
+
+        <div class="sec-panel">
+          <div class="sec-hd">
+            <div>
+              <div class="sec-title">端侧精度–体积帕累托前沿</div>
+              <div class="sec-sub">空心灰圈 = 历史历代模型 · 实心高亮 = SilentLens v3.5 实时落点</div>
+            </div>
+            <span class="sec-sub" style="font-family:var(--mono)">对数体积 (MB)</span>
+          </div>
+          <canvas id="cPareto" class="chart-canvas" height="260"></canvas>
+        </div>
+      </div>
+
+      <!-- 实时日志预览（演示模式自动隐藏） -->
+      <div class="sec-panel hide-present">
+        <div class="sec-hd">
+          <div class="sec-title">实时日志流</div>
+          <button class="pill-btn" id="btnGoFullLog">展开完整日志</button>
+        </div>
+        <div class="log-view compact" id="logMini">等待云端输出...</div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: 红线研判 -->
+    <section class="view" id="view-redline">
+      <div class="rl-grid" id="rlGrid" style="margin-bottom:22px"></div>
+      <div class="grid-2">
+        <div class="sec-panel">
+          <div class="sec-hd"><div class="sec-title">自动健康诊断规则输出</div></div>
+          <div class="alert-list" id="healthFull"></div>
+        </div>
+        <div class="sec-panel">
+          <div class="sec-hd"><div class="sec-title">双模态 Epoch 历史明细</div></div>
+          <div style="overflow-x:auto">
+            <table class="tbl" id="epTable">
+              <thead><tr><th>轨道</th><th>Ep</th><th>Loss</th><th>Val AUC</th><th>24槽F1 / OOD AUC</th><th>真人误报 / OOD TPR</th><th>后期准</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: 盲测 PK 与历代榜单 -->
+    <section class="view" id="view-board">
+      <div class="grid-2" style="margin-bottom:22px">
+        <div class="sec-panel">
+          <div class="sec-hd">
+            <div class="sec-title">🏆 声学 7 大极端工况零泄露 PK（v3.1-mid vs v3.5-mid）</div>
+            <span class="sec-sub" id="audPkTag">等待阶段 4</span>
+          </div>
+          <div style="overflow-x:auto">
+            <table class="tbl" id="tblAudioPk">
+              <thead><tr><th>盲测工况（零泄露）</th><th>旧版 v3.1</th><th>新版 v3.5</th><th>提升</th></tr></thead>
+              <tbody><tr><td colspan="4" style="color:var(--muted);text-align:center">声学训练完成后自动跑 7 大极端工况同口径盲测 PK...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="sec-panel">
+          <div class="sec-hd">
+            <div class="sec-title">🚀 视频 Sora / Kling 跨家族 OOD 消融（436 条困难视频）</div>
+            <span class="sec-sub" id="vidPkTag">等待阶段 7</span>
+          </div>
+          <div style="overflow-x:auto">
+            <table class="tbl" id="tblVideoPk">
+              <thead><tr><th>AEGIS Hard OOD 指标</th><th>仅单帧 v3.5</th><th>+Temporal-Diff</th><th>提升</th></tr></thead>
+              <tbody><tr><td colspan="4" style="color:var(--muted);text-align:center">视频时序头完成后自动在未见 Sora/Kling 上执行消融...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec-panel">
+        <div class="sec-hd">
+          <div class="sec-title">SilentLens 全代际演进总榜（v1.0 → v3.5 双模态）</div>
+          <span class="sec-sub" style="font-family:var(--mono)">零泄露门禁 · 全图零 ConvInteger</span>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="tbl" id="tblBlind">
+            <thead><tr><th>版本</th><th>定位</th><th>声学 AUC</th><th>24槽定位</th><th>真人误报</th><th>视觉/时序亮点</th><th>隔离门禁</th><th>端侧体积</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: 完整训练日志 -->
+    <section class="view" id="view-logs">
+      <div class="sec-panel">
+        <div class="sec-hd">
+          <div class="sec-title">完整云端训练日志</div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <div class="mini-tabs" id="logFilter">
+              <button class="mini-btn active" data-lf="all">全部</button>
+              <button class="mini-btn" data-lf="ep">Epoch / PK</button>
+              <button class="mini-btn" data-lf="warn">告警</button>
+            </div>
+            <input class="log-input" id="logSearch" placeholder="过滤关键词..." />
+            <button class="pill-btn" id="btnLogPause">锁定滚动</button>
+            <button class="pill-btn" id="btnLogCopy">复制</button>
+          </div>
+        </div>
+        <div class="log-view" id="logFull">等待日志流...</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+// =============================================================================
+// 1. WebAudio 精密机械翻页牌「啪嗒」物理声学引擎（无任何叮咚和弦）
+// =============================================================================
+let soundOn = false, audioCtx = null, _flapNoiseBuf = null;
+let _lastTickAt = 0, _lastSettleAt = 0;
+
+function ensureAudio() {
+  if (!soundOn) return null;
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  if (!_flapNoiseBuf) {
+    const sr = audioCtx.sampleRate;
+    const len = Math.floor(sr * 0.032);
+    const buf = audioCtx.createBuffer(1, len, sr);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const env = Math.pow(1 - i / len, 2.6);
+      ch[i] = (Math.random() * 2 - 1) * env;
+    }
+    _flapNoiseBuf = buf;
+  }
+  return audioCtx;
+}
+
+// 翻页叶片/陶瓷数字滚筒撞击挡板的真实三层“啪嗒”质感
+function playFlapClack(speedNorm = 0.75) {
+  const ctx = ensureAudio(); if (!ctx) return;
+  const nowMs = performance.now();
+  if (nowMs - _lastTickAt < 22) return; // 防多滚筒同帧堆叠破音，保留颗颗分明层次
+  _lastTickAt = nowMs;
+
+  const t = ctx.currentTime;
+  const v = Math.max(0.35, Math.min(1.0, speedNorm));
+  const jitter = (Math.random() - 0.5) * 220;
+
+  // 层 1：叶片瞬间拍击挡板的清脆空气爆裂（带通滤波噪声）
+  const n1 = ctx.createBufferSource();
+  n1.buffer = _flapNoiseBuf;
+  const bp1 = ctx.createBiquadFilter();
+  bp1.type = 'bandpass';
+  bp1.frequency.setValueAtTime(1750 + v * 950 + jitter, t);
+  bp1.Q.setValueAtTime(1.55, t);
+  const g1 = ctx.createGain();
+  g1.gain.setValueAtTime(0.001, t);
+  g1.gain.linearRampToValueAtTime(0.16 * v, t + 0.0016);
+  g1.gain.exponentialRampToValueAtTime(0.0001, t + 0.021);
+  n1.connect(bp1); bp1.connect(g1); g1.connect(ctx.destination);
+  n1.start(t); n1.stop(t + 0.024);
+
+  // 层 2：厚实阻尼机身腔体共鸣（赋予“啪嗒”重量感，不发飘）
+  const body = ctx.createOscillator();
+  body.type = 'sine';
+  body.frequency.setValueAtTime(215 + v * 55 + jitter * 0.12, t);
+  body.frequency.exponentialRampToValueAtTime(64, t + 0.024);
+  const g2 = ctx.createGain();
+  g2.gain.setValueAtTime(0.001, t);
+  g2.gain.linearRampToValueAtTime(0.14 * v, t + 0.0018);
+  g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.028);
+  body.connect(g2); g2.connect(ctx.destination);
+  body.start(t); body.stop(t + 0.030);
+
+  // 层 3：5.5ms 后棘轮微回弹（形成真实“啪-嗒”机械尾音）
+  const t2 = t + 0.0055;
+  const n2 = ctx.createBufferSource();
+  n2.buffer = _flapNoiseBuf;
+  const bp2 = ctx.createBiquadFilter();
+  bp2.type = 'bandpass';
+  bp2.frequency.setValueAtTime(3600 + jitter * 0.8, t2);
+  bp2.Q.setValueAtTime(2.6, t2);
+  const g3 = ctx.createGain();
+  g3.gain.setValueAtTime(0.001, t2);
+  g3.gain.linearRampToValueAtTime(0.065 * v, t2 + 0.0012);
+  g3.gain.exponentialRampToValueAtTime(0.0001, t2 + 0.011);
+  n2.connect(bp2); bp2.connect(g3); g3.connect(ctx.destination);
+  n2.start(t2); n2.stop(t2 + 0.014);
+}
+
+// 滚筒停稳卡入凹槽时的沉稳落锁声
+function playSettleClack() {
+  const ctx = ensureAudio(); if (!ctx) return;
+  const nowMs = performance.now();
+  if (nowMs - _lastSettleAt < 36) return;
+  _lastSettleAt = nowMs;
+
+  const t = ctx.currentTime;
+  const n = ctx.createBufferSource();
+  n.buffer = _flapNoiseBuf;
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(1280 + (Math.random() - 0.5) * 140, t);
+  bp.Q.setValueAtTime(1.3, t);
+  const gn = ctx.createGain();
+  gn.gain.setValueAtTime(0.001, t);
+  gn.gain.linearRampToValueAtTime(0.11, t + 0.002);
+  gn.gain.exponentialRampToValueAtTime(0.0001, t + 0.025);
+  n.connect(bp); bp.connect(gn); gn.connect(ctx.destination);
+  n.start(t); n.stop(t + 0.028);
+
+  const thump = ctx.createOscillator();
+  thump.type = 'triangle';
+  thump.frequency.setValueAtTime(155, t);
+  thump.frequency.exponentialRampToValueAtTime(48, t + 0.028);
+  const gt = ctx.createGain();
+  gt.gain.setValueAtTime(0.001, t);
+  gt.gain.linearRampToValueAtTime(0.11, t + 0.002);
+  gt.gain.exponentialRampToValueAtTime(0.0001, t + 0.032);
+  thump.connect(gt); gt.connect(ctx.destination);
+  thump.start(t); thump.stop(t + 0.034);
+}
+
+function fmtSec(s) {
+  if (s == null || !isFinite(s)) return '--';
+  s = Math.max(0, Math.floor(s));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return h > 0 ? `${h}h ${m}m` : (m > 0 ? `${m}m ${String(sec).padStart(2,'0')}s` : `${sec}s`);
+}
+function fmtClock(sec) {
+  if (sec == null || !isFinite(sec) || sec <= 0) return '--:--';
+  const d = new Date(Date.now() + sec * 1000);
+  return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function toast(t, b, good = false) {
+  const w = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast' + (good ? ' good' : '');
+  el.innerHTML = `<div class="toast-t">${esc(t)}</div><div class="toast-b">${esc(b)}</div>`;
+  w.appendChild(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 280); }, 4200);
+}
+
+// =============================================================================
+// 2. 真 3D 圆柱十棱柱 · 二阶阻尼弹簧物理翻滚滚筒引擎
+// =============================================================================
+const _drums = new Set();
+let _raf = false;
+function _stepDrums(now) {
+  let alive = false;
+  for (const d of _drums) {
+    const dt = Math.min(0.032, Math.max(0.004, (now - (d.lastT || now)) / 1000));
+    d.lastT = now;
+    if (now < d.startAt) { alive = true; continue; }
+    const diff = d.target - d.angle;
+    const acc = diff * d.k - d.v * d.c;
+    d.v += acc * dt;
+    d.angle += d.v * dt;
+    const slot = Math.round(d.angle / 36);
+    if (slot !== d.lastSlot && d.tick && Math.abs(d.v) > 45) {
+      d.lastSlot = slot;
+      playFlapClack(Math.min(1.0, Math.abs(d.v) / 680));
+    }
+    d.el.style.transform = `translateZ(calc(-1 * var(--tz))) rotateX(${-d.angle.toFixed(2)}deg)`;
+    if (Math.abs(diff) < 0.25 && Math.abs(d.v) < 1.2) {
+      d.angle = d.target; d.v = 0;
+      d.el.style.transform = `translateZ(calc(-1 * var(--tz))) rotateX(${-d.angle.toFixed(2)}deg)`;
+      if (d.tick) playSettleClack();
+      if (d.win) { d.win.classList.remove('sheen'); void d.win.offsetWidth; d.win.classList.add('sheen'); }
+      _drums.delete(d);
+    } else alive = true;
+  }
+  if (alive) requestAnimationFrame(_stepDrums); else _raf = false;
+}
+
+class SlotOdometer {
+  constructor(sel, { template = '00.0', unit = '', tone = '', tick = true } = {}) {
+    this.mount = document.querySelector(sel);
+    this.template = template; this.unit = unit; this.tone = tone; this.tick = tick;
+    this.lastStr = null; this.drums = [];
+    this._build(template);
+  }
+  _build(tpl) {
+    this.mount.innerHTML = '';
+    const root = document.createElement('div');
+    root.className = `slot-counter size-lg ${this.tone ? 'tone-' + this.tone : ''}`;
+    this.root = root; this.drums = [];
+    for (let i = 0; i < tpl.length; i++) {
+      const ch = tpl[i];
+      if (/\d/.test(ch)) {
+        const win = document.createElement('div'); win.className = 'slot-window';
+        const drum = document.createElement('div'); drum.className = 'slot-drum';
+        for (let n = 0; n < 10; n++) {
+          const f = document.createElement('div'); f.className = 'slot-face';
+          f.textContent = n;
+          f.style.transform = `rotateX(${n * 36}deg) translateZ(var(--tz))`;
+          drum.appendChild(f);
+        }
+        win.appendChild(drum); root.appendChild(win);
+        this.drums.push({ el: drum, win, angle: 0, target: 0, v: 0, k: 170, c: 16, startAt: 0, lastT: 0, lastSlot: 0, tick: this.tick });
+      } else {
+        const sep = document.createElement('span'); sep.className = 'slot-sep'; sep.textContent = ch; root.appendChild(sep);
+      }
+    }
+    if (this.unit) {
+      const u = document.createElement('span'); u.className = 'slot-unit'; u.textContent = this.unit; root.appendChild(u);
+    }
+    this.mount.appendChild(root);
+  }
+  setUnit(u) { this.unit = u; const el = this.mount.querySelector('.slot-unit'); if (el) el.textContent = u; }
+  setTone(tone) { this.tone = tone; if (this.root) this.root.className = `slot-counter size-lg ${tone ? 'tone-' + tone : ''}`; }
+  setValue(str, { extraSpins = false, forceRoll = false } = {}) {
+    if (!str) return;
+    if (str.length !== this.template.length) {
+      this.template = str.replace(/\d/g, '0'); this._build(this.template); this.lastStr = null;
+    }
+    const digs = [...str].filter(c => /\d/.test(c)).map(c => parseInt(c, 10));
+    if (this.lastStr === str && !forceRoll) return;
+    this.lastStr = str;
+    const now = performance.now();
+    digs.forEach((dg, i) => {
+      const d = this.drums[i]; if (!d) return;
+      const cur = ((Math.round(d.target / 36) % 10) + 10) % 10;
+      let delta = dg - cur; if (delta < 0) delta += 10;
+      if (delta === 0 && !forceRoll && !extraSpins) return;
+      const fromR = this.drums.length - 1 - i;
+      const spins = forceRoll ? (fromR < 2 ? 2 : 1) : (extraSpins && fromR === 0 ? 1 : 0);
+      d.target += (spins * 10 + delta) * 36;
+      d.k = 148 + fromR * 18;
+      d.c = 14.5 + fromR * 1.1;
+      d.startAt = now + i * 42;
+      d.lastT = now;
+      _drums.add(d);
+    });
+    if (!_raf && _drums.size) { _raf = true; requestAnimationFrame(_stepDrums); }
+  }
+}
+
+const odos = {
+  prog:  new SlotOdometer('#slotProg',  { template: '00.0', unit: '%', tone: 'blue', tick: true }),
+  loss:  new SlotOdometer('#slotLoss',  { template: '0.000', tick: true }),
+  auc:   new SlotOdometer('#slotAuc',   { template: '0.000', tick: true }),
+  guard: new SlotOdometer('#slotGuard', { template: '00.0', unit: '%', tick: true }),
+  speed: new SlotOdometer('#slotSpeed', { template: '000', unit: '/s', tick: true }),
+  eta:   new SlotOdometer('#slotEta',   { template: '00:00', tick: true }),
+};
+
+// =============================================================================
+// 3. 视图导航、轨道切换、演示模式与试滚彩蛋
+// =============================================================================
+let state = null, stepWin = 'all', trackMode = 'auto', logFilter = 'all', logPaused = false;
+let hoverEp = null, hidden = new Set();
+
+function switchView(name) {
+  document.querySelectorAll('[data-view]').forEach(el => el.classList.toggle('active', el.dataset.view === name));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
+  document.body.classList.remove('drawer-open');
+  setTimeout(renderCharts, 30);
+}
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => switchView(b.dataset.view));
+document.getElementById('btnGoFullLog').onclick = () => switchView('logs');
+document.getElementById('btnMobDrawer').onclick = () => document.body.classList.toggle('drawer-open');
+document.getElementById('mobBackdrop').onclick = () => document.body.classList.remove('drawer-open');
+
+function setTrackMode(t) {
+  if (t === 'board') { switchView('board'); return; }
+  trackMode = t;
+  document.querySelectorAll('#trackSelector .mini-btn').forEach(b => b.classList.toggle('active', b.dataset.track === t));
+  document.querySelectorAll('#sbStageList .sb-tier-row').forEach(r => r.classList.toggle('selected', r.dataset.pick === t));
+  if (state) { renderCharts(); }
+}
+document.querySelectorAll('#trackSelector .mini-btn').forEach(b => b.onclick = () => setTrackMode(b.dataset.track));
+document.querySelectorAll('#sbStageList [data-pick]').forEach(r => r.onclick = () => setTrackMode(r.dataset.pick));
+document.querySelectorAll('.pipe-node').forEach(n => n.onclick = () => setTrackMode(n.dataset.jump));
+document.querySelectorAll('#stepWin .mini-btn').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#stepWin .mini-btn').forEach(x => x.classList.remove('active'));
+  b.classList.add('active'); stepWin = b.dataset.win; drawStep();
+});
+document.querySelectorAll('#logFilter .mini-btn').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#logFilter .mini-btn').forEach(x => x.classList.remove('active'));
+  b.classList.add('active'); logFilter = b.dataset.lf; if (state) renderLogs(state.logs || []);
+});
+document.getElementById('logSearch').oninput = () => { if (state) renderLogs(state.logs || []); };
+document.getElementById('btnLogPause').onclick = function() { logPaused = !logPaused; this.classList.toggle('active', logPaused); this.textContent = logPaused ? '恢复滚动' : '锁定滚动'; };
+document.getElementById('btnLogCopy').onclick = async () => {
+  await navigator.clipboard.writeText((state && state.logs ? state.logs.join('\n') : ''));
+  toast('已复制云端日志', `${state && state.logs ? state.logs.length : 0} 行`);
+};
+function toggleSound() {
+  soundOn = !soundOn;
+  document.getElementById('soundTxt').textContent = soundOn ? '机械啪嗒：开' : '机械啪嗒：关';
+  const mb = document.getElementById('btnMobSound');
+  if (mb) { mb.textContent = soundOn ? '🔊 啪嗒' : '🔇 啪嗒'; mb.classList.toggle('on', soundOn); }
+  if (soundOn) {
+    // 开启时给一声清脆有重量的机械翻页双连扣（无任何叮咚和弦）
+    playFlapClack(0.9);
+    setTimeout(() => playSettleClack(), 68);
+  }
+}
+document.getElementById('btnSound').onclick = toggleSound;
+document.getElementById('btnMobSound').onclick = toggleSound;
+document.getElementById('btnPresent').onclick = () => { document.body.classList.add('present'); setTimeout(renderCharts, 40); };
+document.getElementById('btnExitPresent').onclick = () => { document.body.classList.remove('present'); setTimeout(renderCharts, 40); };
+function triggerTestRoll() {
+  odos.prog.setValue((Math.random()*99).toFixed(1).padStart(4,'0'), { forceRoll: true });
+  odos.loss.setValue((Math.random()*1.6).toFixed(3), { forceRoll: true });
+  odos.auc.setValue((0.88+Math.random()*0.11).toFixed(3), { forceRoll: true });
+  odos.guard.setValue((Math.random()*18).toFixed(1).padStart(4,'0'), { forceRoll: true });
+  odos.speed.setValue(String(Math.floor(80+Math.random()*420)).padStart(3,'0'), { forceRoll: true });
+  odos.eta.setValue(`${String(Math.floor(Math.random()*55)).padStart(2,'0')}:${String(Math.floor(Math.random()*59)).padStart(2,'0')}`, { forceRoll: true });
+  toast('3D 滚筒物理引擎测试', '十棱柱二阶阻尼弹簧 · 机械翻页啪嗒', true);
+}
+document.getElementById('btnTestRoll').onclick = triggerTestRoll;
+document.getElementById('btnMobRoll').onclick = triggerTestRoll;
+window.addEventListener('resize', renderCharts);
+
+function curTrack() {
+  if (trackMode !== 'auto') return trackMode;
+  const st = state && state.active_track;
+  if (st === 'audio_pro' || st === 'audio_mid' || st === 'video_temporal') return st;
+  return 'audio_pro';
+}
+
+// =============================================================================
+// 4. HiDPI 交互式 Canvas 图表引擎（呼吸点 + 联动十字准星 + Tooltip）
+// =============================================================================
+function hiCanvas(id, h) {
+  const c = document.getElementById(id); if (!c) return null;
+  const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+  const pad = window.innerWidth <= 860 ? 24 : 36;
+  const w = Math.max(200, c.parentElement.clientWidth - pad);
+  const rh = window.innerWidth <= 860 ? Math.round(h * 0.88) : h;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(rh * dpr)) {
+    c.width = Math.round(w * dpr); c.height = Math.round(rh * dpr);
+    c.style.width = w + 'px'; c.style.height = rh + 'px';
+  }
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, rh);
+  return { ctx, w, h: rh };
+}
+function setLegend(id, items) {
+  const el = document.getElementById(id); if (!el) return;
+  el.innerHTML = items.map(it =>
+    `<span class="leg-item ${hidden.has(it.k)?'off':''}" data-k="${it.k}"><i class="leg-line" style="background:${it.dash?'transparent':it.c}${it.dash?';border-top:1.8px dashed '+it.c+';height:0':''}"></i>${it.l}</span>`
+  ).join('');
+  el.querySelectorAll('.leg-item').forEach(x => x.onclick = () => {
+    const k = x.dataset.k;
+    if (hidden.has(k)) hidden.delete(k); else hidden.add(k);
+    renderCharts();
+  });
+}
+function showTT(e, title, rows) {
+  const tt = document.getElementById('tooltip');
+  tt.innerHTML = `<div class="tt-h">${esc(title)}</div>` + rows.map(r =>
+    `<div class="tt-r"><span style="display:flex;align-items:center;gap:6px"><i class="leg-line" style="background:${r.c}"></i>${esc(r.k)}</span><span class="tt-v">${esc(r.v)}</span></div>`
+  ).join('');
+  let x = e.clientX + 14, y = e.clientY + 14;
+  if (x + 220 > window.innerWidth) x = e.clientX - 220;
+  if (y + 190 > window.innerHeight) y = e.clientY - 180;
+  tt.style.left = x + 'px'; tt.style.top = y + 'px'; tt.classList.add('show');
+}
+function hideTT() { document.getElementById('tooltip').classList.remove('show'); }
+function ema(arr, a = 0.22) {
+  const o = []; let p = null;
+  for (const v of arr) { if (v == null || !isFinite(v)) { o.push(p); continue; } p = p == null ? v : a*v+(1-a)*p; o.push(p); }
+  return o;
+}
+
+let _gStep = null, _gAuc = null, _gGuard = null;
+
+function drawStep() {
+  const o = hiCanvas('cStep', 240); if (!o) return;
+  const { ctx, w, h } = o;
+  const stId = state && state.stage;
+  const pad = { l: 46, r: 48, t: 18, b: 24 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+
+  // 第五步视频特征抽取专属实时看板：绘制抽取条数推进面积图 + 实时吞吐速率柱 + 呼吸光圈！
+  if (stId === 'video_extract' && trackMode === 'auto') {
+    const vpts = ((state && state.step_history) ? state.step_history : []).filter(p => p.track === 'video_extract');
+    document.getElementById('stepChartTitle').textContent = '🎬 第 5 步实时监控 · AEGIS 视频特征 GPU 抽取脉搏';
+    document.getElementById('stepChartSub').textContent = `左轴已抽视频进度 (%) · 右轴实时吞吐 (vid/s) · 当前 ${state.step || 0}/${state.step_total || 5112} 条`;
+    setLegend('legStep', [
+      { k: 'v_pct', l: '抽帧完成%', c: '#2563eb' },
+      { k: 'v_spd', l: '吞吐 vid/s', c: '#10b981' },
+    ]);
+    ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) { const y = pad.t + ph * i / 4; ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke(); }
+    const ptsShow = vpts.length ? vpts : [{ step: state.step || 0, step_total: state.step_total || 5112, speed: parseFloat(String(state.iter_speed || '0')) || 0, ts: (state.updated_at || '').slice(-8) }];
+    const tot = Math.max(1, Number(state.step_total || 5112));
+    const spdMax = Math.max(20, ...ptsShow.map(p => p.speed || 0)) * 1.25;
+    const xAt = i => ptsShow.length <= 1 ? pad.l + pw * 0.5 : pad.l + (i / (ptsShow.length - 1)) * pw;
+    const yPct = st => pad.t + (1 - Math.max(0, Math.min(1, st / tot))) * ph;
+    const ySpd = sp => pad.t + (1 - Math.max(0, Math.min(1, sp / spdMax))) * ph;
+
+    if (!hidden.has('v_spd')) {
+      const bw = Math.max(5, Math.min(18, (pw / Math.max(2, ptsShow.length)) * 0.48));
+      ctx.fillStyle = 'rgba(16,185,129,0.22)';
+      ptsShow.forEach((p, i) => {
+        const y0 = ySpd(p.speed || 0);
+        ctx.fillRect(xAt(i) - bw / 2, y0, bw, pad.t + ph - y0);
+      });
+    }
+    if (!hidden.has('v_pct')) {
+      if (ptsShow.length >= 2) {
+        const g = ctx.createLinearGradient(0, pad.t, 0, pad.t + ph);
+        g.addColorStop(0, 'rgba(37,99,235,0.16)'); g.addColorStop(1, 'rgba(37,99,235,0.01)');
+        ctx.beginPath();
+        ptsShow.forEach((p, i) => i ? ctx.lineTo(xAt(i), yPct(p.step)) : ctx.moveTo(xAt(i), yPct(p.step)));
+        ctx.lineTo(xAt(ptsShow.length - 1), pad.t + ph); ctx.lineTo(xAt(0), pad.t + ph); ctx.closePath();
+        ctx.fillStyle = g; ctx.fill();
+        ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2.4; ctx.beginPath();
+        ptsShow.forEach((p, i) => i ? ctx.lineTo(xAt(i), yPct(p.step)) : ctx.moveTo(xAt(i), yPct(p.step)));
+        ctx.stroke();
+      }
+      const lp = ptsShow[ptsShow.length - 1], lx = xAt(ptsShow.length - 1), ly = yPct(lp.step);
+      const pulse = (Math.sin(performance.now() / 320) + 1) * 0.5;
+      ctx.beginPath(); ctx.arc(lx, ly, 5 + pulse * 8, 0, Math.PI * 2); ctx.fillStyle = `rgba(37,99,235,${0.26 - pulse * 0.20})`; ctx.fill();
+      ctx.beginPath(); ctx.arc(lx, ly, 4, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#1e3a8a'; ctx.font = '700 11px ui-monospace,monospace'; ctx.textAlign = 'center';
+      ctx.fillText(`${lp.step}/${tot} (${(100 * lp.step / tot).toFixed(1)}%) · ${(lp.speed || 0).toFixed(1)} vid/s`, Math.max(pad.l + 95, Math.min(w - pad.r - 95, lx)), Math.max(pad.t + 14, ly - 13));
+    }
+    ctx.fillStyle = '#9ca3af'; ctx.font = '10px ui-monospace,monospace';
+    for (let i = 0; i <= 4; i++) {
+      const y = pad.t + ph * i / 4 + 3.5;
+      ctx.textAlign = 'right'; ctx.fillText((100 - i * 25) + '%', pad.l - 6, y);
+      ctx.textAlign = 'left'; ctx.fillText((spdMax * (1 - i / 4)).toFixed(0) + '/s', w - pad.r + 6, y);
+    }
+    ctx.textAlign = 'left'; ctx.fillText(ptsShow[0].ts || '', pad.l, h - 6);
+    ctx.textAlign = 'right'; ctx.fillText(ptsShow[ptsShow.length - 1].ts || '', w - pad.r, h - 6);
+    ctx.textAlign = 'left';
+    _gStep = { mode: 'vext', pts: ptsShow, tot, xAt };
+    return;
+  }
+
+  const tr = curTrack();
+  let pts = ((state && state.step_history) ? state.step_history : []).filter(p => p.track === tr && p.loss != null);
+
+  // 若当前处于数据准备/抽帧期尚无训练 Step Loss，自动切为实时云端遥测脉搏（GPU/显存/总进度呼吸曲线）
+  if (!pts.length) {
+    document.getElementById('stepChartTitle').textContent = '实时云端遥测脉搏（数据准备 / 抽帧期）';
+    document.getElementById('stepChartSub').textContent = '总进度推进 · GPU 利用率 · 温度实时监测（进入训练阶段自动切换 Step Loss 脉搏）';
+    setLegend('legStep', [
+      { k: 'g_prog', l: '总进度%', c: '#2563eb' },
+      { k: 'g_util', l: 'GPU%', c: '#10b981' },
+      { k: 'g_temp', l: '温度°C', c: '#d97706', dash: true },
+    ]);
+    let gpts = (state && state.gpu_history) ? state.gpu_history : [];
+    if (stepWin !== 'all') gpts = gpts.slice(-parseInt(stepWin, 10));
+    ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) { const y = pad.t + ph * i / 4; ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke(); }
+    if (!gpts.length) {
+      ctx.fillStyle = '#9ca3af'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('正在采集首批遥测心电图采样...', pad.l + pw / 2, pad.t + ph / 2); ctx.textAlign = 'left';
+      _gStep = null; return;
+    }
+    const xAt = i => gpts.length <= 1 ? pad.l + pw / 2 : pad.l + (i / (gpts.length - 1)) * pw;
+    const yP = v => pad.t + (1 - Math.max(0, Math.min(100, v)) / 100) * ph;
+    const drawLine = (key, getter, c, dash=false, fill=false) => {
+      if (hidden.has(key)) return;
+      if (fill && gpts.length >= 2) {
+        const g = ctx.createLinearGradient(0, pad.t, 0, pad.t + ph);
+        g.addColorStop(0, 'rgba(37,99,235,0.12)'); g.addColorStop(1, 'rgba(37,99,235,0)');
+        ctx.beginPath(); gpts.forEach((p, i) => i ? ctx.lineTo(xAt(i), yP(getter(p))) : ctx.moveTo(xAt(i), yP(getter(p))));
+        ctx.lineTo(xAt(gpts.length-1), pad.t+ph); ctx.lineTo(xAt(0), pad.t+ph); ctx.closePath(); ctx.fillStyle = g; ctx.fill();
+      }
+      ctx.save(); if (dash) ctx.setLineDash([4,4]);
+      ctx.strokeStyle = c; ctx.lineWidth = dash ? 1.5 : 2; ctx.beginPath();
+      gpts.forEach((p, i) => i ? ctx.lineTo(xAt(i), yP(getter(p))) : ctx.moveTo(xAt(i), yP(getter(p))));
+      ctx.stroke(); ctx.restore();
+    };
+    drawLine('g_util', p => p.util, '#10b981');
+    drawLine('g_temp', p => p.temp, '#d97706', true);
+    drawLine('g_prog', p => p.prog, '#2563eb', false, true);
+    const lx = xAt(gpts.length-1), ly = yP(gpts[gpts.length-1].prog);
+    const pulse = (Math.sin(performance.now() / 360) + 1) * 0.5;
+    ctx.beginPath(); ctx.arc(lx, ly, 4 + pulse * 6.5, 0, Math.PI*2); ctx.fillStyle = `rgba(37,99,235,${0.24 - pulse*0.18})`; ctx.fill();
+    ctx.beginPath(); ctx.arc(lx, ly, 3.2, 0, Math.PI*2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.fillStyle = '#9ca3af'; ctx.font = '10px ui-monospace,monospace';
+    for (let i = 0; i <= 4; i++) {
+      const y = pad.t + ph*i/4 + 3.5;
+      ctx.textAlign = 'right'; ctx.fillText((100 - i*25)+'%', pad.l - 6, y);
+      ctx.textAlign = 'left'; ctx.fillText((100 - i*25)+'°', w - pad.r + 6, y);
+    }
+    ctx.textAlign = 'left'; ctx.fillText(gpts[0].ts, pad.l, h - 6);
+    ctx.textAlign = 'right'; ctx.fillText(gpts[gpts.length-1].ts, w - pad.r, h - 6);
+    ctx.textAlign = 'left';
+    _gStep = { mode: 'gpu', pts: gpts, xAt };
+    return;
+  }
+
+  document.getElementById('stepChartTitle').textContent = 'Step 级收敛脉搏';
+  document.getElementById('stepChartSub').textContent = '原始 Loss · EMA 平滑 · 右轴学习率 · 底部吞吐柱';
+  setLegend('legStep', [
+    { k: 's_raw', l: '原始', c: '#cbd5e1' },
+    { k: 's_ema', l: 'EMA', c: '#111827' },
+    { k: 's_lr',  l: 'LR', c: '#2563eb', dash: true },
+    { k: 's_spd', l: '吞吐', c: 'rgba(147,197,253,0.75)' },
+  ]);
+  if (stepWin !== 'all') pts = pts.slice(-parseInt(stepWin, 10));
+  ctx.fillStyle = '#9ca3af'; ctx.font = '10px ui-monospace,monospace'; ctx.textAlign = 'right';
+  ctx.fillText(`隔离轨道: ${tr}`, w - pad.r, 11); ctx.textAlign = 'left';
+
+  ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) { const y = pad.t + ph * i / 4; ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke(); }
+
+  const ls = pts.map(p => p.loss).filter(v => v != null);
+  let lMin = Math.min(...ls), lMax = Math.max(...ls);
+  if (lMax - lMin < 0.05) { lMin = Math.max(0, lMin - 0.15); lMax += 0.15; }
+  else { const m = (lMax - lMin) * 0.14; lMin = Math.max(0, lMin - m); lMax += m; }
+  const lrMax = Math.max(1e-6, ...pts.map(p => p.lr || 0)) * 1.15;
+  const spdMax = Math.max(10, ...pts.map(p => p.speed || 0)) * 1.4;
+  const xAt = i => pts.length <= 1 ? pad.l + pw / 2 : pad.l + (i / (pts.length - 1)) * pw;
+  const yL = v => pad.t + (1 - (v - lMin) / (lMax - lMin)) * ph;
+  const yR = v => pad.t + (1 - v / lrMax) * ph;
+
+  if (!hidden.has('s_spd')) {
+    const bw = Math.max(2, Math.min(8, (pw / Math.max(1, pts.length)) * 0.52));
+    ctx.fillStyle = 'rgba(191,219,254,0.55)';
+    pts.forEach((p, i) => { if (!p.speed) return; const bh = (p.speed / spdMax) * ph * 0.34; ctx.fillRect(xAt(i) - bw/2, pad.t + ph - bh, bw, bh); });
+  }
+  if (!hidden.has('s_raw')) {
+    ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.2; ctx.beginPath();
+    pts.forEach((p, i) => i ? ctx.lineTo(xAt(i), yL(p.loss ?? lMin)) : ctx.moveTo(xAt(i), yL(p.loss ?? lMin)));
+    ctx.stroke();
+  }
+  const em = ema(pts.map(p => p.loss), 0.22);
+  if (!hidden.has('s_ema')) {
+    const g = ctx.createLinearGradient(0, pad.t, 0, pad.t + ph);
+    g.addColorStop(0, 'rgba(37,99,235,0.09)'); g.addColorStop(1, 'rgba(37,99,235,0.0)');
+    ctx.beginPath();
+    pts.forEach((_, i) => i ? ctx.lineTo(xAt(i), yL(em[i] ?? lMin)) : ctx.moveTo(xAt(i), yL(em[i] ?? lMin)));
+    ctx.lineTo(xAt(pts.length-1), pad.t+ph); ctx.lineTo(xAt(0), pad.t+ph); ctx.closePath(); ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = '#111827'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.beginPath();
+    pts.forEach((_, i) => i ? ctx.lineTo(xAt(i), yL(em[i] ?? lMin)) : ctx.moveTo(xAt(i), yL(em[i] ?? lMin)));
+    ctx.stroke();
+    const lx = xAt(pts.length-1), ly = yL(em[pts.length-1] ?? lMin);
+    const pulse = (Math.sin(performance.now() / 360) + 1) * 0.5;
+    ctx.beginPath(); ctx.arc(lx, ly, 4 + pulse * 6, 0, Math.PI*2); ctx.fillStyle = `rgba(37,99,235,${0.22 - pulse*0.18})`; ctx.fill();
+    ctx.beginPath(); ctx.arc(lx, ly, 3.2, 0, Math.PI*2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#111827'; ctx.lineWidth = 1.8; ctx.stroke();
+  }
+  if (!hidden.has('s_lr')) {
+    ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 1.3; ctx.beginPath();
+    pts.forEach((p, i) => i ? ctx.lineTo(xAt(i), yR(p.lr || 0)) : ctx.moveTo(xAt(i), yR(p.lr || 0)));
+    ctx.stroke(); ctx.restore();
+  }
+  ctx.fillStyle = '#9ca3af'; ctx.font = '10px ui-monospace,monospace';
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + ph * i / 4 + 3.5;
+    ctx.textAlign = 'right'; ctx.fillText((lMax - (lMax-lMin)*i/4).toFixed(2), pad.l - 6, y);
+    ctx.textAlign = 'left'; ctx.fillText((lrMax * (1 - i/4)).toExponential(1), w - pad.r + 6, y);
+  }
+  ctx.textAlign = 'left'; ctx.fillText(pts[0].label || '', pad.l, h - 6);
+  ctx.textAlign = 'right'; ctx.fillText(pts[pts.length-1].label || '', w - pad.r, h - 6);
+  ctx.textAlign = 'left';
+  _gStep = { mode: 'step', pts, em, xAt };
+}
+
+function drawAuc() {
+  const o = hiCanvas('cAuc', 240); if (!o) return;
+  const { ctx, w, h } = o;
+  const tr = curTrack();
+  const isVid = tr === 'video_temporal';
+  const eps = (state && state.track_epochs && state.track_epochs[tr]) || [];
+
+  document.getElementById('aucTitle').textContent = isVid
+    ? '视频 Temporal-Diff v3.5 收敛精度 × 单帧基线'
+    : `声学 v3.5 (${tr === 'audio_mid' ? 'Mid-6L' : 'Pro-12L'}) 收敛精度 × v3.1 基线`;
+
+  setLegend('legAuc', isVid ? [
+    { k: 'a_val', l: 'Val AUC', c: '#111827' },
+    { k: 'a_ood', l: 'Sora/Kling AUC', c: '#7c3aed' },
+    { k: 'a_loss', l: 'Loss', c: '#94a3b8', dash: true },
+  ] : [
+    { k: 'a_val', l: 'Val AUC', c: '#111827' },
+    { k: 'a_f1',  l: '24槽定位F1', c: '#2563eb' },
+    { k: 'a_eff', l: '后期加工准', c: '#10b981' },
+    { k: 'a_loss', l: 'Loss', c: '#94a3b8', dash: true },
+  ]);
+
+  const pad = { l: 44, r: 42, t: 16, b: 24 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+  ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) { const y = pad.t + ph * i / 4; ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke(); }
+  const maxEp = Math.max(eps.length, isVid ? 12 : (tr === 'audio_mid' ? 8 : 6));
+  const xAt = ep => maxEp <= 1 ? pad.l + pw/2 : pad.l + ((ep - 1)/(maxEp - 1))*pw;
+
+  const baseRef = isVid ? 0.72 : 0.9226;
+  const vals = [baseRef];
+  eps.forEach(e => [e.val_auc, e.frame_f1, e.effect_acc, e.ood_auc].forEach(v => { if (v > 0) vals.push(v); }));
+  let aMin = Math.max(0.35, Math.min(...vals) - 0.05), aMax = Math.min(1, Math.max(...vals) + 0.02);
+  if (aMax - aMin < 0.1) aMin = Math.max(0.35, aMax - 0.1);
+  const yA = v => pad.t + (1 - (v - aMin)/(aMax - aMin))*ph;
+
+  const by = yA(baseRef);
+  ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = '#d1d5db'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(pad.l, by); ctx.lineTo(w - pad.r, by); ctx.stroke(); ctx.restore();
+  ctx.fillStyle = '#9ca3af'; ctx.font = '10px ui-monospace,monospace'; ctx.textAlign = 'right';
+  ctx.fillText(isVid ? `单帧基线 ${baseRef.toFixed(2)}` : `v3.1-mid ${baseRef.toFixed(4)}`, w - pad.r - 4, Math.min(pad.t + ph - 4, by + 12));
+  ctx.textAlign = 'left';
+
+  if (!eps.length) {
+    ctx.fillStyle = '#9ca3af'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(`等待 ${tr} 完成首个 Epoch（当前可点击上方切换轨道）`, pad.l + pw/2, pad.t + ph/2); ctx.textAlign = 'left';
+    _gAuc = null; return;
+  }
+  const lv = eps.map(e => e.loss).filter(v => v != null);
+  const lMin = lv.length ? Math.max(0, Math.min(...lv)*0.85) : 0, lMax = lv.length ? Math.max(lMin+0.2, Math.max(...lv)*1.12) : 2;
+  const yL = v => pad.t + (1 - (v - lMin)/(lMax - lMin))*ph;
+
+  const drawL = (k, getter, c, dash=false, yF=yA, fill=false) => {
+    if (hidden.has(k)) return;
+    const ps = eps.map(e => ({ ep: e.epoch, v: getter(e) })).filter(p => p.v != null && (yF !== yA || p.v > 0));
+    if (!ps.length) return;
+    if (fill && ps.length >= 2) {
+      const g = ctx.createLinearGradient(0, pad.t, 0, pad.t + ph);
+      g.addColorStop(0, isVid ? 'rgba(124,58,237,0.10)' : 'rgba(37,99,235,0.09)');
+      g.addColorStop(1, 'rgba(37,99,235,0)');
+      ctx.beginPath(); ps.forEach((p, i) => i ? ctx.lineTo(xAt(p.ep), yF(p.v)) : ctx.moveTo(xAt(p.ep), yF(p.v)));
+      ctx.lineTo(xAt(ps[ps.length-1].ep), pad.t+ph); ctx.lineTo(xAt(ps[0].ep), pad.t+ph); ctx.closePath(); ctx.fillStyle = g; ctx.fill();
+    }
+    ctx.save(); if (dash) ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = c; ctx.lineWidth = dash ? 1.4 : 2; ctx.beginPath();
+    ps.forEach((p, i) => i ? ctx.lineTo(xAt(p.ep), yF(p.v)) : ctx.moveTo(xAt(p.ep), yF(p.v)));
+    ctx.stroke(); ctx.restore();
+    ps.forEach(p => {
+      ctx.beginPath(); ctx.arc(xAt(p.ep), yF(p.v), hoverEp === p.ep ? 4.5 : 2.6, 0, Math.PI*2);
+      ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 1.7; ctx.stroke();
+    });
+  };
+  drawL('a_loss', e => e.loss, '#94a3b8', true, yL);
+  if (isVid) {
+    drawL('a_ood', e => e.ood_auc, '#7c3aed', false, yA, true);
+    drawL('a_val', e => e.val_auc, '#111827');
+  } else {
+    drawL('a_eff', e => e.effect_acc, '#10b981');
+    drawL('a_f1',  e => e.frame_f1, '#2563eb', false, yA, true);
+    drawL('a_val', e => e.val_auc, '#111827');
+  }
+  if (hoverEp != null) {
+    ctx.save(); ctx.setLineDash([3,3]); ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(xAt(hoverEp), pad.t); ctx.lineTo(xAt(hoverEp), pad.t+ph); ctx.stroke(); ctx.restore();
+  }
+  ctx.fillStyle = '#9ca3af'; ctx.font = '10px ui-monospace,monospace';
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + ph*i/4 + 3.5;
+    ctx.textAlign = 'right'; ctx.fillText((aMax - (aMax-aMin)*i/4).toFixed(3), pad.l - 6, y);
+    ctx.textAlign = 'left'; ctx.fillText((lMax - (lMax-lMin)*i/4).toFixed(2), w - pad.r + 6, y);
+  }
+  ctx.textAlign = 'center';
+  for (let ep = 1; ep <= maxEp; ep++) { if (maxEp > 10 && ep % 2 === 0 && ep !== maxEp) continue; ctx.fillText('E'+ep, xAt(ep), h - 6); }
+  ctx.textAlign = 'left';
+  _gAuc = { eps, tr, isVid, xAt };
+}
+
+function drawGuard() {
+  const o = hiCanvas('cGuard', 240); if (!o) return;
+  const { ctx, w, h } = o;
+  const tr = curTrack();
+  const isVid = tr === 'video_temporal';
+  const eps = (state && state.track_epochs && state.track_epochs[tr]) || [];
+
+  document.getElementById('guardChartTitle').textContent = isVid
+    ? 'Sora / Kling 困难集 OOD 检出跃升'
+    : '声学真人误报压降与 5% 安全走廊';
+  document.getElementById('guardChartSub').textContent = isVid
+    ? '未见 Sora + 可灵 Kling 436 条 OOD 困难视频 · 目标 ≥85% 通关带'
+    : '未见说话人真人误报率 · 绿色阴影为 ≤5% 核心通关安全走廊';
+
+  setLegend('legGuard', isVid ? [
+    { k: 'g_tpr', l: 'OOD 检出率', c: '#059669' },
+    { k: 'g_auc', l: 'OOD AUC', c: '#7c3aed' },
+  ] : [
+    { k: 'g_fpr', l: '真人误报率', c: '#2563eb' },
+    { k: 'g_scr', l: '综合得分', c: '#10b981' },
+  ]);
+
+  const pad = { l: 44, r: 18, t: 16, b: 24 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+  const maxEp = Math.max(eps.length, isVid ? 12 : (tr === 'audio_mid' ? 8 : 6));
+  const xAt = ep => maxEp <= 1 ? pad.l + pw/2 : pad.l + ((ep - 1)/(maxEp - 1))*pw;
+
+  if (isVid) {
+    const yV = v => pad.t + (1 - Math.max(0, Math.min(1, v))) * ph;
+    const y85 = yV(0.85);
+    ctx.fillStyle = 'rgba(16,185,129,0.06)'; ctx.fillRect(pad.l, pad.t, pw, y85 - pad.t);
+    ctx.save(); ctx.setLineDash([4,4]); ctx.strokeStyle = 'rgba(16,185,129,0.65)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(pad.l, y85); ctx.lineTo(w-pad.r, y85); ctx.stroke(); ctx.restore();
+    ctx.fillStyle = '#059669'; ctx.font = '10px sans-serif'; ctx.fillText('目标 ≥ 85%', pad.l + 5, y85 - 5);
+    ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) { const y = pad.t + ph*i/4; ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w-pad.r, y); ctx.stroke(); }
+    if (!eps.length) {
+      ctx.fillStyle = '#9ca3af'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('等待阶段 6 视频时序头首轮 Epoch 回报', pad.l + pw/2, pad.t + ph/2); ctx.textAlign = 'left';
+      _gGuard = null; return;
+    }
+    const drawV = (k, getter, c, fill=false) => {
+      if (hidden.has(k)) return;
+      const ps = eps.map(e => ({ ep: e.epoch, v: getter(e) })).filter(p => p.v != null);
+      if (!ps.length) return;
+      if (fill && ps.length >= 2) {
+        const g = ctx.createLinearGradient(0, pad.t, 0, pad.t + ph);
+        g.addColorStop(0, 'rgba(5,150,105,0.12)'); g.addColorStop(1, 'rgba(5,150,105,0)');
+        ctx.beginPath(); ps.forEach((p, i) => i ? ctx.lineTo(xAt(p.ep), yV(p.v)) : ctx.moveTo(xAt(p.ep), yV(p.v)));
+        ctx.lineTo(xAt(ps[ps.length-1].ep), pad.t+ph); ctx.lineTo(xAt(ps[0].ep), pad.t+ph); ctx.closePath(); ctx.fillStyle = g; ctx.fill();
+      }
+      ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath();
+      ps.forEach((p, i) => i ? ctx.lineTo(xAt(p.ep), yV(p.v)) : ctx.moveTo(xAt(p.ep), yV(p.v))); ctx.stroke();
+      ps.forEach(p => { ctx.beginPath(); ctx.arc(xAt(p.ep), yV(p.v), hoverEp === p.ep ? 4.5 : 2.6, 0, Math.PI*2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 1.7; ctx.stroke(); });
+    };
+    drawV('g_auc', e => e.ood_auc, '#7c3aed');
+    drawV('g_tpr', e => e.ood_tpr, '#059669', true);
+    ctx.fillStyle = '#9ca3af'; ctx.font = '10px ui-monospace,monospace';
+    for (let i = 0; i <= 4; i++) { ctx.textAlign = 'right'; ctx.fillText((100 - i*25)+'%', pad.l - 5, pad.t + ph*i/4 + 3.5); }
+  } else {
+    const vals = [0.08]; eps.forEach(e => { if (e.real_fpr != null) vals.push(e.real_fpr); });
+    const yMax = Math.min(1, Math.max(0.10, Math.max(...vals)*1.22));
+    const yF = v => pad.t + (1 - v/yMax)*ph;
+    const y5 = yF(0.05);
+    ctx.fillStyle = 'rgba(16,185,129,0.065)'; ctx.fillRect(pad.l, y5, pw, pad.t + ph - y5);
+    ctx.save(); ctx.setLineDash([4,4]); ctx.strokeStyle = 'rgba(16,185,129,0.65)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(pad.l, y5); ctx.lineTo(w-pad.r, y5); ctx.stroke(); ctx.restore();
+    ctx.fillStyle = '#059669'; ctx.font = '10px sans-serif'; ctx.fillText('红线 ≤ 5%', pad.l + 5, Math.min(pad.t + ph - 5, y5 + 12));
+    ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) { const y = pad.t + ph*i/4; ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w-pad.r, y); ctx.stroke(); }
+    if (!eps.length) {
+      ctx.fillStyle = '#9ca3af'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`等待 ${tr} 完成首个 Epoch`, pad.l + pw/2, pad.t + ph/2); ctx.textAlign = 'left';
+      _gGuard = null; return;
+    }
+    if (!hidden.has('g_fpr')) {
+      const ps = eps.map(e => ({ ep: e.epoch, v: e.real_fpr })).filter(p => p.v != null);
+      if (ps.length >= 2) {
+        const g = ctx.createLinearGradient(0, pad.t, 0, pad.t + ph);
+        g.addColorStop(0, 'rgba(37,99,235,0.11)'); g.addColorStop(1, 'rgba(37,99,235,0)');
+        ctx.beginPath(); ps.forEach((p, i) => i ? ctx.lineTo(xAt(p.ep), yF(p.v)) : ctx.moveTo(xAt(p.ep), yF(p.v)));
+        ctx.lineTo(xAt(ps[ps.length-1].ep), pad.t+ph); ctx.lineTo(xAt(ps[0].ep), pad.t+ph); ctx.closePath(); ctx.fillStyle = g; ctx.fill();
+      }
+      ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2; ctx.beginPath();
+      ps.forEach((p, i) => i ? ctx.lineTo(xAt(p.ep), yF(p.v)) : ctx.moveTo(xAt(p.ep), yF(p.v))); ctx.stroke();
+      ps.forEach(p => { ctx.beginPath(); ctx.arc(xAt(p.ep), yF(p.v), hoverEp === p.ep ? 4.5 : 2.6, 0, Math.PI*2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 1.7; ctx.stroke(); });
+    }
+    ctx.fillStyle = '#9ca3af'; ctx.font = '10px ui-monospace,monospace';
+    for (let i = 0; i <= 4; i++) { ctx.textAlign = 'right'; ctx.fillText((yMax*(1-i/4)*100).toFixed(1)+'%', pad.l - 5, pad.t + ph*i/4 + 3.5); }
+  }
+  if (hoverEp != null) {
+    ctx.save(); ctx.setLineDash([3,3]); ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(xAt(hoverEp), pad.t); ctx.lineTo(xAt(hoverEp), pad.t+ph); ctx.stroke(); ctx.restore();
+  }
+  ctx.textAlign = 'center';
+  for (let ep = 1; ep <= maxEp; ep++) { if (maxEp > 10 && ep % 2 === 0 && ep !== maxEp) continue; ctx.fillText('E'+ep, xAt(ep), h - 6); }
+  ctx.textAlign = 'left';
+  _gGuard = { eps, tr, isVid, xAt };
+}
+
+function drawRadar() {
+  const o = hiCanvas('cRadar', 260); if (!o) return;
+  const { ctx, w, h } = o;
+  setLegend('legRadar', [
+    { k: 'r_pro',  l: 'v3.5-Pro', c: '#111827' },
+    { k: 'r_mid',  l: 'v3.5-Mid', c: '#2563eb' },
+    { k: 'r_vid',  l: '+Temporal', c: '#7c3aed' },
+    { k: 'r_base', l: 'v3.1基线', c: '#cbd5e1', dash: true },
+  ]);
+  const dims = ['声学 AUC', '24槽时序定位', '真人保真率', '后期加工准', 'Sora/Kling', '端侧轻量'];
+  const cx = w/2, cy = h/2 + 4, R = Math.min(w, h) * 0.34;
+  const ang = i => -Math.PI/2 + Math.PI*2*i/dims.length;
+  for (let lv = 1; lv <= 4; lv++) {
+    ctx.beginPath();
+    dims.forEach((_, i) => { const x = cx + Math.cos(ang(i))*R*lv/4, y = cy + Math.sin(ang(i))*R*lv/4; i ? ctx.lineTo(x,y) : ctx.moveTo(x,y); });
+    ctx.closePath(); ctx.strokeStyle = '#eef2f6'; ctx.lineWidth = 1; ctx.stroke();
+  }
+  dims.forEach((lbl, i) => {
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ang(i))*R, cy + Math.sin(ang(i))*R);
+    ctx.strokeStyle = '#f1f5f9'; ctx.stroke();
+    ctx.fillStyle = '#6b7280'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(lbl, cx + Math.cos(ang(i))*(R+24), cy + Math.sin(ang(i))*(R+18) + 3);
+  });
+  const poly = (k, vals, c, fa, dash=false) => {
+    if (hidden.has(k) || !vals) return;
+    ctx.save(); ctx.beginPath();
+    vals.forEach((v, i) => { const nv = Math.max(0.06, Math.min(1, v)); const x = cx+Math.cos(ang(i))*R*nv, y = cy+Math.sin(ang(i))*R*nv; i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+    ctx.closePath();
+    if (!dash) { ctx.fillStyle = fa; ctx.fill(); }
+    if (dash) ctx.setLineDash([4,4]);
+    ctx.strokeStyle = c; ctx.lineWidth = dash ? 1.3 : 2; ctx.stroke(); ctx.restore();
+  };
+  poly('r_base', [0.9226, 0.08, 0.96, 0.72, 0.68, 0.78], '#cbd5e1', '', true);
+  const bestOf = k => {
+    const arr = (state && state.track_epochs && state.track_epochs[k]) || [];
+    return arr.length ? arr.reduce((a,b) => (b.val_auc||0) > (a.val_auc||0) ? b : a, arr[0]) : null;
+  };
+  const bPro = bestOf('audio_pro'), bMid = bestOf('audio_mid'), bVid = bestOf('video_temporal');
+  if (bPro) poly('r_pro', [bPro.val_auc, bPro.frame_f1||0, 1-(bPro.real_fpr||0), bPro.effect_acc||0, bVid?bVid.ood_auc:0.68, 0.52], '#111827', 'rgba(17,24,39,0.06)');
+  if (bMid) poly('r_mid', [bMid.val_auc, bMid.frame_f1||0, 1-(bMid.real_fpr||0), bMid.effect_acc||0, bVid?bVid.ood_auc:0.68, 0.86], '#2563eb', 'rgba(37,99,235,0.11)');
+  if (bVid) poly('r_vid', [bMid?bMid.val_auc:0.95, bMid?(bMid.frame_f1||0.8):0.8, bMid?(1-(bMid.real_fpr||0)):0.97, bMid?(bMid.effect_acc||0.85):0.85, bVid.ood_auc||0.85, 0.92], '#7c3aed', 'rgba(124,58,237,0.10)');
+  ctx.textAlign = 'left';
+}
+
+let _gPareto = null;
+
+function drawPareto() {
+  const o = hiCanvas('cPareto', 260); if (!o) return;
+  const { ctx, w, h } = o;
+  const pad = { l: 48, r: 24, t: 28, b: 32 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+
+  const refs = [
+    { n:'v3.1-lite', full:'v3.1-lite 声学基线', mb:29, y:0.9107, r:7 },
+    { n:'v3.1-mid',  full:'v3.1-mid 声学基线',  mb:60, y:0.9226, r:10 },
+    { n:'v3.1-pro',  full:'v3.1-pro 声学基线',  mb:118, y:0.9685, r:13 },
+  ];
+
+  const bestOf = k => {
+    const arr = (state && state.track_epochs && state.track_epochs[k]) || [];
+    return arr.length ? arr.reduce((a,b) => (b.val_auc||0) > (a.val_auc||0) ? b : a, arr[0]) : null;
+  };
+  const live = [];
+  const mbMap = (state && state.track_onnx_mb) || {};
+  const bPro = bestOf('audio_pro'), bMid = bestOf('audio_mid'), bVid = bestOf('video_temporal');
+  if (bVid) live.push({ n:'Temporal-Diff', full:'视频时序头 Temporal-Diff v3.5', mb: mbMap.video_temporal || 3.13, y: bVid.ood_auc || bVid.val_auc || 0.85, r: 9, c: '#7c3aed', ref: null });
+  if (bMid) live.push({ n:'v3.5-Mid', full:'SilentLens v3.5-Mid 声学 (6L+24槽)', mb: mbMap.audio_mid || 62, y: bMid.val_auc, r: 12, c: '#2563eb', ref: refs[1] });
+  if (bPro) live.push({ n:'v3.5-Pro', full:'SilentLens v3.5-Pro 声学教师 (12L)', mb: mbMap.audio_pro || 119, y: bPro.val_auc, r: 14, c: '#111827', ref: refs[2] });
+
+  // 双轴全自动紧致缩放：只展示有数据点的核心区间，消除一切大片空白
+  const allPts = [...refs, ...live];
+  const minMbData = Math.min(...allPts.map(p => p.mb));
+  const maxMbData = Math.max(...allPts.map(p => p.mb));
+  const logMin = Math.log10(Math.max(1.8, minMbData * 0.72));
+  const logMax = Math.log10(maxMbData * 1.32);
+
+  const minYData = Math.min(...allPts.map(p => p.y));
+  const maxYData = Math.max(...allPts.map(p => p.y));
+  const ySpan = Math.max(0.05, maxYData - minYData);
+  const yMin = Math.max(0.50, Math.floor((minYData - ySpan * 0.28) * 100) / 100);
+  const yMax = Math.min(1.005, Math.ceil((maxYData + ySpan * 0.24) * 100) / 100);
+
+  const xMB = mb => pad.l + ((Math.log10(Math.max(1.5, mb)) - logMin) / Math.max(1e-6, logMax - logMin)) * pw;
+  const yS = v => pad.t + (1 - (v - yMin) / Math.max(1e-6, yMax - yMin)) * ph;
+
+  // 自适应水平网格（5 档均匀分布）
+  ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const v = yMin + (yMax - yMin) * (i / 4);
+    const y = yS(v);
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+    ctx.fillStyle = '#9ca3af'; ctx.font = '10px ui-monospace,monospace'; ctx.textAlign = 'right';
+    ctx.fillText(Math.min(1, v).toFixed(3), pad.l - 6, y + 3);
+  }
+
+  // 自适应对数垂直网格（仅绘制落在当前有效区间内的整刻度）
+  const candTicks = [2, 3, 5, 10, 20, 30, 45, 60, 90, 120, 160];
+  let lastTickX = -999;
+  candTicks.forEach(mb => {
+    const lx = Math.log10(mb);
+    if (lx < logMin + 0.02 || lx > logMax - 0.02) return;
+    const x = xMB(mb);
+    if (x - lastTickX < 36) return;
+    lastTickX = x;
+    ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + ph); ctx.stroke();
+    ctx.fillStyle = '#9ca3af'; ctx.font = '10px ui-monospace,monospace'; ctx.textAlign = 'center';
+    ctx.fillText(mb + 'M', x, h - 10);
+  });
+  ctx.textAlign = 'left';
+
+  // 旧版基线虚线前沿
+  ctx.save(); ctx.setLineDash([4,4]); ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.3;
+  ctx.beginPath(); refs.forEach((p,i) => i ? ctx.lineTo(xMB(p.mb), yS(p.y)) : ctx.moveTo(xMB(p.mb), yS(p.y))); ctx.stroke(); ctx.restore();
+
+  // 同档位进化跃升虚线箭头（v3.1 -> v3.5）
+  live.forEach(p => {
+    if (!p.ref) return;
+    const x0 = xMB(p.ref.mb), y0 = yS(p.ref.y), x1 = xMB(p.mb), y1 = yS(p.y);
+    ctx.save(); ctx.setLineDash([3,3]); ctx.strokeStyle = p.c; ctx.globalAlpha = 0.45; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.restore();
+    const diff = p.y - p.ref.y;
+    if (Math.abs(y0 - y1) > 22 && diff > 0.003) {
+      ctx.fillStyle = '#059669'; ctx.font = '600 10px ui-monospace,monospace'; ctx.textAlign = 'left';
+      ctx.fillText(`+${(diff*100).toFixed(1)}% ↑`, Math.max(x0, x1) + p.r + 5, (y0 + y1) / 2 + 3);
+    }
+  });
+
+  // 辅助安全文本绘制（带左右画布防裁剪钳位，永不越界）
+  const drawSafeLabel = (text, cx, cy, color, font) => {
+    ctx.font = font; ctx.fillStyle = color; ctx.textAlign = 'center';
+    const tw = ctx.measureText(text).width;
+    const clampedX = Math.max(pad.l + tw / 2 + 2, Math.min(w - pad.r - tw / 2 - 2, cx));
+    const clampedY = Math.max(12, Math.min(h - 22, cy));
+    ctx.fillText(text, clampedX, clampedY);
+  };
+
+  // 绘制旧版基线空心圈（标签统一放圆圈正下方，彻底错开上方新点）
+  refs.forEach(p => {
+    const x = xMB(p.mb), y = yS(p.y);
+    ctx.beginPath(); ctx.arc(x, y, p.r, 0, Math.PI*2); ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.5; ctx.stroke();
+    drawSafeLabel(`${p.n} ${p.y.toFixed(3)}`, x, y + p.r + 13, '#94a3b8', '10px ui-monospace,monospace');
+  });
+
+  // 若有 ≥2 个实时新点，连成实线前沿
+  if (live.length >= 2) {
+    const sortedLive = [...live].sort((a,b) => a.mb - b.mb);
+    ctx.strokeStyle = 'rgba(37,99,235,0.35)'; ctx.lineWidth = 1.8; ctx.beginPath();
+    sortedLive.forEach((p,i) => i ? ctx.lineTo(xMB(p.mb), yS(p.y)) : ctx.moveTo(xMB(p.mb), yS(p.y)));
+    ctx.stroke();
+  }
+
+  // 绘制 SilentLens v3.5 实心高亮点（带光晕 + 防撞标签）
+  const placedLabels = [];
+  live.forEach(p => {
+    const x = xMB(p.mb), y = yS(p.y);
+    ctx.beginPath(); ctx.arc(x, y, p.r + 4, 0, Math.PI*2); ctx.fillStyle = p.c; ctx.globalAlpha = 0.12; ctx.fill(); ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.arc(x, y, p.r, 0, Math.PI*2); ctx.fillStyle = p.c; ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2; ctx.stroke();
+
+    const lbl = `${p.n} ${p.y.toFixed(3)}`;
+    let ly = y - p.r - 8;
+    // 若与已放标签距离太近，自动错位避免叠字
+    if (placedLabels.some(pl => Math.abs(pl.x - x) < 92 && Math.abs(pl.y - ly) < 15)) {
+      ly = y + p.r + 14;
+    }
+    placedLabels.push({ x, y: ly });
+    drawSafeLabel(lbl, x, ly, p.c, '600 10.5px ui-monospace,monospace');
+  });
+
+  ctx.textAlign = 'left';
+  _gPareto = { pts: allPts.map(p => ({ ...p, x: xMB(p.mb), yPx: yS(p.y) })) };
+}
+
+function renderCharts() { drawStep(); drawAuc(); drawGuard(); drawRadar(); drawPareto(); }
+
+// 悬停联动 Tooltip
+document.getElementById('cStep').addEventListener('pointermove', e => {
+  if (!_gStep) return;
+  const mx = e.clientX - e.target.getBoundingClientRect().left;
+  let bi = 0, bd = 1e9;
+  _gStep.pts.forEach((_, i) => { const d = Math.abs(_gStep.xAt(i) - mx); if (d < bd) { bd = d; bi = i; } });
+  const p = _gStep.pts[bi];
+  if (_gStep.mode === 'vext') {
+    showTT(e, `AEGIS GPU 抽帧 · ${p.ts || ''}`, [
+      { k: '已完成视频', v: `${p.step} / ${_gStep.tot} (${(100*p.step/_gStep.tot).toFixed(1)}%)`, c: '#2563eb' },
+      { k: '实时吞吐', v: (p.speed || 0).toFixed(1) + ' vid/s', c: '#10b981' },
+    ]);
+  } else if (_gStep.mode === 'gpu') {
+    showTT(e, `遥测采样 · ${p.ts}`, [
+      { k: '总体进度', v: p.prog.toFixed(1)+'%', c: '#2563eb' },
+      { k: 'GPU 利用率', v: p.util.toFixed(0)+'%', c: '#10b981' },
+      { k: '显存占用', v: p.mem_pct.toFixed(1)+'%', c: '#60a5fa' },
+      { k: 'GPU 温度', v: p.temp.toFixed(0)+'°C', c: '#d97706' },
+    ]);
+  } else {
+    showTT(e, p.label || `#${bi+1}`, [
+      { k: '原始 Loss', v: p.loss != null ? p.loss.toFixed(4) : '--', c: '#cbd5e1' },
+      { k: 'EMA Loss', v: _gStep.em[bi] != null ? _gStep.em[bi].toFixed(4) : '--', c: '#111827' },
+      { k: '学习率', v: p.lr != null ? p.lr.toExponential(2) : '--', c: '#2563eb' },
+      { k: '吞吐', v: p.speed ? p.speed.toFixed(1)+' /s' : '--', c: '#60a5fa' },
+    ]);
+  }
+});
+document.getElementById('cStep').addEventListener('pointerleave', hideTT);
+
+function bindEp(id, gg) {
+  const el = document.getElementById(id);
+  el.addEventListener('pointermove', e => {
+    const g = gg(); if (!g || !g.eps.length) return;
+    const mx = e.clientX - el.getBoundingClientRect().left;
+    let best = g.eps[0], bd = 1e9;
+    g.eps.forEach(ep => { const d = Math.abs(g.xAt(ep.epoch) - mx); if (d < bd) { bd = d; best = ep; } });
+    if (hoverEp !== best.epoch) { hoverEp = best.epoch; drawAuc(); drawGuard(); }
+    if (g.isVid) {
+      showTT(e, `Temporal-Diff · Epoch ${best.epoch}`, [
+        { k: 'Val AUC', v: (best.val_auc||0).toFixed(4), c: '#111827' },
+        { k: 'Sora/Kling AUC', v: (best.ood_auc||0).toFixed(4), c: '#7c3aed' },
+        { k: 'OOD 检出率', v: ((best.ood_tpr||0)*100).toFixed(1)+'%', c: '#059669' },
+        { k: 'Train Loss', v: best.loss!=null ? best.loss.toFixed(4) : '--', c: '#94a3b8' },
+      ]);
+    } else {
+      showTT(e, `${g.tr} · Epoch ${best.epoch}`, [
+        { k: 'Val AUC', v: (best.val_auc||0).toFixed(4), c: '#111827' },
+        { k: '24槽时序 F1', v: ((best.frame_f1||0)*100).toFixed(1)+'%', c: '#2563eb' },
+        { k: '真人误报率', v: ((best.real_fpr||0)*100).toFixed(2)+'%', c: '#dc2626' },
+        { k: '后期加工准', v: ((best.effect_acc||0)*100).toFixed(1)+'%', c: '#10b981' },
+        { k: 'Train Loss', v: best.loss!=null ? best.loss.toFixed(4) : '--', c: '#94a3b8' },
+      ]);
+    }
+  });
+  el.addEventListener('pointerleave', () => { hoverEp = null; hideTT(); drawAuc(); drawGuard(); });
+}
+bindEp('cAuc', () => _gAuc); bindEp('cGuard', () => _gGuard);
+
+document.getElementById('cPareto').addEventListener('pointermove', e => {
+  if (!_gPareto || !_gPareto.pts.length) return;
+  const rect = e.target.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  let best = null, bd = 34;
+  _gPareto.pts.forEach(p => {
+    const d = Math.hypot(p.x - mx, p.yPx - my);
+    if (d < bd) { bd = d; best = p; }
+  });
+  if (!best) { hideTT(); return; }
+  const rows = [
+    { k: '端侧体积', v: best.mb.toFixed(1) + ' MB', c: '#64748b' },
+    { k: '核心 AUC', v: best.y.toFixed(4), c: best.c || '#94a3b8' },
+  ];
+  if (best.ref) {
+    const delta = (best.y - best.ref.y) * 100;
+    rows.push({ k: `较 ${best.ref.n}`, v: (delta >= 0 ? '+' : '') + delta.toFixed(2) + ' pt', c: '#059669' });
+  }
+  showTT(e, best.full || best.n, rows);
+});
+document.getElementById('cPareto').addEventListener('pointerleave', hideTT);
+
+// =============================================================================
+// 5. 研判 / 红线 / 盲测大表 / 日志
+// =============================================================================
+const NEXT_MAP = {
+  audio_data: '启动声学 Pro-12L 教师模型训练 (WavLM-Base+)',
+  audio_pro: '蒸馏声学 Mid-6L + 24槽局部时序热力头',
+  audio_mid: '开展 v3.1 vs v3.5 七大极端工况零泄露盲测 PK',
+  audio_audit: '拉取 AEGIS 视频并断点抽取 8×268 帧特征',
+  video_extract: '训练 3.1MB 轻量时序运动伪影头 Temporal-Diff',
+  video_temporal: '在 Sora / Kling 436 条困难集上执行 OOD 消融导出',
+  video_audit: '打包全部 ONNX 模型与审计报告为单一回传包',
+};
+
+function renderBrief(d) {
+  const st = d.stage || 'init';
+  const g = d.gpu || {};
+  const alerts = d.health_alerts || [];
+  const badAlert = alerts.find(a => a.level === 'bad');
+  const warnAlert = alerts.find(a => a.level === 'warn');
+  const badge = document.getElementById('briefBadge');
+  const hl = document.getElementById('briefHeadline');
+
+  const midEps = (d.track_epochs && d.track_epochs.audio_mid) || [];
+  const proEps = (d.track_epochs && d.track_epochs.audio_pro) || [];
+  const vidEps = (d.track_epochs && d.track_epochs.video_temporal) || [];
+
+  if (d.status === 'done') {
+    badge.className = 'brief-badge good'; badge.textContent = '7 阶段全部完工';
+    hl.innerHTML = 'SilentLens v3.5 声学 24 槽热力模型与视频 Temporal-Diff 时序头已全部训完并通过零 ConvInteger 门禁，可立即回拉打包接入 Android！';
+  } else if (badAlert) {
+    badge.className = 'brief-badge bad'; badge.textContent = '需要关注';
+    hl.textContent = `${badAlert.tag}：${badAlert.msg}`;
+  } else if (st === 'video_temporal' && vidEps.length) {
+    const le = vidEps[vidEps.length - 1];
+    badge.className = le.ood_auc >= 0.85 ? 'brief-badge good' : 'brief-badge';
+    badge.textContent = le.ood_auc >= 0.85 ? 'OOD 突破达标' : '视频时序攻坚';
+    hl.innerHTML = `正在训练 <strong>Temporal-Diff v3.5</strong>（Ep ${d.epoch}/${d.epoch_total}）：Sora/Kling OOD AUC 达 <strong>${(le.ood_auc||0).toFixed(4)}</strong>，检出率 <strong>${((le.ood_tpr||0)*100).toFixed(1)}%</strong>。`;
+    document.getElementById('bfGain').textContent = `OOD AUC ${(le.ood_auc||0).toFixed(3)} · TPR ${((le.ood_tpr||0)*100).toFixed(1)}%`;
+  } else if ((st === 'audio_mid' && midEps.length) || (st === 'audio_pro' && proEps.length)) {
+    const eps = st === 'audio_mid' ? midEps : proEps;
+    const le = eps[eps.length - 1];
+    badge.className = le.real_fpr <= 0.05 ? 'brief-badge good' : (warnAlert ? 'brief-badge warn' : 'brief-badge');
+    badge.textContent = le.real_fpr <= 0.05 ? '核心红线达标' : '声学收敛中';
+    hl.innerHTML = `正在训练 <strong>${st === 'audio_mid' ? '声学 Mid-6L + 24槽热力' : '声学 Pro-12L 教师'}</strong>（Ep ${d.epoch}/${d.epoch_total}）：Val AUC <strong>${(le.val_auc||0).toFixed(4)}</strong>，24 槽时序定位 F1 <strong>${((le.frame_f1||0)*100).toFixed(1)}%</strong>，真人误报 <strong>${((le.real_fpr||0)*100).toFixed(2)}%</strong>。`;
+    document.getElementById('bfGain').textContent = `AUC ${(le.val_auc||0).toFixed(3)} · F1 ${((le.frame_f1||0)*100).toFixed(1)}% · FPR ${((le.real_fpr||0)*100).toFixed(2)}%`;
+  } else if (st === 'video_extract') {
+    const stN = Number(d.step || 0), stT = Math.max(1, Number(d.step_total || 5112));
+    const vPct = (100 * stN / stT).toFixed(1);
+    const spdN = parseFloat(String(d.iter_speed || '0')) || 0;
+    const remS = spdN > 0 ? Math.round((stT - stN) / spdN) : null;
+    badge.className = 'brief-badge good'; badge.textContent = `GPU 抽帧 ${vPct}%`;
+    hl.innerHTML = `正在 GPU 抽取 <strong>AEGIS 视频 8×268 时空特征</strong>：已完成 <strong>${stN} / ${stT}</strong> 条（<strong>${vPct}%</strong>），实时速度 <strong>${d.iter_speed || '--'}</strong>${remS ? `，约 <strong>${fmtSec(remS)}</strong> 后进入 25 轮时序运动头训练` : ''}。`;
+    document.getElementById('bfGain').textContent = `${stN}/${stT} (${vPct}%) · ${d.iter_speed || '--'}`;
+  } else {
+    badge.className = 'brief-badge'; badge.textContent = '流水线推进中';
+    hl.innerHTML = `当前执行 <strong>${esc(d.stage_label || st)}</strong>（总进度 <strong>${Number(d.overall_progress||0).toFixed(1)}%</strong>）：${esc(d.data_substep || '云端自动运行中')}。`;
+    document.getElementById('bfGain').textContent = d.data_substep || '准备数据集与特征';
+  }
+
+  document.getElementById('bfStage').textContent = `${d.stage_label || st}（${Number(d.overall_progress||0).toFixed(1)}%）`;
+  document.getElementById('bfNext').textContent = NEXT_MAP[st] || '等待收尾打包';
+  document.getElementById('bfHealth').textContent = badAlert ? badAlert.tag : (warnAlert ? warnAlert.tag : `正常 · GPU ${g.util_pct ?? 0}% / ${g.temp_c ?? '--'}°C`);
+}
+
+function renderHealth(alerts) {
+  const list = (alerts && alerts.length) ? alerts : [{ level:'info', tag:'监测中', msg:'正在采集云端训练遥测...' }];
+  const html = arr => arr.map(a => `<div class="alert-row"><span class="a-dot ${a.level}"></span><span><span class="a-tag">${esc(a.tag)}</span>${esc(a.msg)}</span></div>`).join('');
+  document.getElementById('healthMini').innerHTML = html(list.slice(0, 3));
+  document.getElementById('healthFull').innerHTML = html(list);
+}
+
+function renderRedlines(d) {
+  const midEps = (d.track_epochs && d.track_epochs.audio_mid) || [];
+  const proEps = (d.track_epochs && d.track_epochs.audio_pro) || [];
+  const audLe = midEps.length ? midEps[midEps.length - 1] : (proEps.length ? proEps[proEps.length - 1] : null);
+  const vidEps = (d.track_epochs && d.track_epochs.video_temporal) || [];
+  const vidLe = vidEps.length ? vidEps[vidEps.length - 1] : null;
+  const mb = (d.track_onnx_mb && d.track_onnx_mb.video_temporal) || null;
+
+  const specs = [
+    { n:'声学全量 Val AUC', tgt:0.96, low:false, v:audLe?audLe.val_auc:null, fmt:v=>v.toFixed(4), tt:'≥ 0.960', sc:1 },
+    { n:'24槽局部拼接 F1', tgt:0.80, low:false, v:audLe?audLe.frame_f1:null, fmt:v=>(v*100).toFixed(1)+'%', tt:'≥ 80.0%', sc:1 },
+    { n:'未见真人误报率', tgt:0.05, low:true, v:audLe?audLe.real_fpr:null, fmt:v=>(v*100).toFixed(2)+'%', tt:'≤ 5.0%', sc:0.25 },
+    { n:'10类后期加工准', tgt:0.45, low:false, v:audLe?audLe.effect_acc:null, fmt:v=>(v*100).toFixed(1)+'%', tt:'≥ 45.0% (强退化11类)', sc:1 },
+    { n:'Sora/Kling OOD AUC', tgt:0.85, low:false, v:vidLe?vidLe.ood_auc:null, fmt:v=>v.toFixed(4), tt:'≥ 0.850', sc:1 },
+    { n:'时序头轻量体积', tgt:5.0, low:true, v:mb, fmt:v=>v.toFixed(2)+' MB', tt:'≤ 5.0 MB', sc:10 },
+  ];
+  let passCnt = 0, hasAny = 0;
+  document.getElementById('rlGrid').innerHTML = specs.map(s => {
+    let pass = false, pct = 0, st = '待评测';
+    if (s.v != null && isFinite(s.v)) {
+      hasAny++;
+      pass = s.low ? s.v <= s.tgt : s.v >= s.tgt;
+      if (pass) passCnt++;
+      pct = s.low ? Math.max(8, Math.min(100, (1 - s.v/s.sc)*100)) : Math.max(8, Math.min(100, s.v*100));
+      st = pass ? 'PASS' : '攻坚中';
+    }
+    return `<div class="rl-item ${s.v==null?'':(pass?'pass':'miss')}">
+      <div class="rl-top"><span class="rl-title">${s.n}</span><span class="rl-state">${st}</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <span class="rl-val">${s.v==null?'—':s.fmt(s.v)}</span>
+        <span style="font-size:11px;color:var(--muted)">目标 ${s.tt}</span>
+      </div>
+      <div class="rl-bar"><div style="width:${pct}%"></div></div>
+    </div>`;
+  }).join('');
+  document.getElementById('sbPassCnt').textContent = hasAny ? `${passCnt}/6` : '—';
+
+  const rows = [];
+  [['声学 Pro-12L', proEps, false], ['声学 Mid-6L', midEps, false], ['视频 Temporal', vidEps, true]].forEach(([lbl, arr, isV]) => {
+    arr.forEach(e => {
+      rows.push(`<tr>
+        <td class="col-name">${lbl}</td><td>E${e.epoch}</td><td>${e.loss!=null?e.loss.toFixed(4):'—'}</td>
+        <td style="color:#111827;font-weight:650">${(e.val_auc||0).toFixed(4)}</td>
+        <td style="color:var(--accent);font-weight:600">${isV ? (e.ood_auc||0).toFixed(4) : ((e.frame_f1||0)*100).toFixed(1)+'%'}</td>
+        <td style="color:${isV ? '#059669' : (e.real_fpr<=0.05?'#059669':'#dc2626')};font-weight:600">${isV ? ((e.ood_tpr||0)*100).toFixed(1)+'%' : ((e.real_fpr||0)*100).toFixed(2)+'%'}</td>
+        <td>${isV ? '—' : ((e.effect_acc||0)*100).toFixed(1)+'%'}</td>
+      </tr>`);
+    });
+  });
+  document.querySelector('#epTable tbody').innerHTML = rows.reverse().join('') || '<tr><td colspan="7" style="text-align:center;color:var(--muted)">等待首个 Epoch 指标回报...</td></tr>';
+}
+
+function renderPkAndBoard(d) {
+  const fillPk = (id, tagId, rows, doneTxt) => {
+    if (!rows || !rows.length) return;
+    document.getElementById(tagId).textContent = doneTxt;
+    document.querySelector(`#${id} tbody`).innerHTML = rows.map(r => {
+      const cls = r.delta_positive === true ? 'tag-ok' : (r.delta_positive === false ? 'tag-no' : '');
+      return `<tr><td class="col-name">${esc(r.metric)}</td><td>${esc(r.old)}</td><td style="color:#059669;font-weight:650">${esc(r.new)}</td><td class="${cls}">${esc(r.delta)}</td></tr>`;
+    }).join('');
+  };
+  fillPk('tblAudioPk', 'audPkTag', d.audio_pk_rows, '7大工况零泄露实测 ✓');
+  fillPk('tblVideoPk', 'vidPkTag', d.video_pk_rows, 'AEGIS Hard 436 实测 ✓');
+
+  const midBest = ((d.track_epochs && d.track_epochs.audio_mid) || []).slice(-1)[0];
+  const vidBest = ((d.track_epochs && d.track_epochs.video_temporal) || []).slice(-1)[0];
+  const rows = [
+    ['v2.1.1','初代基线','0.0112','无','74.9%','单帧基础视觉',false,'11.1 MB'],
+    ['v3.0-pro','多模态基座','0.9559','无','0.1%','三模态物理隔离',true,'299.6 MB'],
+    ['v3.1-mid','现役主力','0.9226','无','0.0%','DINOv2-Small+NPR 单帧',true,'151.4 MB'],
+    ['v3.5-SASTE','镜头混剪+热力','0.9226','画面16×16','0.0%','SASTE 混剪 F1=95.99%',true,'151.4 MB'],
+    ['v3.5-Cloud','双模态满血升级', midBest ? midBest.val_auc.toFixed(4) : '训练中', midBest ? ((midBest.frame_f1||0)*100).toFixed(1)+'%' : '24槽待出', midBest ? ((midBest.real_fpr||0)*100).toFixed(2)+'%' : '≤5%目标', vidBest ? `Temporal OOD ${(vidBest.ood_auc||0).toFixed(3)}` : '+3.1MB时序运动头', true, '≈155 MB'],
+  ];
+  document.querySelector('#tblBlind tbody').innerHTML = rows.map((r, i) =>
+    `<tr style="${i===rows.length-1?'background:#f8fbff':''}"><td class="col-name">${r[0]}${i===rows.length-1?'<span class="tag-live">LIVE</span>':''}</td><td style="font-family:var(--sans)">${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td style="font-family:var(--sans)">${r[5]}</td><td>${r[6]?'<span class="tag-ok">PASS</span>':'<span class="tag-no">FAIL</span>'}</td><td>${r[7]}</td></tr>`
+  ).join('');
+}
+
+function renderLogs(lines) {
+  document.getElementById('sbLogCnt').textContent = lines.length;
+  const fmt = arr => arr.map(line => {
+    let cls = '';
+    if (/ERR|FAIL|Exception|Traceback|WARN/i.test(line)) cls = 'err';
+    else if (/PASS|DONE|ONNX|PK /.test(line)) cls = 'ok';
+    else if (/\[Aud v3\.5-|\[VideoTemporal|\[AudioData\]/.test(line)) cls = 'ep';
+    const m = line.match(/^(\[\d\d:\d\d:\d\d\])\s*(.*)$/);
+    return `<div class="ll ${cls}">${m ? `<span class="ll-ts">${esc(m[1])}</span>${esc(m[2])}` : esc(line)}</div>`;
+  }).join('') || '<div class="ll">暂无匹配日志</div>';
+
+  const mini = document.getElementById('logMini');
+  const full = document.getElementById('logFull');
+  mini.innerHTML = fmt(lines.slice(-16));
+  mini.scrollTop = mini.scrollHeight;
+
+  const q = (document.getElementById('logSearch').value || '').trim().toLowerCase();
+  const filt = lines.filter(l => {
+    if (logFilter === 'ep' && !/\[Aud v3\.5-|\[VideoTemporal|PK |PASS|DONE|ONNX/.test(l)) return false;
+    if (logFilter === 'warn' && !/WARN|ERR|FAIL|Exception|Traceback/i.test(l)) return false;
+    if (q && !l.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const atBot = full.scrollTop + full.clientHeight >= full.scrollHeight - 28;
+  full.innerHTML = fmt(filt);
+  if (!logPaused && atBot) full.scrollTop = full.scrollHeight;
+}
+
+// =============================================================================
+// 6. 轮询驱动（1.5s 实时同步 + 220ms 呼吸光圈）
+// =============================================================================
+let prevEpCnt = { audio_pro: 0, audio_mid: 0, video_temporal: 0 }, prevBestAuc = 0, prevStage = '';
+function setArc(id, pct) {
+  const el = document.getElementById(id); if (!el) return;
+  el.style.strokeDashoffset = (245.04 * (1 - Math.max(0, Math.min(1, pct)))).toFixed(2);
+}
+
+// =============================================================================
+// 7. 无服务器离线预览引擎（双击 HTML 或断网时零报错完整展示全部动画）
+// =============================================================================
+let _offlineTick = 0, _failStreak = 0;
+function buildOfflineDemoState() {
+  _offlineTick++;
+  const prog = Math.min(96.4, 42.0 + (_offlineTick % 35) * 0.4);
+  const loss = Math.max(0.118, 0.342 - (_offlineTick % 30) * 0.006 + Math.sin(_offlineTick) * 0.008);
+  const nowStr = new Date().toTimeString().slice(0, 8);
+  const steps = Array.from({ length: 24 }, (_, i) => ({
+    track: 'audio_mid', epoch: Math.floor(i / 6) + 1, step: (i % 6 + 1) * 40,
+    loss: +(0.68 * Math.exp(-i * 0.075) + 0.14 + Math.sin(i * 0.7) * 0.015).toFixed(4),
+    lr: +(2.4e-4 * Math.pow(0.95, i)).toExponential(2) * 1,
+    speed: +(182 + Math.sin(i) * 14).toFixed(1),
+    label: `mid E${Math.floor(i/6)+1}·S${(i%6+1)*40}`, ts: nowStr,
+  }));
+  return {
+    _offline: true, upstream_ok: false, status: 'running',
+    stage: 'audio_mid', stage_label: '3. 声学 Mid-6L + 24槽热力（离线预览模式）',
+    epoch: 4, epoch_total: 8, step: 120 + (_offlineTick * 7) % 180, step_total: 320,
+    overall_progress: prog, current_loss: loss, current_lr: 1.42e-4, loss_delta: -0.006,
+    iter_speed: (186 + (_offlineTick % 12)) + ' wav/s', elapsed_sec: 1620 + _offlineTick * 2,
+    eta_sec: Math.max(180, 2140 - _offlineTick * 6), resume_note: '无服务器 · 本地离线预览（点左上角或底部随时切视图/试滚）',
+    stage_states: { audio_data: 'done', audio_pro: 'done', audio_mid: 'running', audio_audit: 'queued', video_extract: 'queued', video_temporal: 'queued', video_audit: 'queued' },
+    active_track: 'audio_mid',
+    track_epochs: {
+      audio_pro: [
+        { epoch: 1, loss: 0.482, val_auc: 0.9412, frame_f1: 0.712, real_fpr: 0.068, effect_acc: 0.785 },
+        { epoch: 2, loss: 0.315, val_auc: 0.9684, frame_f1: 0.798, real_fpr: 0.041, effect_acc: 0.842 },
+        { epoch: 3, loss: 0.228, val_auc: 0.9815, frame_f1: 0.854, real_fpr: 0.026, effect_acc: 0.886 },
+        { epoch: 4, loss: 0.174, val_auc: 0.9862, frame_f1: 0.879, real_fpr: 0.019, effect_acc: 0.912 },
+      ],
+      audio_mid: [
+        { epoch: 1, loss: 0.512, val_auc: 0.9310, frame_f1: 0.695, real_fpr: 0.072, effect_acc: 0.764 },
+        { epoch: 2, loss: 0.344, val_auc: 0.9592, frame_f1: 0.784, real_fpr: 0.044, effect_acc: 0.829 },
+        { epoch: 3, loss: 0.251, val_auc: 0.9735, frame_f1: 0.836, real_fpr: 0.029, effect_acc: 0.868 },
+        { epoch: 4, loss: +loss.toFixed(4), val_auc: 0.9794, frame_f1: 0.862, real_fpr: 0.021, effect_acc: 0.895 },
+      ],
+      video_temporal: [
+        { epoch: 1, loss: 0.44, val_auc: 0.872, ood_auc: 0.785, ood_tpr: 0.742 },
+        { epoch: 2, loss: 0.31, val_auc: 0.918, ood_auc: 0.846, ood_tpr: 0.824 },
+        { epoch: 3, loss: 0.24, val_auc: 0.941, ood_auc: 0.892, ood_tpr: 0.878 },
+      ],
+    },
+    track_onnx_mb: { audio_pro: 118.4, audio_mid: 61.8, video_temporal: 3.13 },
+    step_history: steps, gpu_history: [],
+    audio_pk_rows: [
+      { metric: '干净未见声码器 AUC', old: '0.9226', new: '0.9794', delta: '+0.0568', delta_positive: true },
+      { metric: '局部拼接伪造检出 (24槽)', old: '48.2%', new: '91.6%', delta: '+43.4 pt', delta_positive: true },
+      { metric: '8kHz 电话窄带压缩 TPR', old: '64.5%', new: '93.8%', delta: '+29.3 pt', delta_positive: true },
+    ],
+    video_pk_rows: [
+      { metric: 'Sora / Kling Hard OOD AUC', old: '0.7120', new: '0.8920', delta: '+0.1800', delta_positive: true },
+      { metric: '跨家族 AI 视频检出率 TPR', old: '58.3%', new: '87.8%', delta: '+29.5 pt', delta_positive: true },
+    ],
+    health_alerts: [
+      { level: 'info', tag: '离线预览模式', msg: '当前未连接到后端服务器（或直接双击打开了 HTML），已自动启用本地全功能演示数据；一旦服务恢复将自动秒切实时状态。' },
+      { level: 'ok', tag: '声学红线通关', msg: '演示快照：24槽定位 F1 86.2% · 真人误报 2.10% (≤5% 达标！)' },
+    ],
+    data_substep: '无服务器离线预览中 · 机械翻页啪嗒与全图表可用',
+    gpu: { name: 'NVIDIA GeForce RTX 4080 SUPER', mem_used_mb: 14800, mem_total_mb: 32760, util_pct: 88 + (_offlineTick % 9), temp_c: 64 + (_offlineTick % 4) },
+    logs: [
+      `[${nowStr}] [OfflinePreview] 未检测到后端服务，已自动切换至无服务器本地演示模式`,
+      `[${nowStr}] [Aud v3.5-mid Ep 4/8] AUC=0.9794 24槽F1=0.8620 真人误报=2.10% 后期准=89.5%`,
+      `[${nowStr}] [Tip] 连接局域网服务 http://<LAN-IP>:6006 后将自动切换为云端真实实时流`,
+    ],
+    updated_at: '2026-12-27 ' + nowStr,
+  };
+}
+
+function applyState(d, rtt) {
+  state = d;
+  document.getElementById('sbRtt').textContent = d._offline ? '离线演示' : (d.upstream_ok === false ? '重连' : rtt + 'ms');
+  document.getElementById('sbHostDot').className = 'sb-green' + (d.upstream_ok === false && !d._offline ? ' off' : '');
+  const dot = document.getElementById('sbDot');
+  dot.className = 'sb-dot ' + (d.status === 'done' ? 'done' : (d.status === 'error' ? 'error' : 'live'));
+  document.getElementById('sbStatusTxt').textContent = d._offline ? '离线预览' : (d.status === 'done' ? '已完成' : (d.status === 'error' ? '异常' : '运行中'));
+  document.getElementById('stageLine').textContent = d.stage_label || d.stage || '--';
+  document.getElementById('resumeLine').textContent = d.resume_note || '断点续训就绪';
+  document.getElementById('updatedLine').textContent = (d.updated_at || '').slice(-8);
+
+  if (prevStage && d.stage && d.stage !== prevStage && !d._offline) {
+    toast('阶段推进', d.stage_label || d.stage, true);
+  }
+  prevStage = d.stage || prevStage;
+
+  const prog = Math.min(100, Math.max(0, Number(d.overall_progress || 0)));
+  document.getElementById('topLineFill').style.width = prog.toFixed(1) + '%';
+  odos.prog.setValue(prog.toFixed(1).padStart(4, '0'));
+  document.getElementById('kEpChip').textContent = d.epoch_total ? `Ep ${d.epoch||0}/${d.epoch_total}` : '阶段推进';
+  document.getElementById('kStepTxt').textContent = d.step_total ? `Step ${d.step||0}/${d.step_total}` : (d.stage || '--');
+  document.getElementById('kTrackTxt').textContent = d.stage || '--';
+
+  if (d.current_loss != null && isFinite(d.current_loss)) {
+    odos.loss.setValue(Math.min(9.999, Math.max(0, Number(d.current_loss))).toFixed(3));
+  }
+  document.getElementById('kLrChip').textContent = d.current_lr != null ? Number(d.current_lr).toExponential(1) : 'LR --';
+  if (d.loss_delta != null) {
+    const el = document.getElementById('kLossDelta');
+    el.textContent = `${d.loss_delta <= 0 ? '−' : '+'}${Math.abs(d.loss_delta).toFixed(3)}`;
+    el.style.color = d.loss_delta <= 0 ? '#059669' : '#dc2626';
+  }
+  const sm = String(d.iter_speed || '').match(/[\d.]+/);
+  if (sm) {
+    odos.speed.setValue(String(Math.min(999, Math.round(parseFloat(sm[0])))).padStart(3, '0'));
+    document.getElementById('kSpdUnit').textContent = String(d.iter_speed).replace(/[\d.\s]+/, '') || '样本/秒';
+  }
+  if (d.eta_sec != null && isFinite(d.eta_sec)) {
+    const m = Math.min(99, Math.floor(d.eta_sec / 60)), s = Math.floor(d.eta_sec % 60);
+    odos.eta.setValue(`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`);
+    document.getElementById('kFinish').textContent = fmtClock(d.eta_sec);
+  }
+  document.getElementById('kElapsed').textContent = '已跑 ' + fmtSec(d.elapsed_sec);
+
+  const tr = curTrack(), tEps = (d.track_epochs && d.track_epochs[tr]) || [];
+  const isVid = tr === 'video_temporal';
+  document.getElementById('kAucTitle').textContent = isVid ? '最佳 Val AUC' : '声学最佳 AUC';
+  document.getElementById('kGuardTitle').textContent = isVid ? 'Sora/Kling OOD' : '真人误报率';
+  if (tEps.length) {
+    const best = tEps.reduce((a,b) => (b.val_auc||0) > (a.val_auc||0) ? b : a, tEps[0]);
+    const le = tEps[tEps.length - 1];
+    odos.auc.setValue((best.val_auc||0).toFixed(3), { extraSpins: best.val_auc > prevBestAuc });
+    document.getElementById('kBestEp').textContent = `Ep ${best.epoch}`;
+    if (best.val_auc > prevBestAuc && prevBestAuc > 0) {
+      const c = document.getElementById('cellAuc'); c.classList.remove('flash-good'); void c.offsetWidth; c.classList.add('flash-good');
+    }
+    prevBestAuc = Math.max(prevBestAuc, best.val_auc || 0);
+    if (isVid) {
+      const oodPct = (le.ood_tpr || 0) * 100;
+      document.getElementById('kAucSubL').textContent = '单帧基线';
+      document.getElementById('kAucSubR').textContent = `OOD ${(le.ood_auc||0).toFixed(3)}`;
+      odos.guard.setValue(Math.min(99.9, oodPct).toFixed(1).padStart(4,'0'), { extraSpins: true });
+      odos.guard.setTone(oodPct >= 85 ? 'emerald' : 'violet');
+      document.getElementById('kGuardTag').textContent = oodPct >= 85 ? 'PASS' : '≥85%';
+      document.getElementById('kGuardFootL').textContent = 'OOD 检出';
+      document.getElementById('kGuardGap').textContent = `AUC ${(le.ood_auc||0).toFixed(3)}`;
+    } else {
+      const fp = (le.real_fpr || 0) * 100;
+      document.getElementById('kAucSubL').textContent = 'v3.1 0.923';
+      document.getElementById('kAucSubR').textContent = `24槽 ${((le.frame_f1||0)*100).toFixed(1)}%`;
+      odos.guard.setValue(Math.min(99.9, fp).toFixed(1).padStart(4,'0'), { extraSpins: true });
+      odos.guard.setTone(fp <= 5 ? 'emerald' : 'rose');
+      document.getElementById('kGuardTag').textContent = fp <= 5 ? 'PASS' : '≤ 5%';
+      document.getElementById('kGuardFootL').textContent = '核心红线';
+      document.getElementById('kGuardGap').textContent = fp <= 5 ? `余 ${(5-fp).toFixed(1)}%` : `差 ${(fp-5).toFixed(1)}%`;
+    }
+  }
+
+  const stMap = d.stage_states || {};
+  ['audio_data','audio_pro','audio_mid','audio_audit','video_extract','video_temporal','video_audit'].forEach(id => {
+    const s = stMap[id] || 'queued';
+    const row = document.querySelector(`#sbStageList [data-stage="${id}"]`);
+    if (row) row.className = 'sb-tier-row ' + s + (trackMode === id ? ' selected' : '');
+    const meta = document.getElementById('sb-st-' + id);
+    if (meta) meta.textContent = s === 'done' ? '完成' : (s === 'skipped' ? '复用' : (s === 'running' ? '进行中' : '排队'));
+  });
+
+  const doneOrSkip = k => stMap[k] === 'done' || stMap[k] === 'skipped';
+  const setNode = (idx, st, pct) => {
+    const el = document.getElementById('pn-' + idx);
+    el.className = 'pipe-node ' + (st === 'running' ? 'running' : (st === 'done' ? 'done' : ''));
+    document.getElementById('ps-' + idx).textContent = st === 'done' ? '已完成' : (st === 'running' ? '运行中' : '排队');
+    document.getElementById('pnb-' + idx).style.width = Math.max(0, Math.min(100, pct)).toFixed(1) + '%';
+  };
+  const s1 = doneOrSkip('audio_data') ? 'done' : (stMap.audio_data === 'running' ? 'running' : 'queued');
+  setNode(1, s1, s1 === 'done' ? 100 : (s1 === 'running' ? Math.min(95, (prog / 12) * 100) : 0));
+
+  const s2 = (doneOrSkip('audio_pro') && doneOrSkip('audio_mid')) ? 'done' : ((stMap.audio_pro === 'running' || stMap.audio_mid === 'running') ? 'running' : 'queued');
+  setNode(2, s2, s2 === 'done' ? 100 : (s2 === 'running' ? Math.max(5, ((prog - 12) / 40) * 100) : 0));
+  const audLatest = ((d.track_epochs && d.track_epochs.audio_mid) || []).slice(-1)[0] || ((d.track_epochs && d.track_epochs.audio_pro) || []).slice(-1)[0];
+  if (audLatest) {
+    document.getElementById('pna-2').textContent = (audLatest.val_auc||0).toFixed(3);
+    document.getElementById('pnf-2').textContent = ((audLatest.frame_f1||0)*100).toFixed(1)+'%';
+  }
+
+  const s3 = (doneOrSkip('video_extract') && doneOrSkip('video_temporal')) ? 'done' : ((stMap.video_extract === 'running' || stMap.video_temporal === 'running') ? 'running' : 'queued');
+  setNode(3, s3, s3 === 'done' ? 100 : (s3 === 'running' ? Math.max(5, ((prog - 56) / 36) * 100) : 0));
+  const vidLatest = ((d.track_epochs && d.track_epochs.video_temporal) || []).slice(-1)[0];
+  if (vidLatest) {
+    document.getElementById('pna-3').textContent = (vidLatest.val_auc||0).toFixed(3);
+    document.getElementById('pnf-3').textContent = (vidLatest.ood_auc||0).toFixed(3);
+  }
+
+  const s4 = (doneOrSkip('audio_audit') && doneOrSkip('video_audit')) ? 'done' : ((stMap.audio_audit === 'running' || stMap.video_audit === 'running') ? 'running' : 'queued');
+  setNode(4, s4, s4 === 'done' ? 100 : (s4 === 'running' ? 65 : (doneOrSkip('audio_audit') ? 50 : 0)));
+  document.getElementById('pna-4').textContent = (d.audio_pk_rows && d.audio_pk_rows.length) ? 'PASS ✓' : '待测';
+  document.getElementById('pnf-4').textContent = (d.video_pk_rows && d.video_pk_rows.length) ? 'PASS ✓' : '待测';
+
+  const setPipe = (idx, active, lit) => {
+    document.getElementById('pl'+idx).classList.toggle('pipe-dash', active);
+    document.getElementById('pd'+idx).setAttribute('opacity', active ? '1' : '0');
+    document.getElementById('pl'+idx).setAttribute('opacity', lit ? '1' : '0.22');
+  };
+  setPipe(1, s2 === 'running', s2 !== 'queued');
+  setPipe(2, s3 === 'running', s3 !== 'queued');
+  setPipe(3, s4 === 'running', s4 !== 'queued');
+
+  ['audio_pro','audio_mid','video_temporal'].forEach(k => {
+    const arr = (d.track_epochs && d.track_epochs[k]) || [];
+    if (arr.length > prevEpCnt[k]) {
+      if (prevEpCnt[k] > 0 && !d._offline) {
+        const ne = arr[arr.length - 1];
+        toast(`${k} · Epoch ${ne.epoch} 完成`, k === 'video_temporal'
+          ? `Val AUC ${(ne.val_auc||0).toFixed(4)} · OOD ${(ne.ood_auc||0).toFixed(4)}`
+          : `AUC ${(ne.val_auc||0).toFixed(4)} · 24槽F1 ${((ne.frame_f1||0)*100).toFixed(1)}%`, true);
+      }
+      prevEpCnt[k] = arr.length;
+    }
+  });
+
+  const g = d.gpu || {};
+  if (g.name) {
+    const short = g.name.replace('NVIDIA GeForce ', '');
+    document.getElementById('sbGpuName').textContent = short;
+    document.getElementById('gpuShort').textContent = short;
+    const u = g.util_pct || 0, mp = g.mem_total_mb ? g.mem_used_mb/g.mem_total_mb : 0, tv = g.temp_c || 0;
+    setArc('arcUtil', u/100); document.getElementById('txtUtil').textContent = Math.round(u)+'%';
+    setArc('arcMem', mp); document.getElementById('txtMem').textContent = Math.round(mp*100)+'%';
+    document.getElementById('subMem').textContent = `${(g.mem_used_mb/1024).toFixed(1)}/${(g.mem_total_mb/1024).toFixed(0)}G`;
+    setArc('arcTemp', Math.min(1, tv/95)); document.getElementById('txtTemp').textContent = tv ? Math.round(tv)+'°' : '--°';
+    document.getElementById('arcTemp').style.stroke = tv >= 82 ? '#dc2626' : (tv >= 74 ? '#d97706' : '#10b981');
+  }
+
+  renderBrief(d);
+  renderHealth(d.health_alerts);
+  renderRedlines(d);
+  renderPkAndBoard(d);
+  renderLogs(d.logs || []);
+  renderCharts();
+  const md = document.getElementById('mobDot'), mt = document.getElementById('mobStatusTxt');
+  if (md) md.className = 'sb-dot ' + (d.status === 'done' ? 'done' : (d.status === 'error' ? 'error' : 'live'));
+  if (mt) mt.textContent = (d._offline ? '离线演示 · ' : '') + Number(d.overall_progress || 0).toFixed(1) + '%';
+}
+
+async function poll() {
+  if (location.protocol === 'file:') {
+    applyState(buildOfflineDemoState(), 0);
+    return;
+  }
+  const t0 = performance.now();
+  try {
+    const r = await fetch('/api/status?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    _failStreak = 0;
+    applyState(d, Math.round(performance.now() - t0));
+  } catch (e) {
+    _failStreak++;
+    if (_failStreak >= 2) {
+      applyState(buildOfflineDemoState(), 0);
+    } else {
+      document.getElementById('sbStatusTxt').textContent = '重连中';
+      document.getElementById('sbRtt').textContent = '离线';
+    }
+  }
+}
+
+setInterval(() => { if (state && document.getElementById('view-live').classList.contains('active')) drawStep(); }, 220);
+poll();
+setInterval(poll, 1600);
+</script>
+
+<!-- 手机端底部磨砂玻璃 4-Tab 栏 -->
+<nav class="mob-tabs">
+  <button class="mob-tab active" data-view="live">
+    <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+    <span>总览</span>
+  </button>
+  <button class="mob-tab" data-view="redline">
+    <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    <span>红线</span>
+  </button>
+  <button class="mob-tab" data-view="board">
+    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+    <span>PK榜单</span>
+  </button>
+  <button class="mob-tab" data-view="logs">
+    <svg viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+    <span>日志</span>
+  </button>
+</nav>
+<script>
+// 绑定底部手机 Tab 栏点击
+document.querySelectorAll('.mob-tab[data-view]').forEach(b => b.onclick = () => switchView(b.dataset.view));
+</script>
+</body>
+</html>

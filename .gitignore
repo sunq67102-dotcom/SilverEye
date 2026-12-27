@@ -63,7 +63,12 @@ reports/v32_live_proxy_cache.json
 /checkpoints/v32_runs/
 /checkpoints/v35_text/
 /checkpoints/v35_vision/
+/checkpoints/v35_audio/
+/checkpoints/v35_video_temporal/
+04_packed/v35_autodl_downloaded/
 reports/v35_live/
+reports/v35_live_proxy_cache.json
+reports/v35_autodl_run.log
 reports/v35_*train*.log
 reports/v35_vision_prepare.log
 

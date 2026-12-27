@@ -1153,4 +1153,148 @@ object VisionQuality {
         val dampedLayout = if (histDiff < 0.10f) layoutDiff * 0.65f else layoutDiff
         return max(0.55f * dampedLayout + 0.45f * histDiff, histDiff * 0.92f).coerceIn(0f, 1f)
     }
+
+    /**
+     * 轻量帧间像素残差快照（仅 ~32 KB，不持有大 Bitmap）：
+     * 1:1 复刻 Python `v35_train_video_temporal.py::compute_interframe_pixel_stats`，
+     * 端侧纯 Kotlin 计算 < 0.4 ms，支撑 Motion-Decoupled Temporal-Diff v3.5 跨帧运动伪影检测。
+     */
+    data class TemporalPixelFrame(
+        val gray64: FloatArray,   // 64x64 归一化灰度 (0..1)
+        val lap64: FloatArray,    // 64x64 4-邻域离散拉普拉斯高频残差
+        val histRgb32: FloatArray, // 3x16 = 48 维 32x32 RGB 16-bin 归一化直方图
+    )
+
+    fun extractTemporalPixelFrame(bitmap: Bitmap): TemporalPixelFrame {
+        val b64 = if (bitmap.width == 64 && bitmap.height == 64) {
+            bitmap
+        } else {
+            Bitmap.createScaledBitmap(bitmap, 64, 64, true)
+        }
+        val px = IntArray(64 * 64)
+        b64.getPixels(px, 0, 64, 0, 0, 64, 64)
+        if (b64 !== bitmap) b64.recycle()
+
+        val gray = FloatArray(64 * 64)
+        val hist = FloatArray(48)
+        val inv32 = 1f / (32f * 32f)
+
+        for (y in 0 until 64) {
+            val row = y * 64
+            val sampleHistY = (y and 1) == 0
+            for (x in 0 until 64) {
+                val c = px[row + x]
+                val r = (c shr 16) and 0xFF
+                val g = (c shr 8) and 0xFF
+                val b = c and 0xFF
+                gray[row + x] = (0.299f * r + 0.587f * g + 0.114f * b) / 255f
+                if (sampleHistY && (x and 1) == 0) {
+                    hist[r shr 4] += inv32
+                    hist[16 + (g shr 4)] += inv32
+                    hist[32 + (b shr 4)] += inv32
+                }
+            }
+        }
+
+        // 与 OpenCV cv2.Laplacian(g, CV_32F) 默认 ksize=1 (4-邻域 + BORDER_REFLECT_101) 等价
+        val lap = FloatArray(64 * 64)
+        for (y in 0 until 64) {
+            val yUp = if (y == 0) 1 else y - 1
+            val yDn = if (y == 63) 62 else y + 1
+            val row = y * 64
+            val rUp = yUp * 64
+            val rDn = yDn * 64
+            for (x in 0 until 64) {
+                val xLt = if (x == 0) 1 else x - 1
+                val xRt = if (x == 63) 62 else x + 1
+                lap[row + x] = gray[rUp + x] + gray[rDn + x] + gray[row + xLt] + gray[row + xRt] - 4f * gray[row + x]
+            }
+        }
+        return TemporalPixelFrame(gray64 = gray, lap64 = lap, histRgb32 = hist)
+    }
+
+    /**
+     * 计算 7 维帧间像素残差与高频闪烁统计（1:1 对齐 Python 训练口径）：
+     *   [0] 灰度绝对差分均值 (L1 运动强度)
+     *   [1] 灰度差分标准差
+     *   [2] 灰度差分 P95 (局部高频闪烁/畸变峰值)
+     *   [3] 高频拉普拉斯残差均值
+     *   [4] 高频拉普拉斯残差标准差
+     *   [5] RGB 16-bin 色度直方图 L1 漂移 (/ 6.0)
+     *   [6] 4x4 空间分块差分最大/均值比 (clamp 8.0 后 / 8.0)
+     */
+    fun computeInterframePixelStats(prev: TemporalPixelFrame?, cur: TemporalPixelFrame): FloatArray {
+        val n = cur.gray64.size
+        if (prev == null || prev.gray64.size != n) {
+            var lapAbsSum = 0.0
+            var lapSum = 0.0
+            var lapSqSum = 0.0
+            for (i in 0 until n) {
+                val v = cur.lap64[i].toDouble()
+                lapAbsSum += abs(v)
+                lapSum += v
+                lapSqSum += v * v
+            }
+            val lMean = lapSum / n
+            val lStd = sqrt(max(0.0, lapSqSum / n - lMean * lMean)).toFloat()
+            return floatArrayOf(0f, 0f, 0f, (lapAbsSum / n).toFloat(), lStd, 0f, 1.0f)
+        }
+
+        val diffs = FloatArray(n)
+        var dSum = 0.0
+        var dSqSum = 0.0
+        var ldSum = 0.0
+        var ldSqSum = 0.0
+        val blockSums = FloatArray(16)
+
+        for (y in 0 until 64) {
+            val row = y * 64
+            val by = y shr 4 // 0..3
+            for (x in 0 until 64) {
+                val idx = row + x
+                val d = abs(cur.gray64[idx] - prev.gray64[idx])
+                diffs[idx] = d
+                dSum += d
+                dSqSum += d * d
+
+                val ld = abs(cur.lap64[idx] - prev.lap64[idx])
+                ldSum += ld
+                ldSqSum += ld * ld
+
+                val bIdx = (by shl 2) + (x shr 4)
+                blockSums[bIdx] += d
+            }
+        }
+
+        val dMean = (dSum / n).toFloat()
+        val dStd = sqrt(max(0.0, dSqSum / n - dMean * dMean)).toFloat()
+
+        // 线性插值 P95（与 np.percentile(..., 95) 一致）
+        diffs.sort()
+        val pos = (n - 1) * 0.95f
+        val lo = pos.toInt()
+        val hi = min(n - 1, lo + 1)
+        val dP95 = diffs[lo] + (diffs[hi] - diffs[lo]) * (pos - lo)
+
+        val ldMean = (ldSum / n).toFloat()
+        val ldStd = sqrt(max(0.0, ldSqSum / n - ldMean * ldMean)).toFloat()
+
+        var histL1 = 0f
+        for (i in 0 until min(cur.histRgb32.size, prev.histRgb32.size)) {
+            histL1 += abs(cur.histRgb32[i] - prev.histRgb32[i])
+        }
+        val histDrift = histL1 / 6f
+
+        var blkMax = 0f
+        var blkMeanSum = 0f
+        for (b in 0 until 16) {
+            val bm = blockSums[b] / 256f
+            if (bm > blkMax) blkMax = bm
+            blkMeanSum += bm
+        }
+        val blkMean = blkMeanSum / 16f
+        val blkRatio = min(8f, blkMax / (blkMean + 1e-4f)) / 8f
+
+        return floatArrayOf(dMean, dStd, dP95, ldMean, ldStd, histDrift, blkRatio)
+    }
 }

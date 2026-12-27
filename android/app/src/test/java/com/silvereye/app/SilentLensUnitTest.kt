@@ -6,6 +6,7 @@ import com.silvereye.app.accessibility.HapticSemantic
 import com.silvereye.app.accessibility.SensoryCompensationFormatter
 import com.silvereye.app.engine.LiveTemporalSmoother
 import com.silvereye.app.engine.SilverEyeOrtEngine
+import com.silvereye.app.engine.VisionQuality
 import com.silvereye.app.model.AsrResult
 import com.silvereye.app.model.AudioResult
 import com.silvereye.app.model.FullDetectionReport
@@ -430,5 +431,109 @@ class SilentLensUnitTest {
         assertTrue("背景实拍区域概率应 < 0.05", m[0] < 0.05f)
         val highCount = m.count { it >= 0.80f }
         assertEquals("应精确锁定 4x4=16 个热点网格", 16, highCount)
+    }
+
+    @Test
+    fun testAudioV351GlobalAndTop4LocalSpliceCombination() {
+        // 1. 纯真人 24 槽均低风险：联合分保持低位，零误杀
+        val realSlots = FloatArray(24) { 0.04f }
+        val (pReal, peakReal) = SilverEyeOrtEngine.combineAudioGlobalAndLocalProb(0.05f, realSlots)
+        assertTrue("纯真人联合分应 < 0.10，实际 $pReal", pReal < 0.10f)
+        assertEquals(0.04f, peakReal, 1e-4f)
+
+        // 2. 3s 局部拼接 AI（仅 0.5s 即 4 槽为 AI 0.94，其余 20 槽为真人 0.05，全局分被稀释为 0.25）：
+        // 同口径 Top-4 联合必须稳定越过 th_alert = 0.42！
+        val spliceSlots = FloatArray(24) { idx -> if (idx in 10..13) 0.94f else 0.05f }
+        val (pSplice, peakSplice) = SilverEyeOrtEngine.combineAudioGlobalAndLocalProb(0.25f, spliceSlots)
+        assertEquals(0.94f, peakSplice, 1e-4f)
+        assertEquals(0.88f * 0.94f, pSplice, 1e-4f)
+        assertTrue("3s 局部拼接联合分必须明显越过 0.42 红线", pSplice >= 0.80f)
+    }
+
+    @Test
+    fun testVideoTemporalInterframePixelStatsAnd268FeatureBuilder() {
+        val n = 64 * 64
+        val g1 = FloatArray(n) { 0.30f }
+        val lap1 = FloatArray(n) { 0.01f }
+        val h1 = FloatArray(48).apply { this[4] = 1f; this[20] = 1f; this[36] = 1f }
+        val f1 = VisionQuality.TemporalPixelFrame(g1, lap1, h1)
+
+        // 首帧统计：差分前 3 维与色度漂移为 0，分块比默认为 1.0
+        val sFirst = VisionQuality.computeInterframePixelStats(null, f1)
+        assertEquals(7, sFirst.size)
+        assertEquals(0f, sFirst[0], 1e-5f)
+        assertEquals(0f, sFirst[5], 1e-5f)
+        assertEquals(1f, sFirst[6], 1e-5f)
+
+        // 静止同帧：全差分应为 0
+        val sStill = VisionQuality.computeInterframePixelStats(f1, f1)
+        assertEquals(0f, sStill[0], 1e-5f)
+        assertEquals(0f, sStill[2], 1e-5f)
+        assertEquals(0f, sStill[5], 1e-5f)
+
+        // 局部高频闪烁突变帧（左上角 16x16 块大幅抖动 + 色度漂移）
+        val g2 = g1.copyOf()
+        val lap2 = lap1.copyOf()
+        for (y in 0 until 16) {
+            for (x in 0 until 16) {
+                g2[y * 64 + x] = 0.80f
+                lap2[y * 64 + x] = 0.25f
+            }
+        }
+        val h2 = FloatArray(48).apply { this[10] = 1f; this[26] = 1f; this[42] = 1f }
+        val f2 = VisionQuality.TemporalPixelFrame(g2, lap2, h2)
+        val sFlicker = VisionQuality.computeInterframePixelStats(f1, f2)
+        assertTrue("突变帧 P95 应显著大于 0.4", sFlicker[2] >= 0.45f)
+        assertTrue("突变帧高频拉普拉斯残差应 > 0", sFlicker[3] > 0.01f)
+        assertTrue("突变帧色度直方图漂移应接近 1.0", sFlicker[5] > 0.90f)
+        assertTrue("孤立块突变空间比应明显抬升", sFlicker[6] > 0.50f)
+
+        // 校验 268 维拼接布局（256 featV + 1 logit + 4 patchStats + 7 pixelDiff）
+        val featV = FloatArray(256) { it * 0.01f }
+        val patchMap = FloatArray(256) { if (it < 40) 0.90f else 0.10f }
+        val f268 = SilverEyeOrtEngine.buildVideoTemporalFrameFeature(featV, 1.75f, patchMap, sFlicker)
+        assertEquals(268, f268.size)
+        assertEquals(0.42f, f268[42], 1e-5f)
+        assertEquals(1.75f, f268[256], 1e-5f)
+        assertEquals(0.90f, f268[258], 1e-4f) // max
+        assertEquals(0.90f, f268[259], 1e-4f) // top40 mean
+        assertEquals(sFlicker[2], f268[263], 1e-5f) // pixel P95
+    }
+
+    @Test
+    fun testVideoTemporalAlertAndAudioFrameMapPresentation() {
+        // 单帧视觉低分 (0.18)，但 Motion-Decoupled Temporal-Diff v3.5 跨 6 帧检出 0.94 高危（Sora/可灵类）
+        val baseRep = makeReport(
+            level = VerdictLevel.HIGH,
+            vProb = 0.94f,
+            aProb = 0.12f,
+            vAlert = true,
+            aAlert = false,
+        )
+        val audioMap = FloatArray(24) { if (it in 8..11) 0.15f else 0.05f }
+        val rep = baseRep.copy(
+            vision = baseRep.vision?.copy(
+                probSingle = 0.18f,
+                temporalAvailable = true,
+                temporalProb = 0.94f,
+                temporalFrameCount = 6,
+            ),
+            audio = baseRep.audio?.copy(frameRiskMap = audioMap, localPeakProb = 0.15f),
+            verdict = baseRep.verdict.copy(
+                visionProbSingle = 0.18f,
+                visionProbGated = 0.94f,
+                temporalProb = 0.94f,
+                temporalAlert = true,
+                temporalFrameCount = 6,
+                audioFrameRiskMap = audioMap,
+            ),
+        )
+        val p = SensoryCompensationFormatter.format(rep)
+        assertTrue("胶囊阶段2应点明运动时序AI: ${p.capsuleStage2Issue}", p.capsuleStage2Issue.contains("时序"))
+        assertTrue("主标题应点明跨帧运动/文生视频: ${p.mainTitle}", p.mainTitle.contains("跨帧运动"))
+        assertTrue("视觉徽章应提示 Sora/可灵类: ${p.visionBadge.detailSubtext}", p.visionBadge.detailSubtext.contains("Sora"))
+        assertTrue(p.shouldHighlightVisionOnScreen)
+        assertEquals(24, p.audioFrameRiskMap?.size)
+        assertEquals(6, p.videoTemporalFrames)
     }
 }

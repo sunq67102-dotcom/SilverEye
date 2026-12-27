@@ -1,0 +1,62 @@
+{
+  "output_parquet": "/root/autodl-tmp/silentlens_v35/03_splits_v3/audio_splits_v35.parquet",
+  "total_rows": 36312,
+  "splits": {
+    "train": 24065,
+    "calib": 6591,
+    "val": 4430,
+    "blind_test": 1226
+  },
+  "labels": {
+    "0": 19744,
+    "1": 16568
+  },
+  "datasets": {
+    "CFAD-Seen": 13158,
+    "InTheWild": 12600,
+    "AISHELL-1": 4477,
+    "D06_v35_pitch_up": 548,
+    "D06_v35_pitch_down": 548,
+    "D06_v35_denoise_light": 548,
+    "D06_v35_denoise_heavy": 548,
+    "D06_v35_music": 548,
+    "D06_v35_reverb": 548,
+    "D06_v35_tempo": 548,
+    "D06_v35_timbre_eq": 548,
+    "D06_v35_speech_enhance": 548,
+    "D06_v35_audio_mix": 548,
+    "ModernTTS-Train": 480,
+    "EdgeTTS-Blind": 117
+  },
+  "effects": {
+    "source": 30832,
+    "pitch_up": 548,
+    "pitch_down": 548,
+    "denoise_light": 548,
+    "denoise_heavy": 548,
+    "music": 548,
+    "reverb": 548,
+    "tempo": 548,
+    "timbre_eq": 548,
+    "speech_enhance": 548,
+    "audio_mix": 548
+  },
+  "zero_leakage_group_overlaps": {
+    "train_vs_val": 0,
+    "train_vs_calib": 0,
+    "train_vs_blind_test": 0,
+    "val_vs_calib": 0,
+    "val_vs_blind_test": 0,
+    "calib_vs_blind_test": 0
+  },
+  "zero_leakage_sha256_overlaps": {
+    "train_vs_val": 0,
+    "train_vs_calib": 0,
+    "train_vs_blind_test": 0,
+    "val_vs_calib": 0,
+    "val_vs_blind_test": 0,
+    "calib_vs_blind_test": 0
+  },
+  "external_blind_in_train": 0,
+  "status": "PASS"
+}

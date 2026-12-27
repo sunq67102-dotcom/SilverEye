@@ -1,0 +1,46 @@
+{
+  "version": "SilentLens-VideoTemporal v3.5",
+  "onnx_path": "/root/autodl-tmp/silentlens_v35/checkpoints/v35_video_temporal/video_temporal_v35.onnx",
+  "onnx_mb": 2.16,
+  "conv_integer": 0,
+  "cpu_ms": 4.641,
+  "calib": {
+    "temperature": 0.75,
+    "th_alert": 0.8331,
+    "calib_nll": 0.1559
+  },
+  "ood_hard_test_n": 436,
+  "single_frame_v35_mid": {
+    "auc": 0.653,
+    "tpr": 0.0413,
+    "fpr": 0.0046,
+    "th": 0.913
+  },
+  "with_temporal_diff_v35": {
+    "auc": 0.8057,
+    "fpr": 0.2294,
+    "tpr": 0.7018
+  },
+  "by_generator": {
+    "dvf": {
+      "n": 109,
+      "single_frame_alert_rate": 0.0,
+      "temporal_alert_rate": 0.2569
+    },
+    "kling": {
+      "n": 111,
+      "single_frame_alert_rate": 0.027,
+      "temporal_alert_rate": 0.7117
+    },
+    "sora": {
+      "n": 107,
+      "single_frame_alert_rate": 0.0561,
+      "temporal_alert_rate": 0.6916
+    },
+    "youtube": {
+      "n": 109,
+      "single_frame_alert_rate": 0.0092,
+      "temporal_alert_rate": 0.2018
+    }
+  }
+}

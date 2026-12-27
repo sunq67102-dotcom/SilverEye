@@ -1,0 +1,366 @@
+{
+  "results": {
+    "pro": {
+      "version": "SilentLens-Audio v3.5",
+      "tier": "pro",
+      "calib": {
+        "temperature": 0.6,
+        "th_alert": 0.42,
+        "th_watch": 0.28,
+        "calib_nll": 0.0206
+      },
+      "val_calibrated": {
+        "auc_all": 0.9796,
+        "real_fpr": 0.0905,
+        "fake_tpr": 0.937,
+        "frame_f1": 0.8749,
+        "effect_acc": 0.3967
+      },
+      "onnx": {
+        "fp32_path": "/root/autodl-tmp/silentlens_v35/checkpoints/v35_audio/pro/audio_branch_v35_pro_fp32.onnx",
+        "fp32_mb": 364.16,
+        "fp32_diff": 3e-06,
+        "conv_integer": 0,
+        "mm8_path": "/root/autodl-tmp/silentlens_v35/checkpoints/v35_audio/pro/audio_branch_v35_pro_mm8.onnx",
+        "mm8_mb": 118.97,
+        "mm8_diff": 0.13903,
+        "cpu_ms": 424.36
+      },
+      "history": [
+        {
+          "tag": "PE1",
+          "epoch": 1,
+          "loss": 0.9187,
+          "val_auc": 0.9853,
+          "frame_f1": 0.8818,
+          "real_fpr": 0.0994,
+          "effect_acc": 0.0,
+          "score": 1.1007
+        },
+        {
+          "tag": "PE2",
+          "epoch": 2,
+          "loss": 0.5792,
+          "val_auc": 0.9865,
+          "frame_f1": 0.8661,
+          "real_fpr": 0.1266,
+          "effect_acc": 0.105,
+          "score": 1.0774
+        },
+        {
+          "tag": "PE3",
+          "epoch": 3,
+          "loss": 0.4936,
+          "val_auc": 0.9792,
+          "frame_f1": 0.843,
+          "real_fpr": 0.14,
+          "effect_acc": 0.275,
+          "score": 1.0771
+        },
+        {
+          "tag": "PE4",
+          "epoch": 4,
+          "loss": 0.4299,
+          "val_auc": 0.9726,
+          "frame_f1": 0.8399,
+          "real_fpr": 0.1333,
+          "effect_acc": 0.3167,
+          "score": 1.088
+        },
+        {
+          "tag": "PE5",
+          "epoch": 5,
+          "loss": 0.3971,
+          "val_auc": 0.9796,
+          "frame_f1": 0.8749,
+          "real_fpr": 0.0828,
+          "effect_acc": 0.3967,
+          "score": 1.1972
+        },
+        {
+          "tag": "PE6",
+          "epoch": 6,
+          "loss": 0.3734,
+          "val_auc": 0.9766,
+          "frame_f1": 0.8402,
+          "real_fpr": 0.1387,
+          "effect_acc": 0.405,
+          "score": 1.1016
+        },
+        {
+          "tag": "PE7",
+          "epoch": 7,
+          "loss": 0.3562,
+          "val_auc": 0.9758,
+          "frame_f1": 0.8617,
+          "real_fpr": 0.1033,
+          "effect_acc": 0.4817,
+          "score": 1.1757
+        },
+        {
+          "tag": "PE8",
+          "epoch": 8,
+          "loss": 0.3414,
+          "val_auc": 0.9766,
+          "frame_f1": 0.8545,
+          "real_fpr": 0.11,
+          "effect_acc": 0.4417,
+          "score": 1.1563
+        },
+        {
+          "tag": "PE9",
+          "epoch": 9,
+          "loss": 0.3318,
+          "val_auc": 0.9772,
+          "frame_f1": 0.8685,
+          "real_fpr": 0.0949,
+          "effect_acc": 0.4717,
+          "score": 1.1897
+        },
+        {
+          "tag": "PE10",
+          "epoch": 10,
+          "loss": 0.3287,
+          "val_auc": 0.9772,
+          "frame_f1": 0.8641,
+          "real_fpr": 0.102,
+          "effect_acc": 0.47,
+          "score": 1.1774
+        }
+      ]
+    },
+    "mid": {
+      "version": "SilentLens-Audio v3.5",
+      "tier": "mid",
+      "calib": {
+        "temperature": 0.6,
+        "th_alert": 0.42,
+        "th_watch": 0.28,
+        "calib_nll": 0.0417
+      },
+      "val_calibrated": {
+        "auc_all": 0.9863,
+        "real_fpr": 0.0272,
+        "fake_tpr": 0.8932,
+        "frame_f1": 0.9042,
+        "effect_acc": 0.4183
+      },
+      "onnx": {
+        "fp32_path": "/root/autodl-tmp/silentlens_v35/checkpoints/v35_audio/mid/audio_branch_v35_mid_fp32.onnx",
+        "fp32_mb": 201.72,
+        "fp32_diff": 8e-06,
+        "conv_integer": 0,
+        "mm8_path": "/root/autodl-tmp/silentlens_v35/checkpoints/v35_audio/mid/audio_branch_v35_mid_mm8.onnx",
+        "mm8_mb": 77.92,
+        "mm8_diff": 0.23028,
+        "cpu_ms": 254.24
+      },
+      "history": [
+        {
+          "tag": "ME1",
+          "epoch": 1,
+          "loss": 9.4561,
+          "val_auc": 0.9758,
+          "frame_f1": 0.8556,
+          "real_fpr": 0.1113,
+          "effect_acc": 0.1717,
+          "score": 1.0999
+        },
+        {
+          "tag": "ME2",
+          "epoch": 2,
+          "loss": 2.2575,
+          "val_auc": 0.9902,
+          "frame_f1": 0.8866,
+          "real_fpr": 0.009,
+          "effect_acc": 0.315,
+          "score": 1.3057
+        },
+        {
+          "tag": "ME3",
+          "epoch": 3,
+          "loss": 1.798,
+          "val_auc": 0.9799,
+          "frame_f1": 0.8693,
+          "real_fpr": 0.0272,
+          "effect_acc": 0.3517,
+          "score": 1.2702
+        },
+        {
+          "tag": "ME4",
+          "epoch": 4,
+          "loss": 1.5681,
+          "val_auc": 0.9857,
+          "frame_f1": 0.9001,
+          "real_fpr": 0.0387,
+          "effect_acc": 0.4133,
+          "score": 1.2803
+        },
+        {
+          "tag": "ME5",
+          "epoch": 5,
+          "loss": 1.4695,
+          "val_auc": 0.982,
+          "frame_f1": 0.8832,
+          "real_fpr": 0.0246,
+          "effect_acc": 0.415,
+          "score": 1.2931
+        },
+        {
+          "tag": "ME6",
+          "epoch": 6,
+          "loss": 1.3333,
+          "val_auc": 0.9842,
+          "frame_f1": 0.8954,
+          "real_fpr": 0.0406,
+          "effect_acc": 0.3767,
+          "score": 1.2673
+        },
+        {
+          "tag": "ME7",
+          "epoch": 7,
+          "loss": 1.2697,
+          "val_auc": 0.9863,
+          "frame_f1": 0.9042,
+          "real_fpr": 0.023,
+          "effect_acc": 0.4183,
+          "score": 1.3067
+        },
+        {
+          "tag": "ME8",
+          "epoch": 8,
+          "loss": 1.2082,
+          "val_auc": 0.9838,
+          "frame_f1": 0.896,
+          "real_fpr": 0.0448,
+          "effect_acc": 0.425,
+          "score": 1.2704
+        },
+        {
+          "tag": "ME9",
+          "epoch": 9,
+          "loss": 1.1557,
+          "val_auc": 0.9832,
+          "frame_f1": 0.8923,
+          "real_fpr": 0.0483,
+          "effect_acc": 0.43,
+          "score": 1.2644
+        },
+        {
+          "tag": "ME10",
+          "epoch": 10,
+          "loss": 1.168,
+          "val_auc": 0.9833,
+          "frame_f1": 0.8954,
+          "real_fpr": 0.0406,
+          "effect_acc": 0.4367,
+          "score": 1.2784
+        }
+      ]
+    }
+  },
+  "blind_pk": {
+    "v31_baseline": {
+      "model_mb": 80.32,
+      "cpu_ms": 82.34,
+      "th_alert": 0.68,
+      "clean_auc": 0.9226,
+      "unseen_real_fpr": 0.0042,
+      "unseen_fake_tpr": 0.5021,
+      "telephony_8k_tpr": 0.3782,
+      "social_32k_tpr": 0.437,
+      "bgm_6db_tpr": 0.1597,
+      "partial_splice_tpr": 0.1333,
+      "slot24_real_mean": null,
+      "slot24_fake_mean": null,
+      "by_source": {
+        "aishell1_unseen_real": {
+          "n": 120,
+          "alert_rate": 0.0,
+          "mean_prob": 0.0041
+        },
+        "edge_tts_XiaoxiaoNeural": {
+          "n": 29,
+          "alert_rate": 0.0,
+          "mean_prob": 0.0278
+        },
+        "edge_tts_XiaoyiNeural": {
+          "n": 30,
+          "alert_rate": 0.0,
+          "mean_prob": 0.008
+        },
+        "edge_tts_YunjianNeural": {
+          "n": 30,
+          "alert_rate": 0.0,
+          "mean_prob": 0.0118
+        },
+        "edge_tts_YunxiNeural": {
+          "n": 28,
+          "alert_rate": 0.0,
+          "mean_prob": 0.0114
+        },
+        "itw_fake": {
+          "n": 120,
+          "alert_rate": 0.9917,
+          "mean_prob": 0.9329
+        },
+        "itw_real": {
+          "n": 120,
+          "alert_rate": 0.0083,
+          "mean_prob": 0.0276
+        }
+      }
+    },
+    "v35_new": {
+      "model_mb": 81.7,
+      "cpu_ms": 65.47,
+      "th_alert": 0.42,
+      "clean_auc": 0.9999,
+      "unseen_real_fpr": 0.0,
+      "unseen_fake_tpr": 0.9873,
+      "telephony_8k_tpr": 0.9496,
+      "social_32k_tpr": 1.0,
+      "bgm_6db_tpr": 0.8235,
+      "partial_splice_tpr": 1.0,
+      "slot24_real_mean": 0.0425,
+      "slot24_fake_mean": 0.9659,
+      "by_source": {
+        "aishell1_unseen_real": {
+          "n": 120,
+          "alert_rate": 0.0,
+          "mean_prob": 0.0006
+        },
+        "edge_tts_XiaoxiaoNeural": {
+          "n": 29,
+          "alert_rate": 1.0,
+          "mean_prob": 0.9972
+        },
+        "edge_tts_XiaoyiNeural": {
+          "n": 30,
+          "alert_rate": 1.0,
+          "mean_prob": 0.9929
+        },
+        "edge_tts_YunjianNeural": {
+          "n": 30,
+          "alert_rate": 1.0,
+          "mean_prob": 0.9849
+        },
+        "edge_tts_YunxiNeural": {
+          "n": 28,
+          "alert_rate": 1.0,
+          "mean_prob": 0.9936
+        },
+        "itw_fake": {
+          "n": 120,
+          "alert_rate": 0.975,
+          "mean_prob": 0.9705
+        },
+        "itw_real": {
+          "n": 120,
+          "alert_rate": 0.0,
+          "mean_prob": 0.0032
+        }
+      }
+    }
+  }
+}

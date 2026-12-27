@@ -42,6 +42,7 @@ import com.silvereye.app.accessibility.JournalHighlightedText
 import com.silvereye.app.accessibility.JournalStickerBadge
 import com.silvereye.app.accessibility.SensoryCompensationFormatter
 import com.silvereye.app.model.FullDetectionReport
+import com.silvereye.app.service.AudioFrameRiskStrip
 import com.silvereye.app.ui.components.DeveloperTelemetryCard
 import com.silvereye.app.ui.components.DeveloperWeightsAndProbsCard
 import com.silvereye.app.ui.components.FlatSectionCard
@@ -360,6 +361,46 @@ fun ReportDetailScreen(
                         Spacer(Modifier.height(8.dp))
                         notes.forEach { n ->
                             Text("• $n", fontSize = 14.sp, color = SilverEyeColors.InkSecondary)
+                        }
+                    }
+                }
+
+                // v3.5.1 声学 24 槽（125ms）局部热力图 + v3.6 视频跨帧时序复核披露卡
+                val repAudioMap = report.audio?.frameRiskMap ?: v.audioFrameRiskMap
+                val repVtProb = report.vision?.temporalProb ?: v.temporalProb
+                val repVtFrames = report.vision?.temporalFrameCount ?: v.temporalFrameCount
+                if ((repAudioMap != null && repAudioMap.size >= 8) || (repVtProb != null && repVtFrames >= 4)) {
+                    FlatSectionCard(containerColor = SilverEyeColors.SurfacePure) {
+                        Text(
+                            text = "v3.6 局部与跨帧时序证据",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = SilverEyeColors.InkPrimary,
+                        )
+                        if (repAudioMap != null && repAudioMap.size >= 8) {
+                            Spacer(Modifier.height(10.dp))
+                            AudioFrameRiskStrip(
+                                frameRiskMap = repAudioMap,
+                                alertTh = v.audioThreshold,
+                                watchTh = v.audioWatchThreshold,
+                                localPeak = report.audio?.localPeakProb ?: 0f,
+                                darkTheme = false,
+                            )
+                        }
+                        if (repVtProb != null && repVtFrames >= 4) {
+                            Spacer(Modifier.height(10.dp))
+                            val vtPct = (repVtProb * 100f).toInt().coerceIn(0, 99)
+                            val vtTag = when {
+                                v.temporalAlert -> "高危跨帧运动伪影（Sora/可灵类）"
+                                v.temporalWatch -> "轻度跨帧纹理闪烁/漂移"
+                                else -> "跨帧运动连贯，未见文生视频伪影"
+                            }
+                            Text(
+                                text = "Motion-Decoupled Temporal-Diff（$repVtFrames 帧）：$vtPct% · $vtTag",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (v.temporalAlert) SilverEyeColors.AlertRed else if (v.temporalWatch) SilverEyeColors.WarnAmber else SilverEyeColors.SafeGreen,
+                            )
                         }
                     }
                 }

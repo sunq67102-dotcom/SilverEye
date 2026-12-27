@@ -53,6 +53,13 @@ data class SensoryPresentation(
     val isHighRisk: Boolean,
     /** 镜头感知混剪片段账本（SASTE，供迷你时间轴色条与混剪提醒渲染） */
     val spliceSummary: SpliceLedgerSummary? = null,
+    /** v3.5.1 声学 24 槽（125ms/格）局部伪造热力图与 Top-4 峰值 */
+    val audioFrameRiskMap: FloatArray? = null,
+    val audioLocalPeakProb: Float = 0f,
+    /** v3.6 视频跨帧时序运动伪影复核（Sora/可灵类） */
+    val videoTemporalProb: Float? = null,
+    val videoTemporalFrames: Int = 0,
+    val videoTemporalAlert: Boolean = false,
 )
 
 /**
@@ -137,14 +144,29 @@ object SensoryCompensationFormatter {
             ?.let { "${it.strengthName}${it.effectName}" } ?: ""
 
         // 1. 构造三轨无障碍详情徽章
+        val vtProb = v.temporalProb ?: vis?.temporalProb
+        val vtFrames = if (v.temporalFrameCount > 0) v.temporalFrameCount else (vis?.temporalFrameCount ?: 0)
+        val vtPct = vtProb?.let { (it * 100f).toInt().coerceIn(0, 99) }
+        val onlyTemporalVisionAlert = v.temporalAlert && (v.visionProbSingle == null || v.visionProbSingle < v.visionThreshold)
+
         val visionBadge = when {
             !v.hasVision -> ChannelVisualBadge(
                 "画面", "◌", "已跳过", vis?.skipReason?.take(14) ?: "非实拍或纯文字页", ChannelTone.SKIPPED,
             )
+            onlyTemporalVisionAlert -> ChannelVisualBadge(
+                "画面", "✕", "时序 AI ${vtPct ?: vPct ?: 0}%",
+                "跨 ${vtFrames} 帧运动伪影（Sora/可灵类）",
+                ChannelTone.DANGER,
+            )
             v.visionAlert -> ChannelVisualBadge(
                 "画面", "✕", "疑似 AI ${vPct ?: 0}%",
-                if (visionEffectShort.isNotBlank()) "伴随 $visionEffectShort" else "检出生成/换脸特征",
+                if (v.temporalAlert && vtPct != null) "单帧+时序(${vtPct}%)双确认" else if (visionEffectShort.isNotBlank()) "伴随 $visionEffectShort" else "检出生成/换脸特征",
                 ChannelTone.DANGER,
+            )
+            v.temporalWatch && !vWatch -> ChannelVisualBadge(
+                "画面", "!", "运动存疑 ${vtPct ?: 0}%",
+                "跨 ${vtFrames} 帧纹理闪烁，建议核查",
+                ChannelTone.WARN,
             )
             vWatch -> ChannelVisualBadge(
                 "画面", "!", "轻度可疑 ${vPct ?: 0}%",
@@ -158,10 +180,14 @@ object SensoryCompensationFormatter {
             )
             else -> ChannelVisualBadge(
                 "画面", "✓", "实拍可信",
-                "未见换脸或生成痕迹",
+                if (vtFrames >= 4 && vtPct != null) "单帧+跨${vtFrames}帧时序均正常" else "未见换脸或生成痕迹",
                 ChannelTone.SAFE,
             )
         }
+
+        val audioFrameMap = aud?.frameRiskMap ?: v.audioFrameRiskMap
+        val audioLocalPeak = aud?.localPeakProb ?: 0f
+        val hasAudioSplicePeak = audioFrameMap != null && audioLocalPeak >= v.audioThreshold
 
         val audioBadge = when {
             aud?.captureRestricted == true -> ChannelVisualBadge(
@@ -172,7 +198,7 @@ object SensoryCompensationFormatter {
             )
             v.audioAlert -> ChannelVisualBadge(
                 "配音", "✕", "配音假 ${aPct ?: 0}%",
-                "高度疑似 AI 克隆配音",
+                if (hasAudioSplicePeak) "24槽声纹已定位局部 AI 拼接段" else "高度疑似 AI 克隆配音",
                 ChannelTone.DANGER,
             )
             aWatch -> ChannelVisualBadge(
@@ -229,7 +255,7 @@ object SensoryCompensationFormatter {
         val spliceCount = splice?.aiSegmentCount ?: 0
 
         // 3. 按 6 大感官代偿场景生成两段式胶囊文案 + 展开卡大白话细节 + 无级震动语义
-        return when {
+        val base = when {
             // 场景 3：音画双高危
             v.visionAlert && v.audioAlert -> SensoryPresentation(
                 capsuleStage1Degree = "高危 AI · $maxPct%",
@@ -275,16 +301,33 @@ object SensoryCompensationFormatter {
             // 场景 2：仅画面高危
             v.visionAlert && !v.audioAlert -> SensoryPresentation(
                 capsuleStage1Degree = "疑似 AI · ${vPct ?: maxPct}%",
-                capsuleStage2Issue = if (hasMixedSplice) "AI混剪片段 · ${vPct ?: maxPct}%" else "画面疑似换脸 · ${vPct ?: maxPct}%",
+                capsuleStage2Issue = when {
+                    hasMixedSplice -> "AI混剪片段 · ${vPct ?: maxPct}%"
+                    onlyTemporalVisionAlert -> "运动时序 AI · ${vtPct ?: vPct ?: maxPct}%"
+                    else -> "画面疑似换脸 · ${vPct ?: maxPct}%"
+                },
                 degreeScore = pv ?: maxAv,
-                statusBadge = if (hasMixedSplice) "⚠ 当前为 AI 混剪段" else "⚠ 仅画面异常",
-                mainTitle = if (hasMixedSplice) "当前切入 AI 混剪片段 · 请核查画面" else "声音正常 · 请重点核查画面",
+                statusBadge = when {
+                    hasMixedSplice -> "⚠ 当前为 AI 混剪段"
+                    onlyTemporalVisionAlert -> "⚠ 跨帧时序异常"
+                    else -> "⚠ 仅画面异常"
+                },
+                mainTitle = when {
+                    hasMixedSplice -> "当前切入 AI 混剪片段 · 请核查画面"
+                    onlyTemporalVisionAlert -> "跨帧运动异常 · 疑似 AI 文生视频"
+                    else -> "声音正常 · 请重点核查画面"
+                },
                 calmGuidance = when {
                     hasMixedSplice -> "${splice?.spliceNote.orEmpty()}。眼前正在播放的片段检出明显 AI 生成/换脸特征（${vPct ?: 0}%），切勿将拼接片段当成实拍证据。"
+                    onlyTemporalVisionAlert -> "单帧画质虽逼真，但跨 $vtFrames 帧运动差分复核检出显著 AI 生成视频伪影（${vtPct ?: vPct ?: 0}%，常见于 Sora/可灵类文生视频），请核实来源。"
                     v.hasAudio -> "配音通道未见克隆痕迹，但画面检出明显 AI 生成/换脸特征（${vPct ?: 0}%），请重点观察面部边缘与口型。"
                     else -> "当前无明显人声，画面检出明显 AI 生成/换脸特征（${vPct ?: 0}%），请勿轻信出镜身份。"
                 },
-                journalSticker = if (hasMixedSplice) "AI 混剪片段 · 切勿轻信" else "重点核查画面 · 疑似换脸",
+                journalSticker = when {
+                    hasMixedSplice -> "AI 混剪片段 · 切勿轻信"
+                    onlyTemporalVisionAlert -> "时序运动异常 · 疑似文生视频"
+                    else -> "重点核查画面 · 疑似换脸"
+                },
                 visionBadge = visionBadge,
                 audioBadge = audioBadge,
                 textBadge = textBadge,
@@ -440,5 +483,12 @@ object SensoryCompensationFormatter {
                 )
             }
         }
+        return base.copy(
+            audioFrameRiskMap = audioFrameMap,
+            audioLocalPeakProb = audioLocalPeak,
+            videoTemporalProb = vtProb,
+            videoTemporalFrames = vtFrames,
+            videoTemporalAlert = v.temporalAlert,
+        )
     }
 }

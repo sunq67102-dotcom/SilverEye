@@ -69,11 +69,19 @@ data class VisionResult(
     val effectConf: Float = 0f,
     val strengthName: String = "",
     val topEffects: List<Pair<String, Float>> = emptyList(),
+    // v3.6 新增：Motion-Decoupled Temporal-Diff v3.5 跨帧运动伪影复核输出（专克 Sora / 可灵 Kling 类文生视频）
+    val temporalAvailable: Boolean = false,
+    val temporalProb: Float? = null,
+    val temporalLogit: Float? = null,
+    val temporalFrameCount: Int = 0,
+    val temporalFrameAnomalyMap: FloatArray? = null,
 )
 
 data class AudioWindowDetail(
     val index: Int,
     val probSingle: Float,
+    /** v3.5.1 新增：当前 3s 窗口内 24 槽（125ms/槽）局部 AI 伪造概率图 */
+    val frameRiskMap: FloatArray? = null,
 )
 
 data class AudioResult(
@@ -98,6 +106,9 @@ data class AudioResult(
     val vadSpeechRatio: Float = 0f,
     val vadActiveMeanProb: Float = 0f,
     val captureRestricted: Boolean = false,
+    // v3.5.1 新增：24 槽 125ms 声纹局部伪造热力图与 Top-4（0.5s）局部峰值概率
+    val frameRiskMap: FloatArray? = null,
+    val localPeakProb: Float = 0f,
 )
 
 data class ScreenTextBox(
@@ -224,6 +235,12 @@ data class FusionVerdict(
     val visionTemp: Float = 1.5f,
     val audioTemp: Float = 1.4f,
     val spliceSummary: SpliceLedgerSummary? = null,
+    // v3.6 新增：视频跨帧时序运动伪影复核与声学 24 槽（125ms）局部热力图透传
+    val temporalProb: Float? = null,
+    val temporalAlert: Boolean = false,
+    val temporalWatch: Boolean = false,
+    val temporalFrameCount: Int = 0,
+    val audioFrameRiskMap: FloatArray? = null,
 )
 
 data class PerfTelemetry(
@@ -259,18 +276,21 @@ data class FullDetectionReport(
 )
 
 data class CalibrationConfig(
-    val modelVersion: String = "SilverEye-Base v3.1.1-hybrid",
-    val T_vs: Float = 1.25f,
-    val T_as: Float = 1.25f,
-    val T_vg: Float = 1.25f,
-    val T_ag: Float = 1.25f,
-    val T_j: Float = 1.25f,
-    val th_m1_avg: Float = 0.55f,
-    val th_m2_v: Float = 0.85f,
-    val th_m2_a: Float = 0.85f,
-    val th_m3_v: Float = 0.85f,
-    val th_m3_a: Float = 0.85f,
-    val th_m3_v_watch: Float = 0.58f,
-    val th_m3_a_watch: Float = 0.58f,
-    val th_text_risk: Float = 0.60f,
+    val modelVersion: String = "SilentLens v3.6",
+    val T_vs: Float = 2.1f,
+    val T_as: Float = 0.6f,
+    val T_vg: Float = 2.1f,
+    val T_ag: Float = 0.6f,
+    val T_j: Float = 1.0f,
+    val T_vt: Float = 0.75f,
+    val th_m1_avg: Float = 0.7965f,
+    val th_m2_v: Float = 0.913f,
+    val th_m2_a: Float = 0.42f,
+    val th_m3_v: Float = 0.913f,
+    val th_m3_a: Float = 0.42f,
+    val th_m3_v_watch: Float = 0.76f,
+    val th_m3_a_watch: Float = 0.28f,
+    val th_vt_watch: Float = 0.8331f,
+    val th_vt_alert: Float = 0.915f,
+    val th_text_risk: Float = 0.72f,
 )

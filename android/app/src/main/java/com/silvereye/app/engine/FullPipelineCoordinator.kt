@@ -73,11 +73,17 @@ class FullPipelineCoordinator(
     private val liveSmoother = LiveTemporalSmoother()
     val elementTracker = RealTimeElementTracker(alertMinProb = 0.50f)
 
-    /** 切换页面或切全屏视频时清空慢通道缓存、滚动字幕、时序防抖与实时追踪框，防止旧内容残留串台。 */
+    // v3.6 同镜头 4~8 帧视频时序特征环形队列（遇镜头硬切或切视频自动清空，防跨镜头污染）
+    private val liveTemporalQueue = ArrayDeque<FloatArray>(8)
+    private var prevTemporalPixelFrame: VisionQuality.TemporalPixelFrame? = null
+
+    /** 切换页面或切全屏视频时清空慢通道缓存、滚动字幕、时序防抖、视频时序队列与实时追踪框，防止旧内容残留串台。 */
     fun resetLiveContext() {
         liveEpoch.incrementAndGet()
         liveSmoother.reset()
         elementTracker.resetAll()
+        liveTemporalQueue.clear()
+        prevTemporalPixelFrame = null
         lastOcrFrameSig = null
         lastShotSig = null
         lastOcrTimeMs.set(0L)
@@ -416,6 +422,15 @@ class FullPipelineCoordinator(
             val tier = settingsRepo.state.value.effectiveTier
             val epochAtStart = liveEpoch.get()
 
+            // 0. 提前计算双域镜头硬切分（<0.25ms），若发生镜头硬切立即清空同镜头视频时序特征队列！
+            val curShotSig = VisionQuality.computeShotSignature(frame)
+            val shotCutScore = VisionQuality.computeShotCutScore(lastShotSig, curShotSig)
+            lastShotSig = curShotSig
+            if (shotCutScore >= 0.22f) {
+                liveTemporalQueue.clear()
+                prevTemporalPixelFrame = null
+            }
+
             // 1. 快通道：基于无障碍 DOM 树的多元素精细拆解 + 显著度加权视觉鉴伪（旗舰最多 4 元素，均衡 3，省电 2）
             val tVis0 = System.currentTimeMillis()
             val liveDualMode = if (tier.dualViewMode == PerformanceTier.DualViewMode.OFF) {
@@ -436,8 +451,51 @@ class FullPipelineCoordinator(
             } else {
                 emptyList()
             }
-            val visRes = ortEngine.inferPageElements(frame, effectiveElems, liveDualMode, maxElements = maxElem, tracker = elementTracker)
-            elementTracker.onInferenceCompleted(visRes.pageElements)
+            val visResBase = ortEngine.inferPageElements(frame, effectiveElems, liveDualMode, maxElements = maxElem, tracker = elementTracker)
+            elementTracker.onInferenceCompleted(visResBase.pageElements)
+
+            // 1B. 同镜头视频时序运动伪影队列累积与 Motion-Decoupled Temporal-Diff v3.5 复核（满 4~8 帧即出分，<2ms）
+            val visRes = if (ortEngine.isVideoTemporalV35 &&
+                visResBase.available &&
+                visResBase.featV.size == 256 &&
+                visResBase.pageElements.size <= 1
+            ) {
+                val curPx = VisionQuality.extractTemporalPixelFrame(frame)
+                val pxDiff = VisionQuality.computeInterframePixelStats(prevTemporalPixelFrame, curPx)
+                prevTemporalPixelFrame = curPx
+                val primaryPatchMap = visResBase.pageElements.firstOrNull()?.patchRiskMap
+                val feat268 = SilverEyeOrtEngine.buildVideoTemporalFrameFeature(
+                    featV = visResBase.featV,
+                    logitSource = visResBase.logitV,
+                    patchRiskMap = primaryPatchMap,
+                    pixelDiffStats = pxDiff,
+                )
+                liveTemporalQueue.addLast(feat268)
+                while (liveTemporalQueue.size > 8) liveTemporalQueue.removeFirst()
+
+                val vtOut = if (liveTemporalQueue.size >= 4) {
+                    ortEngine.inferVideoTemporal(liveTemporalQueue.toList())
+                } else null
+
+                if (vtOut != null) {
+                    visResBase.copy(
+                        temporalAvailable = true,
+                        temporalProb = vtOut.prob,
+                        temporalLogit = vtOut.logit,
+                        temporalFrameCount = vtOut.frameCount,
+                        temporalFrameAnomalyMap = vtOut.frameAnomalyMap,
+                    )
+                } else {
+                    visResBase.copy(temporalFrameCount = liveTemporalQueue.size)
+                }
+            } else {
+                // 多图瀑布流页面清空视频时序队列，避免把静态多图混入时序复核
+                if (visResBase.pageElements.size >= 2) {
+                    liveTemporalQueue.clear()
+                    prevTemporalPixelFrame = null
+                }
+                visResBase
+            }
             val visionMs = System.currentTimeMillis() - tVis0
 
             // 2. 异步触发慢通道 PP-OCRv4（完全非阻塞；切页后首次必扫，最多 14 行覆盖完整聊天/字幕并产出原屏荧光笔坐标）
@@ -520,11 +578,8 @@ class FullPipelineCoordinator(
             val txtRes = ortEngine.inferText(ocrSnapshot.mergedText, asrSnapshot.transcript, a11yText, "")
             val textMs = System.currentTimeMillis() - tTxt0
 
-            // 6. 快通道：质量门控融合 + SASTE 镜头感知分段鉴伪状态机（双域镜头硬切 <0.25ms，根治混剪视频漏检与拖尾误报！）
+            // 6. 快通道：质量门控融合 + SASTE 镜头感知分段鉴伪状态机（复用前置双域镜头硬切分，根治混剪视频漏检与拖尾误报！）
             val tFus0 = System.currentTimeMillis()
-            val curShotSig = VisionQuality.computeShotSignature(frame)
-            val shotCutScore = VisionQuality.computeShotCutScore(lastShotSig, curShotSig)
-            lastShotSig = curShotSig
             val rawVerdict = ortEngine.fuseAndAdvise(visRes, audRes, txtRes).copy(
                 rollingSubtitle = rollingSubtitleText.ifBlank { asrSnapshot.transcript.trim() },
             )
