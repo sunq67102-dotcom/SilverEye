@@ -10,14 +10,17 @@ import android.os.BatteryManager
 import android.os.Debug
 import com.google.gson.GsonBuilder
 import com.silvereye.app.config.AppSettingsRepository
+import com.silvereye.app.config.ComputeMode
 import com.silvereye.app.config.PerformanceTier
 import com.silvereye.app.model.AsrResult
 import com.silvereye.app.model.FullDetectionReport
+import com.silvereye.app.model.FusionVerdict
 import com.silvereye.app.model.MediaElementBox
 import com.silvereye.app.model.OcrResult
 import com.silvereye.app.model.PerfTelemetry
 import com.silvereye.app.model.ScreenKeywordHighlight
 import com.silvereye.app.model.ScreenTextBox
+import com.silvereye.app.model.VerdictLevel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -47,6 +50,11 @@ class FullPipelineCoordinator(
     val ocrEngine = PaddleOcrEngine(context, ortEngine)
     val asrEngine = ParaformerAsrEngine(context, ortEngine)
     val vadEngine = SileroVadEngine(context, ortEngine)
+    val cloudClient = CloudInferenceClient()
+
+    private val cloudSessionId = "android_" + UUID.randomUUID().toString().take(8)
+    private val pendingCloudReset = AtomicBoolean(false)
+    private var cloudLiveFrameSeq = 0L
 
     private val inferMutex = Mutex()
     private val _history = MutableStateFlow<List<FullDetectionReport>>(emptyList())
@@ -76,6 +84,7 @@ class FullPipelineCoordinator(
     // v3.6 同镜头 4~8 帧视频时序特征环形队列（遇镜头硬切或切视频自动清空，防跨镜头污染）
     private val liveTemporalQueue = ArrayDeque<FloatArray>(8)
     private var prevTemporalPixelFrame: VisionQuality.TemporalPixelFrame? = null
+    private var temporalHighStreak = 0
 
     /** 切换页面或切全屏视频时清空慢通道缓存、滚动字幕、时序防抖、视频时序队列与实时追踪框，防止旧内容残留串台。 */
     fun resetLiveContext() {
@@ -84,6 +93,7 @@ class FullPipelineCoordinator(
         elementTracker.resetAll()
         liveTemporalQueue.clear()
         prevTemporalPixelFrame = null
+        temporalHighStreak = 0
         lastOcrFrameSig = null
         lastShotSig = null
         lastOcrTimeMs.set(0L)
@@ -94,6 +104,55 @@ class FullPipelineCoordinator(
             rollingSubtitleSegments.clear()
             rollingSubtitleText = ""
         }
+        cloudLiveFrameSeq = 0L
+        // 切视频不发额外阻塞 /v1/reset 往返，改为打原子标记随下一帧 /v1/analyze 顺路重置，消灭多余 RTT 与并发竞态！
+        pendingCloudReset.set(true)
+    }
+
+    /** 主动探测并预热云端 Modal GPU 推理容器（供设置页一键测速按钮调用）。 */
+    suspend fun testCloudHealth(): CloudInferenceClient.CloudHealthResult = withContext(Dispatchers.IO) {
+        val st = settingsRepo.state.value
+        cloudClient.pingHealth(st.cloudEndpointUrl, st.cloudApiToken)
+    }
+
+    private fun readDevicePssAndTemp(): Pair<Float, Float> {
+        val memInfo = Debug.MemoryInfo()
+        Debug.getMemoryInfo(memInfo)
+        val pssMb = memInfo.totalPss / 1024f
+        val batIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val tempC = (batIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 300) ?: 300) / 10f
+        return pssMb to tempC
+    }
+
+    private fun buildCloudErrorReport(mediaType: String, sourceLabel: String, errMsg: String, elapsedMs: Long): FullDetectionReport {
+        val (pssMb, tempC) = readDevicePssAndTemp()
+        return FullDetectionReport(
+            id = UUID.randomUUID().toString().take(8),
+            timestampMs = System.currentTimeMillis(),
+            sourceLabel = sourceLabel,
+            mediaType = mediaType,
+            verdict = FusionVerdict(
+                level = VerdictLevel.INSUFFICIENT,
+                headline = "云端 GPU 连接中或暂不可达",
+                elderAdvice = "当前已启用「云端 Modal GPU 模式」（本地零推理），但请求云端失败：$errMsg。请检查网络，或在设置中开启「断网自动回退本地」/切回本地全离线模式。",
+                verifyTips = listOf("可随时在设置页切换回「本地全离线模式」继续无网守护。"),
+                hasVision = false, hasAudio = false,
+                visionProbSingle = null, audioProbSingle = null, visionProbGated = null, audioProbGated = null, jointProb = null,
+                visionThreshold = 0.913f, audioThreshold = 0.72f, visionWatchThreshold = 0.76f, audioWatchThreshold = 0.52f,
+                m1SimpleAvg = null, m1Alert = false, m2SplitAlert = false, m3GatedAlert = false, visionAlert = false, audioAlert = false,
+                isV3Isolated = true,
+            ),
+            vision = null, audio = null, ocr = null, asr = null, text = null,
+            telemetry = PerfTelemetry(
+                totalMs = elapsedMs, decodeMs = elapsedMs, visionMs = 0L, audioMs = 0L,
+                ocrMs = 0L, asrMs = 0L, textMs = 0L, fusionMs = 0L,
+                pssMemoryMb = pssMb, batteryTempC = tempC,
+                activeTierName = "云端 GPU 极速",
+                activeBackendLabel = "Modal Cloud 连接异常",
+                qnnDriverDetected = false,
+                modelVersion = "SilentLens v3.7 Cloud",
+            ),
+        )
     }
 
     /** 将最新离线 ASR 片段做后缀重叠去重并拼接为连续可读的滚动字幕流（静鉴听觉代偿专用）。 */
@@ -137,13 +196,22 @@ class FullPipelineCoordinator(
     }
 
     suspend fun warmupModels() = withContext(Dispatchers.Default) {
+        val st = settingsRepo.state.value
+        if (st.computeMode == ComputeMode.CLOUD_MODAL) {
+            // 云端模式下完全跳过本地 ONNX 加载，静默预热 Modal Serverless GPU 容器即可
+            _isWarm.value = true
+            auxScope.launch(Dispatchers.IO) {
+                runCatching { cloudClient.pingHealth(st.cloudEndpointUrl, st.cloudApiToken) }
+            }
+            return@withContext
+        }
         inferMutex.withLock {
-            val st = settingsRepo.state.value
-            val t = st.effectiveTier.ortThreads
-            ortEngine.ensureLoaded(t, st.backend)
-            vadEngine.ensureLoaded(t, st.backend)
-            ocrEngine.ensureLoaded(t, st.backend)
-            asrEngine.ensureLoaded(t, st.backend)
+            val cur = settingsRepo.state.value
+            val t = cur.effectiveTier.ortThreads
+            ortEngine.ensureLoaded(t, cur.backend)
+            vadEngine.ensureLoaded(t, cur.backend)
+            ocrEngine.ensureLoaded(t, cur.backend)
+            asrEngine.ensureLoaded(t, cur.backend)
             _isWarm.value = true
         }
     }
@@ -158,18 +226,56 @@ class FullPipelineCoordinator(
         _isWarm.value = true
     }
 
-    /** 本地 MP4/MOV/MKV 视频全链路离线检测。 */
+    /** 本地 MP4/MOV/MKV 视频全链路检测（自动按设置走本地全离线或 Modal 云端 L4 GPU）。 */
     suspend fun analyzeVideoUri(uri: Uri, manualText: String = "", sourceLabel: String = "本地短视频"): FullDetectionReport =
         withContext(Dispatchers.Default) {
             inferMutex.withLock {
                 val tStart = System.currentTimeMillis()
-                ensureAllLoadedLocked()
-                val tier = settingsRepo.state.value.effectiveTier
+                val st = settingsRepo.state.value
+                val tier = st.effectiveTier
 
                 val tDec0 = System.currentTimeMillis()
-                val (extractedFrames, _) = MediaDecoder.extractVideoFrames(context, uri, maxFrames = tier.maxVideoFrames)
+                val (extractedFrames, _) = MediaDecoder.extractVideoFrames(context, uri, maxFrames = maxOf(8, tier.maxVideoFrames))
                 val decodedAudio = MediaDecoder.decodeAudioTo16kPcm(context, uri, maxSec = 22f)
                 val decodeMs = System.currentTimeMillis() - tDec0
+
+                if (st.computeMode == ComputeMode.CLOUD_MODAL) {
+                    val visPairs = extractedFrames.map { Pair(it.timeSec, it.bitmap) }
+                    val (pssMb, tempC) = readDevicePssAndTemp()
+                    val cloudRes = runCatching {
+                        withContext(Dispatchers.IO) {
+                            cloudClient.analyze(
+                                endpointUrl = st.cloudEndpointUrl,
+                                token = st.cloudApiToken,
+                                sessionId = cloudSessionId,
+                                mediaType = "video",
+                                sourceLabel = sourceLabel,
+                                frames = visPairs,
+                                pcm16k = decodedAudio?.pcm16k,
+                                maxAudioSec = 9.0f,
+                                manualText = manualText,
+                                runOcr = true,
+                                runAsr = true,
+                                pssMb = pssMb,
+                                batteryTempC = tempC,
+                                keepThumbs = true,
+                                readTimeoutMs = 60_000,
+                            ).report
+                        }
+                    }
+                    if (cloudRes.isSuccess) {
+                        extractedFrames.forEach { it.bitmap.recycle() }
+                        val rep = cloudRes.getOrThrow()
+                        recordHistory(rep)
+                        return@withLock rep
+                    }
+                    if (!st.cloudFallbackToLocal) {
+                        extractedFrames.forEach { it.bitmap.recycle() }
+                        return@withLock buildCloudErrorReport("video", sourceLabel, cloudRes.exceptionOrNull()?.message ?: "未知错误", System.currentTimeMillis() - tStart)
+                    }
+                }
+
+                ensureAllLoadedLocked()
 
                 // 1. 视觉推理
                 val tVis0 = System.currentTimeMillis()
@@ -253,18 +359,53 @@ class FullPipelineCoordinator(
             }
         }
 
-    /** 本地图片全链路检测（Vision 双视角 + PP-OCRv4 + Text + Fusion，Audio 零计算真跳过）。 */
+    /** 本地图片全链路检测（支持本地全离线 / Modal 云端 GPU 双模）。 */
     suspend fun analyzeImageUri(uri: Uri, manualText: String = "", sourceLabel: String = "本地图片"): FullDetectionReport =
         withContext(Dispatchers.Default) {
             inferMutex.withLock {
                 val tStart = System.currentTimeMillis()
-                ensureAllLoadedLocked()
-                val tier = settingsRepo.state.value.effectiveTier
+                val st = settingsRepo.state.value
+                val tier = st.effectiveTier
 
                 val tDec0 = System.currentTimeMillis()
                 val bmp = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
                     ?: error("无法解码图片")
                 val decodeMs = System.currentTimeMillis() - tDec0
+
+                if (st.computeMode == ComputeMode.CLOUD_MODAL) {
+                    val (pssMb, tempC) = readDevicePssAndTemp()
+                    val cloudRes = runCatching {
+                        withContext(Dispatchers.IO) {
+                            cloudClient.analyze(
+                                endpointUrl = st.cloudEndpointUrl,
+                                token = st.cloudApiToken,
+                                sessionId = cloudSessionId,
+                                mediaType = "image",
+                                sourceLabel = sourceLabel,
+                                frames = listOf(0f to bmp),
+                                manualText = manualText,
+                                runOcr = true,
+                                runAsr = false,
+                                pssMb = pssMb,
+                                batteryTempC = tempC,
+                                keepThumbs = true,
+                                readTimeoutMs = 45_000,
+                            ).report
+                        }
+                    }
+                    if (cloudRes.isSuccess) {
+                        bmp.recycle()
+                        val rep = cloudRes.getOrThrow()
+                        recordHistory(rep)
+                        return@withLock rep
+                    }
+                    if (!st.cloudFallbackToLocal) {
+                        bmp.recycle()
+                        return@withLock buildCloudErrorReport("image", sourceLabel, cloudRes.exceptionOrNull()?.message ?: "未知错误", System.currentTimeMillis() - tStart)
+                    }
+                }
+
+                ensureAllLoadedLocked()
 
                 val tVis0 = System.currentTimeMillis()
                 val visRes = ortEngine.inferVisionFrames(listOf(Pair(0f, bmp)), tier.dualViewMode, keepThumbs = true)
@@ -305,17 +446,50 @@ class FullPipelineCoordinator(
             }
         }
 
-    /** 本地音频全链路检测（VAD + Audio ONNX + Paraformer ASR + Text + Fusion，Vision 零计算真跳过）。 */
+    /** 本地音频全链路检测（支持本地全离线 / Modal 云端 GPU 双模）。 */
     suspend fun analyzeAudioUri(uri: Uri, manualText: String = "", sourceLabel: String = "本地音频"): FullDetectionReport =
         withContext(Dispatchers.Default) {
             inferMutex.withLock {
                 val tStart = System.currentTimeMillis()
-                ensureAllLoadedLocked()
-                val tier = settingsRepo.state.value.effectiveTier
+                val st = settingsRepo.state.value
+                val tier = st.effectiveTier
 
                 val tDec0 = System.currentTimeMillis()
                 val decoded = MediaDecoder.decodeAudioTo16kPcm(context, uri, maxSec = 25f)
                 val decodeMs = System.currentTimeMillis() - tDec0
+
+                if (st.computeMode == ComputeMode.CLOUD_MODAL) {
+                    val (pssMb, tempC) = readDevicePssAndTemp()
+                    val cloudRes = runCatching {
+                        withContext(Dispatchers.IO) {
+                            cloudClient.analyze(
+                                endpointUrl = st.cloudEndpointUrl,
+                                token = st.cloudApiToken,
+                                sessionId = cloudSessionId,
+                                mediaType = "audio",
+                                sourceLabel = sourceLabel,
+                                pcm16k = decoded?.pcm16k,
+                                maxAudioSec = 9.0f,
+                                manualText = manualText,
+                                runOcr = false,
+                                runAsr = true,
+                                pssMb = pssMb,
+                                batteryTempC = tempC,
+                                readTimeoutMs = 45_000,
+                            ).report
+                        }
+                    }
+                    if (cloudRes.isSuccess) {
+                        val rep = cloudRes.getOrThrow()
+                        recordHistory(rep)
+                        return@withLock rep
+                    }
+                    if (!st.cloudFallbackToLocal) {
+                        return@withLock buildCloudErrorReport("audio", sourceLabel, cloudRes.exceptionOrNull()?.message ?: "未知错误", System.currentTimeMillis() - tStart)
+                    }
+                }
+
+                ensureAllLoadedLocked()
 
                 val tAud0 = System.currentTimeMillis()
                 val prep = if (decoded != null) {
@@ -373,11 +547,40 @@ class FullPipelineCoordinator(
             }
         }
 
-    /** 纯文案/字幕/话术物理隔离检测。 */
+    /** 纯文案/字幕/话术物理隔离检测（支持本地全离线 / Modal 云端 GPU 双模）。 */
     suspend fun analyzeTextOnly(manualText: String): FullDetectionReport =
         withContext(Dispatchers.Default) {
             inferMutex.withLock {
                 val tStart = System.currentTimeMillis()
+                val st = settingsRepo.state.value
+                if (st.computeMode == ComputeMode.CLOUD_MODAL) {
+                    val (pssMb, tempC) = readDevicePssAndTemp()
+                    val cloudRes = runCatching {
+                        withContext(Dispatchers.IO) {
+                            cloudClient.analyze(
+                                endpointUrl = st.cloudEndpointUrl,
+                                token = st.cloudApiToken,
+                                sessionId = cloudSessionId,
+                                mediaType = "text",
+                                sourceLabel = "云端文案话术检测",
+                                manualText = manualText,
+                                runOcr = false,
+                                runAsr = false,
+                                pssMb = pssMb,
+                                batteryTempC = tempC,
+                                readTimeoutMs = 30_000,
+                            ).report
+                        }
+                    }
+                    if (cloudRes.isSuccess) {
+                        val rep = cloudRes.getOrThrow()
+                        recordHistory(rep)
+                        return@withLock rep
+                    }
+                    if (!st.cloudFallbackToLocal) {
+                        return@withLock buildCloudErrorReport("text", "云端文案话术检测", cloudRes.exceptionOrNull()?.message ?: "未知错误", System.currentTimeMillis() - tStart)
+                    }
+                }
                 ensureAllLoadedLocked()
                 val tTxt0 = System.currentTimeMillis()
                 val txtRes = ortEngine.inferText("", "", "", manualText)
@@ -415,20 +618,87 @@ class FullPipelineCoordinator(
         mediaElements: List<MediaElementBox> = emptyList(),
         audioCaptureRestricted: Boolean = false,
         a11yTextBoxes: List<ScreenTextBox> = emptyList(),
+        pcmIsDelta: Boolean = false,
     ): FullDetectionReport = withContext(Dispatchers.Default) {
         inferMutex.withLock {
             val tStart = System.currentTimeMillis()
-            ensureAllLoadedLocked()
-            val tier = settingsRepo.state.value.effectiveTier
+            val st = settingsRepo.state.value
+            val tier = st.effectiveTier
             val epochAtStart = liveEpoch.get()
 
-            // 0. 提前计算双域镜头硬切分（<0.25ms），若发生镜头硬切立即清空同镜头视频时序特征队列！
+            val effectiveElems = if (mediaElements.isNotEmpty()) {
+                mediaElements
+            } else if (mediaBoundsNorm != null && mediaBoundsNorm.size == 4) {
+                val ar = ((mediaBoundsNorm[2] - mediaBoundsNorm[0]) * (mediaBoundsNorm[3] - mediaBoundsNorm[1])).coerceIn(0.05f, 1f)
+                listOf(MediaElementBox(mediaBoundsNorm[0], mediaBoundsNorm[1], mediaBoundsNorm[2], mediaBoundsNorm[3], ar, 1f, "ImageView"))
+            } else {
+                emptyList()
+            }
+
+            // ========== 云端 Modal GPU 模式：美西极速快慢解耦 + 增量音频 + 零额外 reset 往返 ==========
+            if (st.computeMode == ComputeMode.CLOUD_MODAL) {
+                val (pssMb, tempC) = readDevicePssAndTemp()
+                cloudLiveFrameSeq++
+                val needReset = pendingCloudReset.getAndSet(false)
+                val cloudOutcome = runCatching {
+                    withContext(Dispatchers.IO) {
+                        cloudClient.analyze(
+                            endpointUrl = st.cloudEndpointUrl,
+                            token = st.cloudApiToken,
+                            sessionId = cloudSessionId,
+                            mediaType = "live_guard",
+                            sourceLabel = sourceLabel,
+                            frames = listOf(0f to frame),
+                            mediaElements = effectiveElems,
+                            pcm16k = pcm16k,
+                            maxAudioSec = 3.2f,
+                            pcmIsDelta = if (needReset) false else pcmIsDelta,
+                            resetSession = needReset,
+                            asyncAux = true,
+                            audioCaptureRestricted = audioCaptureRestricted,
+                            a11yText = a11yText,
+                            a11yTextBoxes = a11yTextBoxes,
+                            runOcr = true,
+                            runAsr = st.alwaysOnSubtitles,
+                            pssMb = pssMb,
+                            batteryTempC = tempC,
+                            readTimeoutMs = 15_000,
+                        )
+                    }
+                }
+                if (cloudOutcome.isSuccess) {
+                    val out = cloudOutcome.getOrThrow()
+                    val rawRep = out.report
+                    rawRep.vision?.pageElements?.let { elementTracker.onInferenceCompleted(it) }
+                    val smoothedVerdict = liveSmoother.smoothVerdict(
+                        raw = rawRep.verdict,
+                        visionQuality = rawRep.vision?.availWeight ?: 1.0f,
+                        shotCutScore = out.shotCutScore,
+                    )
+                    val finalRep = rawRep.copy(
+                        verdict = smoothedVerdict,
+                        screenKeywordHighlights = if (smoothedVerdict.textRiskFlagged) rawRep.screenKeywordHighlights else emptyList(),
+                    )
+                    recordHistory(finalRep)
+                    return@withLock finalRep
+                }
+                if (!st.cloudFallbackToLocal) {
+                    val errRep = buildCloudErrorReport("live_guard", sourceLabel, cloudOutcome.exceptionOrNull()?.message ?: "云端超时", System.currentTimeMillis() - tStart)
+                    return@withLock errRep
+                }
+            }
+
+            // ========== 本地全离线模式（默认，100% 手机端侧零上传） ==========
+            ensureAllLoadedLocked()
+
+            // 0. 提前计算双域镜头硬切分（<0.25ms），仅在明确真硬切 (>=0.34) 时清空同镜头视频时序特征队列！
             val curShotSig = VisionQuality.computeShotSignature(frame)
             val shotCutScore = VisionQuality.computeShotCutScore(lastShotSig, curShotSig)
             lastShotSig = curShotSig
-            if (shotCutScore >= 0.22f) {
+            if (shotCutScore >= 0.34f) {
                 liveTemporalQueue.clear()
                 prevTemporalPixelFrame = null
+                temporalHighStreak = 0
             }
 
             // 1. 快通道：基于无障碍 DOM 树的多元素精细拆解 + 显著度加权视觉鉴伪（旗舰最多 4 元素，均衡 3，省电 2）
@@ -442,14 +712,6 @@ class FullPipelineCoordinator(
                 PerformanceTier.FLAGSHIP -> 8
                 PerformanceTier.ECO -> 4
                 else -> 6
-            }
-            val effectiveElems = if (mediaElements.isNotEmpty()) {
-                mediaElements
-            } else if (mediaBoundsNorm != null && mediaBoundsNorm.size == 4) {
-                val ar = ((mediaBoundsNorm[2] - mediaBoundsNorm[0]) * (mediaBoundsNorm[3] - mediaBoundsNorm[1])).coerceIn(0.05f, 1f)
-                listOf(MediaElementBox(mediaBoundsNorm[0], mediaBoundsNorm[1], mediaBoundsNorm[2], mediaBoundsNorm[3], ar, 1f, "ImageView"))
-            } else {
-                emptyList()
             }
             val visResBase = ortEngine.inferPageElements(frame, effectiveElems, liveDualMode, maxElements = maxElem, tracker = elementTracker)
             elementTracker.onInferenceCompleted(visResBase.pageElements)
@@ -478,14 +740,27 @@ class FullPipelineCoordinator(
                 } else null
 
                 if (vtOut != null) {
+                    // v3.6.1 连续 2 窗确认防单次时序误报：单次冲高先压在观察上限以下，连续 2 窗均超红线才放行高危！
+                    val thVtAlert = ortEngine.calibration.th_vt_alert
+                    if (vtOut.prob >= thVtAlert) {
+                        temporalHighStreak++
+                    } else {
+                        temporalHighStreak = 0
+                    }
+                    val gatedVtProb = if (vtOut.prob >= thVtAlert && temporalHighStreak < 2) {
+                        minOf(vtOut.prob, thVtAlert - 0.02f)
+                    } else {
+                        vtOut.prob
+                    }
                     visResBase.copy(
                         temporalAvailable = true,
-                        temporalProb = vtOut.prob,
+                        temporalProb = gatedVtProb,
                         temporalLogit = vtOut.logit,
                         temporalFrameCount = vtOut.frameCount,
                         temporalFrameAnomalyMap = vtOut.frameAnomalyMap,
                     )
                 } else {
+                    temporalHighStreak = 0
                     visResBase.copy(temporalFrameCount = liveTemporalQueue.size)
                 }
             } else {
@@ -493,6 +768,7 @@ class FullPipelineCoordinator(
                 if (visResBase.pageElements.size >= 2) {
                     liveTemporalQueue.clear()
                     prevTemporalPixelFrame = null
+                    temporalHighStreak = 0
                 }
                 visResBase
             }
@@ -637,6 +913,30 @@ class FullPipelineCoordinator(
         if (a11yText.count { it in '\u4E00'..'\u9FA5' } < 8) return@withContext null
         inferMutex.withLock {
             val tStart = System.currentTimeMillis()
+            val st = settingsRepo.state.value
+            if (st.computeMode == ComputeMode.CLOUD_MODAL) {
+                val (pssMb, tempC) = readDevicePssAndTemp()
+                val cloudRes = runCatching {
+                    withContext(Dispatchers.IO) {
+                        cloudClient.analyze(
+                            endpointUrl = st.cloudEndpointUrl,
+                            token = st.cloudApiToken,
+                            sessionId = cloudSessionId,
+                            mediaType = "live_guard_text",
+                            sourceLabel = sourceLabel,
+                            a11yText = a11yText,
+                            a11yTextBoxes = a11yTextBoxes,
+                            runOcr = false,
+                            runAsr = false,
+                            pssMb = pssMb,
+                            batteryTempC = tempC,
+                            readTimeoutMs = 20_000,
+                        ).report
+                    }
+                }
+                if (cloudRes.isSuccess) return@withLock cloudRes.getOrThrow()
+                if (!st.cloudFallbackToLocal) return@withLock null
+            }
             ensureAllLoadedLocked()
             val tTxt0 = System.currentTimeMillis()
             val txtRes = ortEngine.inferText("", "", a11yText, "") ?: return@withLock null

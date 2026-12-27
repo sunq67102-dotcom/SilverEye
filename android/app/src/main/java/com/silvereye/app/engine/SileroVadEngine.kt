@@ -196,16 +196,30 @@ class SileroVadEngine(
             }
         }
 
-        // 若剔除了 >=12% 的非人声 BGM 空档，且剩余人声 >=0.85s，则重组纯净人声送入声学分支
+        // 若剔除了 >=12% 的非人声 BGM 空档，且剩余人声 >=0.85s，则重组纯净人声送入声学分支；
+        // v3.6.1：在非连续片段接缝处执行 15ms (240样本) 线性交叉淡化，彻底杜绝硬切相位跳变被 24 槽拼接头误判为 AI 拼接！
         val trimmedPcmOut: FloatArray
         val needRebuild = keptFrames < (nChunks * 0.88f).toInt() && (keptFrames * frameSec) >= 0.85f
         if (needRebuild) {
             val speechOnly = FloatArray(keptFrames * CHUNK_SAMPLES)
+            val fadeLen = 240 // 15ms @ 16kHz
             var wp = 0
+            var prevKeptIdx = -1
             for (i in 0 until nChunks) {
                 if (keepMask[i]) {
-                    System.arraycopy(pcm, i * CHUNK_SAMPLES, speechOnly, wp, CHUNK_SAMPLES)
+                    val isDiscontinuous = prevKeptIdx >= 0 && i != prevKeptIdx + 1
+                    val srcBase = i * CHUNK_SAMPLES
+                    System.arraycopy(pcm, srcBase, speechOnly, wp, CHUNK_SAMPLES)
+                    if (isDiscontinuous && wp >= fadeLen) {
+                        // 对上一片段尾部与当前片段头部做对称淡出/淡入，消除硬切咔哒声与相位断层
+                        for (k in 0 until fadeLen) {
+                            val w = k.toFloat() / fadeLen.toFloat()
+                            speechOnly[wp - fadeLen + k] *= (1f - w)
+                            speechOnly[wp + k] *= w
+                        }
+                    }
                     wp += CHUNK_SAMPLES
+                    prevKeptIdx = i
                 }
             }
             trimmedPcmOut = speechOnly

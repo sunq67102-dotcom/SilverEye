@@ -9,37 +9,29 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * 镜头感知分段鉴伪状态机（SASTE - Shot-Aware Segmental Temporal Engine）：
- * 专门攻克“混剪视频（实拍与 AI 片段交替穿插）”在传统滑窗平均/中位数平滑下的三大失效问题：
- *   1. 短 AI 片段被 5 帧中位数直接抹平漏检；
- *   2. 切入 AI 镜头响应滞后、切回真人实拍后因 EMA 拖尾反而在真人画面误报；
- *   3. “当前镜头状态”与“整条视频是否夹带 AI 混剪”耦合不清。
- *
- * 核心算法设计（四机制协同）：
- * 1. 双域镜头硬切瞬时分段复位（Shot-Cut Instant Reset）：
- *    当双域视觉硬切分 `shotCutScore >= shotCutThreshold` 时，立即递增 `currentShotId` 并清空旧镜头的视觉滑窗与 EMA，
- *    同时保留声学连贯性与视频级混剪账本，实现实拍↔AI 切换 0~1 帧级瞬时跟进与零拖尾回落；
- * 2. 同镜头抗单帧毛刺短窗（Intra-Shot Glitch-Resistant Short Window）：
- *    镜头内部将窗口收缩为 3 帧，采用非对称质量自适应 EMA：对孤立单帧异常先以低增益（0.28）温和试探防毛刺误报，
- *    一旦连续 2 帧同向移动（如渐变溶解/淡入切换）立刻跃升至高增益（0.82）快速锁定；
- * 3. 分通道防拖尾迟滞：
- *    镜头硬切瞬间 0 帧回落，同镜头内部仅保留轻度 2 帧防抖，彻底消除切回真人后的拖尾红灯与误震；
- * 4. 视频级混剪片段账本（Video-Level Splice Ledger）：
- *    持续记录时间轴切片（最近 28 帧）、独立 AI 片段数、AI 帧占比与峰值概率；
- *    当视频同时包含实拍与 AI 片段时，将“当前镜头安心/不震”与“整片夹带 AI 混剪提示”解耦呈现。
+ * 镜头感知稳健确认状态机（SASTE v2 - Shot-Aware Sequential Confirmation Engine, v3.6.1）：
+ * 在“稳如老版本（极低误报）”与“不漏短混剪（不被长实拍平均稀释）”之间达成最优平衡：
+ * 1. 真硬切清窗但绝不 0 帧直爆（Shot-Cut Reset + Confirm Gate）：
+ *    仅在明确镜头硬切（shotCutScore >= 0.34）时清空旧镜头视觉滑窗（防混剪被实拍平均稀释），
+ *    但新镜头第 1 帧严禁直接拉红灯！切回实拍 0 帧快速回落止震，切入可疑画面先温和试探并经连续多帧确认后才亮红灯；
+ * 2. 滑窗中位数 + 缓速 EMA 双重抗毛刺（Median-Anchored Robust Tracking）：
+ *    视觉与声学均采用 4 帧滑窗中位数锚定 EMA，1 帧/1 窗极端误判毛刺（哪怕飙至 0.99）均被中位数直接压平；
+ * 3. 序贯连续确认门禁（Zero Single-Frame/Single-Window Red Flash）：
+ *    升级进入 HIGH 红灯常规需连续 3 周期稳健达标，极强清晰信号也至少需连续 2 周期确认，彻底杜绝单点乱爆红；
+ * 4. 纯净混剪账本：仅统计通过多帧确认进入 HIGH 的片段，单帧偶发抖动绝不污染“含 AI 混剪”标签。
  */
 class LiveTemporalSmoother(
-    private val intraShotAlpha: Float = 0.65f,
-    private val burstConvergeAlpha: Float = 0.82f,
-    private val glitchProbeAlpha: Float = 0.28f,
-    private val audioAlpha: Float = 0.58f,
-    private val windowSize: Int = 3,
+    private val intraShotAlpha: Float = 0.45f,
+    private val burstConvergeAlpha: Float = 0.68f,
+    private val glitchProbeAlpha: Float = 0.22f,
+    private val audioAlpha: Float = 0.36f,
+    private val windowSize: Int = 4,
     private val hysteresisMargin: Float = 0.05f,
-    private val shotCutThreshold: Float = 0.22f,
-    private val upgradeConfirmFrames: Int = 2,
+    private val shotCutThreshold: Float = 0.34f,
+    private val upgradeConfirmFrames: Int = 3,
     private val downgradeConfirmFrames: Int = 2,
     private val warmupMinFrames: Int = 2,
-    private val warmupMaxMs: Long = 950L,
+    private val warmupMaxMs: Long = 1100L,
     private val maxTimelineSamples: Int = 28,
 ) {
     private val vHist = ArrayDeque<Float>()
@@ -144,16 +136,13 @@ class LiveTemporalSmoother(
             }
         }
 
-        // 2. 稳帧预热期：动态视频取 2 帧防转场脏帧；若超时（静止页）、已出人声、命中高危话术或首帧极高清高危则直接放行
+        // 2. 稳帧预热期：动态视频至少看 2 帧稳住开场防片头/转场误判（绝不因首帧单点高分提前破门爆红！）
         val elapsedSinceFirst = if (firstSampleAtMs > 0L) (nowMs - firstSampleAtMs) else 0L
-        val vStrongTh = thV + (1f - thV) * 0.42f
-        val aStrongTh = thA + (1f - thA) * 0.42f
-        val highConfidenceFirstFrame = vRaw != null && vRaw >= vStrongTh && visionQuality >= 0.65f
+        val vStrongTh = thV + (1f - thV) * 0.52f
+        val aStrongTh = thA + (1f - thA) * 0.58f
         val warmupReady = frameCount >= warmupMinFrames ||
             raw.textRiskFlagged ||
-            highConfidenceFirstFrame ||
-            (frameCount >= 1 && elapsedSinceFirst >= warmupMaxMs) ||
-            (frameCount >= 1 && aRaw != null)
+            (frameCount >= 1 && elapsedSinceFirst >= warmupMaxMs)
         if (!warmupReady) {
             return raw.copy(
                 level = VerdictLevel.INSUFFICIENT,
@@ -167,13 +156,12 @@ class LiveTemporalSmoother(
             )
         }
 
-        // 3. 同镜头视觉自适应跟踪（双模分段复位：硬切 0 帧指纹复位 + 软切 2 帧连续复位 + 抗单帧毛刺短窗）
+        // 3. 同镜头视觉中位数锚定 + 自适应跟踪（硬切清旧窗，绝不混平均；同镜头抗单帧极端误判！）
         var softCutUp = false
         var softCutDown = false
         val smoothV = if (vRaw != null) {
             val prev = emaV
-            val next = if (prev == null) {
-                // 新镜头首帧：直接采用当前帧值，不掺入旧镜头历史！
+            val nextEma = if (prev == null) {
                 vRaw
             } else {
                 val delta = abs(vRaw - prev)
@@ -181,9 +169,7 @@ class LiveTemporalSmoother(
                 val consecutiveSameDirection = vHist.size >= 2 &&
                     ((vRaw - prev) * (prevFrame - prev) > 0f) &&
                     abs(prevFrame - prev) >= 0.14f
-                // 软切复位（Soft-Cut Reset）：无硬切渐变溶解/叠化转场时，连续 2 帧明确越过红线或回落安全线，
-                // 立即抛弃旧段残余 EMA，直接以近 2 帧均值锚定新段，根治叠化/淡入淡出漏检与拖尾！
-                if (vHist.size >= 2 && vRaw >= thV && prevFrame >= thV && prev < thV && visionQuality >= 0.60f) {
+                if (vHist.size >= 2 && vRaw >= thV && prevFrame >= thV && prev < thV && visionQuality >= 0.65f) {
                     softCutUp = true
                     0.5f * (vRaw + prevFrame)
                 } else if (vHist.size >= 2 && vRaw < thVW && prevFrame < thVW && prev >= thVW) {
@@ -191,45 +177,53 @@ class LiveTemporalSmoother(
                     0.5f * (vRaw + prevFrame)
                 } else {
                     val effAlpha = when {
-                        visionQuality < 0.55f -> min(glitchProbeAlpha, intraShotAlpha * 0.45f)
-                        // 连续 2 帧同向大幅变化：高增益极速收敛
+                        visionQuality < 0.60f -> min(glitchProbeAlpha, intraShotAlpha * 0.45f)
                         consecutiveSameDirection && delta >= 0.18f -> burstConvergeAlpha
-                        // 镜头已有稳定历史且突然单帧孤立巨幅跳变：先温和试探，防单帧转场花屏毛刺冲破红线
-                        shotFrameCount >= 3 && delta >= 0.32f && !consecutiveSameDirection -> glitchProbeAlpha
+                        shotFrameCount >= 3 && delta >= 0.28f && !consecutiveSameDirection -> glitchProbeAlpha
                         else -> intraShotAlpha
                     }
                     effAlpha * vRaw + (1f - effAlpha) * prev
                 }
             }
-            emaV = next
-            next
+            emaV = nextEma
+            if (vHist.size >= 3 && !softCutUp && !softCutDown) {
+                0.55f * nextEma + 0.45f * windowMedian(vHist)
+            } else {
+                nextEma
+            }
         } else {
             emaV
         }
 
-        // 4. 声学短窗自适应跟踪（保留连贯性，兼顾快响应）
+        // 4. 声学稳健多窗跟踪（中位数锚定 + 缓速 EMA，彻底过滤抖音突发鼓点/电音/笑声单窗误报！）
         val smoothA = if (aRaw != null) {
             val prev = emaA
-            val next = if (prev == null) {
+            val nextEma = if (prev == null) {
                 aRaw
             } else {
                 val delta = abs(aRaw - prev)
                 val prevFrame = if (aHist.size >= 2) aHist[aHist.size - 2] else prev
-                val consecutiveSame = aHist.size >= 2 && ((aRaw - prev) * (prevFrame - prev) > 0f)
+                val consecutiveSame = aHist.size >= 2 && ((aRaw - prev) * (prevFrame - prev) > 0f) && abs(prevFrame - prev) >= 0.12f
                 val effAlpha = when {
-                    consecutiveSame && delta >= 0.20f -> 0.78f
-                    aHist.size >= 3 && delta >= 0.35f && !consecutiveSame -> 0.32f
+                    consecutiveSame && delta >= 0.18f -> 0.56f
+                    aRaw > prev && delta >= 0.25f && !consecutiveSame -> 0.22f
                     else -> audioAlpha
                 }
                 effAlpha * aRaw + (1f - effAlpha) * prev
             }
-            emaA = next
-            next
+            emaA = nextEma
+            if (aHist.size >= 3) {
+                0.50f * nextEma + 0.50f * windowMedian(aHist)
+            } else {
+                nextEma
+            }
         } else {
             emaA
         }
 
-        // 5. 分段感知状态跃迁：镜头硬切时 0 延迟跟随新镜头状态；同镜头内走轻度防抖
+        // 5. 序贯连续确认状态跃迁（SASTE v2 核心防爆红机制）：
+        //    - 切回实拍允许快速回落（零拖尾、立刻止震）；
+        //    - 升级进 HIGH 红灯绝不允许任何单帧/单窗直报！至少连续 2 帧（极强清晰证据）或 3 帧（常规超红线）确认！
         val highEnter = (smoothV != null && smoothV >= thV) || (smoothA != null && smoothA >= thA)
         val highStay = (smoothV != null && smoothV >= (thV - hysteresisMargin)) ||
             (smoothA != null && smoothA >= (thA - hysteresisMargin))
@@ -237,20 +231,24 @@ class LiveTemporalSmoother(
         val medStay = (smoothV != null && smoothV >= (thVW - hysteresisMargin)) ||
             (smoothA != null && smoothA >= (thAW - hysteresisMargin))
 
-        if (isShotCut || softCutUp || softCutDown) {
-            // 双模分段复位（硬切 0 帧 / 软切 2 帧连续确认）直切新状态，彻底消除叠化漏检与拖尾误报！
-            val aHigh = smoothA != null && smoothA >= thA
+        if (isShotCut || softCutDown) {
+            val aHighSustained = smoothA != null && smoothA >= thA && aHist.size >= 2 && aHist.takeLast(2).all { it >= thA }
             val aMed = smoothA != null && smoothA >= thAW
-            val vHighClean = smoothV != null && smoothV >= thV && visionQuality >= 0.60f
-            val vMedOrBlurryHigh = smoothV != null && (smoothV >= thVW || (smoothV >= thV && visionQuality < 0.60f))
+            val vSuspicious = smoothV != null && smoothV >= thVW
             stableLevel = when {
-                aHigh || vHighClean -> VerdictLevel.HIGH
-                aMed || vMedOrBlurryHigh -> VerdictLevel.MEDIUM
+                aHighSustained -> VerdictLevel.HIGH
+                aMed || vSuspicious -> VerdictLevel.MEDIUM
                 else -> VerdictLevel.LOW
             }
-            upgradeStreak = 0
             downgradeStreak = 0
-            pendingTarget = null
+            if (smoothV != null && smoothV >= thV && visionQuality >= 0.65f && stableLevel != VerdictLevel.HIGH) {
+                // 新镜头首帧冲高：先停在 MEDIUM 温和观察并记第 1 票，等后续连续帧确认后才爆红！
+                pendingTarget = VerdictLevel.HIGH
+                upgradeStreak = 1
+            } else {
+                upgradeStreak = 0
+                pendingTarget = null
+            }
         } else {
             val desired = when (stableLevel) {
                 VerdictLevel.INSUFFICIENT, VerdictLevel.LOW -> when {
@@ -280,13 +278,22 @@ class LiveTemporalSmoother(
                     pendingTarget = desired
                     upgradeStreak = 1
                 }
-                val strongClearSignal = (smoothV != null && smoothV >= vStrongTh && visionQuality >= 0.60f) ||
+                val strongClearSignal = (smoothV != null && smoothV >= vStrongTh && visionQuality >= 0.65f) ||
                     (smoothA != null && smoothA >= aStrongTh)
-                val need = if (strongClearSignal) 1 else upgradeConfirmFrames
+                // 关键防误报铁律：升级进 HIGH 绝不 1 帧直爆（极强清晰信号需连续 >=2 帧，常规需连续 >=3 帧）；
+                // 升级进温和观察态 MEDIUM 保持 2 帧确认（不震动/不划红框）。
+                val need = when {
+                    desired == VerdictLevel.HIGH && (strongClearSignal || softCutUp) -> 2
+                    desired == VerdictLevel.HIGH -> upgradeConfirmFrames
+                    else -> 2
+                }
                 if (upgradeStreak >= need) {
                     stableLevel = desired
                     upgradeStreak = 0
                     pendingTarget = null
+                } else if (desired == VerdictLevel.HIGH && stableLevel == VerdictLevel.LOW && upgradeStreak >= 1 && (strongClearSignal || softCutUp)) {
+                    // 高危确认倒计时期间先柔和切入 MEDIUM 提醒“正在复核”，不爆红不误震
+                    stableLevel = VerdictLevel.MEDIUM
                 }
             } else if (desRank < curRank) {
                 upgradeStreak = 0
@@ -489,6 +496,13 @@ class LiveTemporalSmoother(
     private fun pushWindow(q: ArrayDeque<Float>, v: Float) {
         q.addLast(v)
         while (q.size > windowSize) q.removeFirst()
+    }
+
+    private fun windowMedian(q: ArrayDeque<Float>): Float {
+        if (q.isEmpty()) return 0f
+        val s = q.sorted()
+        val m = s.size / 2
+        return if (s.size % 2 == 1) s[m] else 0.5f * (s[m - 1] + s[m])
     }
 
     private fun rank(lv: VerdictLevel): Int = when (lv) {

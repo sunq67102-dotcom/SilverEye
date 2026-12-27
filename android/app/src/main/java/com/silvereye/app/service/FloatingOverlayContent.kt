@@ -960,14 +960,15 @@ private fun DeveloperExpandedHudBody(
                     fontWeight = FontWeight.Bold,
                 )
                 if (rep?.verdict?.isV3Isolated == true) {
+                    val isCloudRun = rep.telemetry.activeBackendLabel.contains("Modal", ignoreCase = true)
                     Text(
-                        text = "v3.6",
-                        color = SilverEyeColors.TechBlueBright,
+                        text = if (isCloudRun) "☁ 云端" else "v3.7",
+                        color = if (isCloudRun) Color(0xFF86EFAC) else SilverEyeColors.TechBlueBright,
                         fontSize = 10.sp,
                         fontFamily = FontFamily.Monospace,
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(SilverEyeColors.TechBlue.copy(alpha = 0.30f))
+                            .background(if (isCloudRun) Color(0x3310B981) else SilverEyeColors.TechBlue.copy(alpha = 0.30f))
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }

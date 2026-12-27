@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.silvereye.app.config.ComputeMode
 import com.silvereye.app.config.SettingsState
 import com.silvereye.app.model.FullDetectionReport
 import com.silvereye.app.service.SilverEyeAccessibilityService
@@ -220,14 +221,15 @@ fun GuardHomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val isCloud = settings.computeMode == ComputeMode.CLOUD_MODAL
                     Text(
-                        text = "${settings.effectiveTier.displayName} · ${settings.effectiveTier.sampleFps} fps",
+                        text = if (isCloud) "☁ 云端 Modal GPU 模式" else "${settings.effectiveTier.displayName} · ${settings.effectiveTier.sampleFps} fps",
                         fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace,
-                        color = SilverEyeColors.InkSecondary,
+                        color = if (isCloud) SilverEyeColors.TechBlueDeep else SilverEyeColors.InkSecondary,
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(SilverEyeColors.Canvas)
+                            .background(if (isCloud) SilverEyeColors.TechBlueSoft else SilverEyeColors.Canvas)
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                     Row(
@@ -238,13 +240,17 @@ fun GuardHomeScreen(
                             modifier = Modifier
                                 .size(7.dp)
                                 .clip(CircleShape)
-                                .background(if (modelsReady) SilverEyeColors.SafeGreen else SilverEyeColors.TechBlue),
+                                .background(if (isCloud || modelsReady) SilverEyeColors.SafeGreen else SilverEyeColors.TechBlue),
                         )
                         Text(
-                            text = if (modelsReady) "离线模型已就绪" else "正在预热模型…",
+                            text = when {
+                                isCloud -> "云端全托管推理"
+                                modelsReady -> "离线模型已就绪"
+                                else -> "正在预热模型…"
+                            },
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (modelsReady) SilverEyeColors.SafeGreen else SilverEyeColors.TechBlue,
+                            color = if (isCloud || modelsReady) SilverEyeColors.SafeGreen else SilverEyeColors.TechBlue,
                         )
                     }
                 }

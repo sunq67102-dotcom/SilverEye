@@ -104,11 +104,13 @@ class FloatingGuardService : Service() {
     private var audioCaptureJob: Job? = null
     private var settingsWatchJob: Job? = null
 
-    // 独立后台 3 秒环形音频缓冲（主检测循环 0ms 零等待直接读取，告别同步录 2.4s 阻塞！）
+    // 独立后台 3 秒环形音频缓冲（本地模式 0ms 取整窗；云端模式仅取自上次游标以来的无损增量片段，流量直降 9 倍！）
     private val audioRingLock = Any()
     private val audioRingBuf = FloatArray(16000 * 3)
     private var audioRingWritePos = 0
     private var audioRingFilled = 0
+    private var audioRingTotalWritten: Long = 0L
+    private var lastCloudAudioCursor: Long = 0L
     @Volatile private var audioRouteResetToken: Long = 0L
     @Volatile private var isInNonMediaStandby: Boolean = false
     @Volatile private var standbyReason: String = ""
@@ -292,6 +294,7 @@ class FloatingGuardService : Service() {
                 audioRingWritePos = (audioRingWritePos + 1) % cap
             }
             audioRingFilled = minOf(cap, audioRingFilled + count)
+            audioRingTotalWritten += count.toLong()
         }
     }
 
@@ -299,6 +302,48 @@ class FloatingGuardService : Service() {
         synchronized(audioRingLock) {
             audioRingWritePos = 0
             audioRingFilled = 0
+            audioRingTotalWritten = 0L
+            lastCloudAudioCursor = 0L
+        }
+    }
+
+    /**
+     * 云端极速增量音频读取：
+     * - 首帧或跨度过长时最多发送最近 1.6s 初始窗（isDelta=false）；
+     * - 后续连续帧仅发送自上次以来的无损增量样本（如 0.35s ≈ 8KB GZIP，零音质损失，包体暴降 9 倍！）；
+     * - 若本间隔内新样本不足 0.1s 或全静音，返回 null 让云端复用服务端环形窗（0 字节音频传输）。
+     */
+    private fun snapshotAudioDeltaForCloud(firstMaxSec: Float = 1.6f, deltaMaxSec: Float = 2.0f): Pair<FloatArray?, Boolean> {
+        synchronized(audioRingLock) {
+            if (audioRingFilled <= 0 || audioRingTotalWritten <= 0L) return null to true
+            val cap = audioRingBuf.size
+            val newCount = audioRingTotalWritten - lastCloudAudioCursor
+            val isFullInit = lastCloudAudioCursor == 0L || newCount > cap.toLong()
+            val want = if (isFullInit) {
+                if (audioRingFilled < 4800) return null to true // 不足 0.3s 暂不空发
+                minOf(audioRingFilled, (firstMaxSec * 16000f).toInt().coerceAtMost(cap))
+            } else {
+                if (newCount < 1600L) return null to true // 不足 0.1s 新音频无需重复传
+                minOf(newCount.toInt(), audioRingFilled, (deltaMaxSec * 16000f).toInt().coerceAtMost(cap))
+            }
+            val out = FloatArray(want)
+            val start = (audioRingWritePos - want + cap) % cap
+            val firstPart = minOf(want, cap - start)
+            System.arraycopy(audioRingBuf, start, out, 0, firstPart)
+            if (firstPart < want) {
+                System.arraycopy(audioRingBuf, 0, out, firstPart, want - firstPart)
+            }
+            lastCloudAudioCursor = audioRingTotalWritten
+            // 快速峰值门控：纯静音增量免传输，但初始窗保留以便服务端知晓状态
+            if (!isFullInit) {
+                var peak = 0f
+                for (i in out.indices step 4) {
+                    val a = abs(out[i])
+                    if (a > peak) peak = a
+                }
+                if (peak < 0.002f) return null to true
+            }
+            return out to (!isFullInit)
         }
     }
 
@@ -692,6 +737,8 @@ class FloatingGuardService : Service() {
                     continue
                 }
 
+                val tFrameLoopStart = System.currentTimeMillis()
+                val isCloudMode = settings.computeMode == com.silvereye.app.config.ComputeMode.CLOUD_MODAL
                 val bmp = acquireLatestScreenBitmap(allowReuseMs = 8000L)
                 if (bmp != null) {
                     // 2. 仅在单视频全屏模式且未开无障碍时，通过画面巨变兜底感知切视频（多图列表滚动绝不误清红框！）
@@ -734,8 +781,12 @@ class FloatingGuardService : Service() {
                     }
                     lastSceneSignature = sig
 
-                    // 0ms 零阻塞直接从后台持续环形缓冲取最近 3.0 秒音频（满窗对齐 v3 声学 3s 波形窗口）
-                    val audioPcm = snapshotAudioRing(durationSec = 3.0f)
+                    // 本地模式 0ms 取满 3.0s 波形窗；云端模式仅取自上次游标以来的无损增量片段（流量降 9 倍！）
+                    val (audioPcm, audioIsDelta) = if (isCloudMode) {
+                        snapshotAudioDeltaForCloud()
+                    } else {
+                        snapshotAudioRing(durationSec = 3.0f) to false
+                    }
 
                     val report = runCatching {
                         app.coordinator.analyzeLiveSnapshot(
@@ -747,6 +798,7 @@ class FloatingGuardService : Service() {
                             mediaElements = a11y.mediaElements,
                             audioCaptureRestricted = audioCaptureRestricted,
                             a11yTextBoxes = a11y.textBoxes,
+                            pcmIsDelta = audioIsDelta,
                         )
                     }.onFailure { e ->
                         Log.e(TAG, "analyzeLiveSnapshot failed", e)
@@ -770,7 +822,13 @@ class FloatingGuardService : Service() {
                     }
                 }
 
-                val intervalMs = (1000f / tier.sampleFps).toLong().coerceIn(200L, 1200L) + tier.cooldownMs
+                val loopElapsedMs = System.currentTimeMillis() - tFrameLoopStart
+                val intervalMs = if (isCloudMode) {
+                    // 云端模式零死等节流：若单帧网络往返已 >=245ms 则仅隔 15ms 立刻发下一帧，彻底告别发完硬睡 260ms！
+                    (260L - loopElapsedMs).coerceAtLeast(15L)
+                } else {
+                    (1000f / tier.sampleFps).toLong().coerceIn(200L, 1200L) + tier.cooldownMs
+                }
                 delay(intervalMs)
             }
         }

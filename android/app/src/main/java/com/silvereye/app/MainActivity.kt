@@ -243,6 +243,8 @@ private fun SilverEyeRootApp(
     var statusMessage by remember { mutableStateOf("") }
     var pendingManualText by remember { mutableStateOf("") }
     var permTick by remember { mutableIntStateOf(0) }
+    var cloudHealthText by remember { mutableStateOf("") }
+    var isTestingCloud by remember { mutableStateOf(false) }
 
     // 保留各 Tab 滚动位置，切换页面不丢上下文
     val homeScroll = rememberScrollState()
@@ -272,8 +274,8 @@ private fun SilverEyeRootApp(
         }
     }
 
-    // 后台静默预热所有内置离线模型
-    LaunchedEffect(Unit) {
+    // 后台静默预热对应算力引擎（本地离线加载端侧 ONNX，云端模式则零本地加载并静默预热 Modal GPU）
+    LaunchedEffect(settings.computeMode) {
         runCatching { app.coordinator.warmupModels() }
     }
 
@@ -589,8 +591,39 @@ private fun SilverEyeRootApp(
                                                 settings = settings,
                                                 isDeveloperMode = isDev,
                                                 historyCount = history.size,
+                                                cloudHealthText = cloudHealthText,
+                                                isTestingCloud = isTestingCloud,
                                                 scrollState = settingsScroll,
                                                 contentPadding = pageContentPadding,
+                                                onSelectComputeMode = { mode ->
+                                                    app.settingsRepo.setComputeMode(mode)
+                                                    app.coordinator.resetLiveContext()
+                                                    Toast.makeText(
+                                                        activity,
+                                                        if (mode == com.silvereye.app.config.ComputeMode.CLOUD_MODAL) {
+                                                            "已切至云端 Modal GPU 模式（全模型云端计算）"
+                                                        } else {
+                                                            "已切回手机本地全离线模式"
+                                                        },
+                                                        Toast.LENGTH_SHORT,
+                                                    ).show()
+                                                },
+                                                onUpdateCloudEndpoint = { app.settingsRepo.setCloudEndpointUrl(it) },
+                                                onUpdateCloudToken = { app.settingsRepo.setCloudApiToken(it) },
+                                                onToggleCloudFallback = { app.settingsRepo.setCloudFallbackToLocal(it) },
+                                                onTestCloudHealth = {
+                                                    scope.launch {
+                                                        isTestingCloud = true
+                                                        cloudHealthText = "正在唤醒 Modal Serverless GPU 容器（首次冷启动约 5–15 秒）…"
+                                                        val h = app.coordinator.testCloudHealth()
+                                                        cloudHealthText = if (h.ok) {
+                                                            "✓ ${h.gpuName} 就绪 · 往返 ${h.rttMs}ms · ${h.models.size} 大模型在线 (${h.version})"
+                                                        } else {
+                                                            "✕ 连接失败 (${h.rttMs}ms)：${h.error ?: "未知错误"}"
+                                                        }
+                                                        isTestingCloud = false
+                                                    }
+                                                },
                                                 onSelectTier = { app.settingsRepo.setPerformanceTier(it) },
                                                 onSelectBackend = { app.settingsRepo.setBackend(it) },
                                                 onToggleHaptic = { app.settingsRepo.setHapticAlertEnabled(it) },

@@ -18,8 +18,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,9 +35,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.silvereye.app.accessibility.HapticSemantic
 import com.silvereye.app.accessibility.JournalColors
+import com.silvereye.app.config.ComputeMode
 import com.silvereye.app.config.ExecutionBackend
 import com.silvereye.app.config.PerformanceTier
 import com.silvereye.app.config.SettingsState
+import com.silvereye.app.engine.CloudInferenceClient
 import com.silvereye.app.ui.components.FlatSectionCard
 import com.silvereye.app.ui.components.SectionHeader
 import com.silvereye.app.ui.motion.MistVisibility
@@ -51,8 +58,15 @@ fun SettingsScreen(
     settings: SettingsState,
     isDeveloperMode: Boolean,
     historyCount: Int,
+    cloudHealthText: String,
+    isTestingCloud: Boolean,
     scrollState: ScrollState,
     contentPadding: PaddingValues,
+    onSelectComputeMode: (ComputeMode) -> Unit,
+    onUpdateCloudEndpoint: (String) -> Unit,
+    onUpdateCloudToken: (String) -> Unit,
+    onToggleCloudFallback: (Boolean) -> Unit,
+    onTestCloudHealth: () -> Unit,
     onSelectTier: (PerformanceTier) -> Unit,
     onSelectBackend: (ExecutionBackend) -> Unit,
     onToggleHaptic: (Boolean) -> Unit,
@@ -66,6 +80,8 @@ fun SettingsScreen(
     onExportBenchmark: () -> Unit,
 ) {
     val socLabel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MODEL else Build.HARDWARE
+    var urlDraft by remember(settings.cloudEndpointUrl) { mutableStateOf(settings.cloudEndpointUrl) }
+    var tokenDraft by remember(settings.cloudApiToken) { mutableStateOf(settings.cloudApiToken) }
 
     Column(
         modifier = Modifier
@@ -76,6 +92,214 @@ fun SettingsScreen(
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        // 0. 端云双模算力引擎切换（保留 100% 本地离线能力，同时支持一键切至 Modal 云端 L4 GPU 全托管推理）
+        SectionHeader(
+            title = "推理算力引擎（端云双模）",
+            trailing = if (settings.computeMode == ComputeMode.CLOUD_MODAL) "☁ Modal 云端 GPU" else "🔒 手机全离线",
+        )
+        FlatSectionCard(paddingDp = 14.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ComputeMode.entries.forEach { cm ->
+                    val selected = settings.computeMode == cm
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(15.dp))
+                            .background(if (selected) SilverEyeColors.TechBlueSoft else SilverEyeColors.Canvas)
+                            .border(
+                                width = if (selected) 1.4.dp else 0.8.dp,
+                                color = if (selected) SilverEyeColors.TechBlue else SilverEyeColors.Hairline,
+                                shape = RoundedCornerShape(15.dp),
+                            )
+                            .springPress(pressedScale = 0.975f, onClick = { onSelectComputeMode(cm) })
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = cm.label,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) SilverEyeColors.TechBlueDeep else SilverEyeColors.InkPrimary,
+                                )
+                                Text(
+                                    text = cm.badge,
+                                    fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = if (selected) SilverEyeColors.TechBlue else SilverEyeColors.InkMuted,
+                                )
+                            }
+                            Text(cm.desc, fontSize = 12.sp, lineHeight = 17.sp, color = SilverEyeColors.InkSecondary)
+                        }
+                        if (selected) {
+                            SfIcon(
+                                systemName = "checkmark.circle.fill",
+                                contentDescription = "已启用",
+                                tint = SilverEyeColors.TechBlue,
+                                size = 18.dp,
+                                weight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+
+                MistVisibility(visible = settings.computeMode == ComputeMode.CLOUD_MODAL, maxBlurDp = 10.dp) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(SilverEyeColors.Canvas)
+                            .border(0.8.dp, SilverEyeColors.TechBlue.copy(alpha = 0.25f), RoundedCornerShape(14.dp))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Modal 云端推理端点配置",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SilverEyeColors.TechBlueDeep,
+                            )
+                            Text(
+                                text = "恢复默认",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = SilverEyeColors.TechBlue,
+                                modifier = Modifier.springPress(onClick = {
+                                    urlDraft = CloudInferenceClient.DEFAULT_ENDPOINT
+                                    tokenDraft = CloudInferenceClient.DEFAULT_TOKEN
+                                    onUpdateCloudEndpoint(urlDraft)
+                                    onUpdateCloudToken(tokenDraft)
+                                }),
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            val usingVps = urlDraft.contains("154.37.218.86")
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (usingVps) SilverEyeColors.TechBlueSoft else SilverEyeColors.SurfacePure)
+                                    .border(
+                                        if (usingVps) 1.2.dp else 0.8.dp,
+                                        if (usingVps) SilverEyeColors.TechBlue else SilverEyeColors.Hairline,
+                                        RoundedCornerShape(10.dp),
+                                    )
+                                    .springPress(onClick = {
+                                        urlDraft = CloudInferenceClient.DEFAULT_ENDPOINT
+                                        onUpdateCloudEndpoint(urlDraft)
+                                    })
+                                    .padding(vertical = 7.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "⚡ VPS 极速中继（推荐）",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (usingVps) SilverEyeColors.TechBlueDeep else SilverEyeColors.InkSecondary,
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (!usingVps) SilverEyeColors.TechBlueSoft else SilverEyeColors.SurfacePure)
+                                    .border(
+                                        if (!usingVps) 1.2.dp else 0.8.dp,
+                                        if (!usingVps) SilverEyeColors.TechBlue else SilverEyeColors.Hairline,
+                                        RoundedCornerShape(10.dp),
+                                    )
+                                    .springPress(onClick = {
+                                        urlDraft = CloudInferenceClient.DIRECT_MODAL_ENDPOINT
+                                        onUpdateCloudEndpoint(urlDraft)
+                                    })
+                                    .padding(vertical = 7.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "🌐 Modal 官方直连",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (!usingVps) SilverEyeColors.TechBlueDeep else SilverEyeColors.InkSecondary,
+                                )
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = urlDraft,
+                            onValueChange = {
+                                urlDraft = it
+                                onUpdateCloudEndpoint(it)
+                            },
+                            label = { Text("云端节点地址（VPS 中继 / Modal 直连）", fontSize = 12.sp) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        OutlinedTextField(
+                            value = tokenDraft,
+                            onValueChange = {
+                                tokenDraft = it
+                                onUpdateCloudToken(it)
+                            },
+                            label = { Text("访问令牌 (X-SilentLens-Token)", fontSize = 12.sp) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        GlasmioSettingToggleRow(
+                            title = "云端断网/超时自动回退本地离线模型",
+                            desc = "开启后遇到电梯无网等情况无缝切本地保护不断档；关闭则严格零本地计算",
+                            checked = settings.cloudFallbackToLocal,
+                            onCheckedChange = onToggleCloudFallback,
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (isTestingCloud) SilverEyeColors.SurfaceMuted else SilverEyeColors.TechBlue)
+                                .springPress(enabled = !isTestingCloud, onClick = onTestCloudHealth),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (isTestingCloud) "正在探测并预热 Modal GPU…" else "⚡ 测试云端连通并预热 GPU",
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isTestingCloud) SilverEyeColors.InkMuted else Color.White,
+                            )
+                        }
+
+                        if (cloudHealthText.isNotBlank()) {
+                            Text(
+                                text = cloudHealthText,
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.5.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = if (cloudHealthText.startsWith("✓")) SilverEyeColors.SafeGreen else SilverEyeColors.AlertRed,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // 1. 静鉴核心：无声视觉辅助与 50%–100% 无级语义震动
         SectionHeader(title = "静鉴 · 听障与无声视觉辅助")
         FlatSectionCard(paddingDp = 16.dp) {
@@ -299,11 +523,12 @@ fun SettingsScreen(
                 SectionHeader(title = "离线模型资产与基准日志")
                 FlatSectionCard(paddingDp = 16.dp) {
                     Text(
-                        text = "• 视觉鉴伪：v3.2-mid DINOv2-Small FP16 + NPRLite（41.8 MB）\n" +
-                            "• 声学鉴伪：v3.1-mid WavLM-6L MM8 + SpecAux（76.6 MB）\n" +
-                            "• 人声门控：Silero VAD v5 LSTM（2.14 MB，零 ConvInteger）\n" +
-                            "• 文本风控：v3.1 MiniRBT-h256 INT8（26.0 MB，物理隔离）\n" +
-                            "• 辅助引擎：PP-OCRv4（14.9 MB）+ Paraformer-zh INT8（78.0 MB）",
+                        text = "• 视觉鉴伪：v3.5-mid DINOv2-Small FP16 + 16×16 热力图（41.8 MB）\n" +
+                            "• 视频时序：v3.5 Motion-Decoupled Temporal-Diff（2.16 MB，专克 Sora/可灵）\n" +
+                            "• 声学鉴伪：v3.5.1-mid WavLM-6L MM8 + 24 槽局部定位（77.9 MB）\n" +
+                            "• 人声门控：Silero VAD v5 LSTM（2.14 MB + 15ms 交叉淡化）\n" +
+                            "• 文本风控：v3.5 MiniRBT-h256 INT8 词级高亮（26.0 MB，物理隔离）\n" +
+                            "• 云端模式：Modal Serverless NVIDIA L4 GPU + Faster-Whisper + RapidOCR",
                         fontSize = 11.5.sp,
                         lineHeight = 18.5.sp,
                         fontFamily = FontFamily.Monospace,

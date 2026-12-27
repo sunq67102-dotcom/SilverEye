@@ -1,0 +1,34 @@
+{
+  "total_unseen_music_clips": 80,
+  "vad_intercepted_pure_bgm": 71,
+  "vad_intercept_rate": 0.8875,
+  "vad_passed_vocal_music": 9,
+  "ablation_all_80_music_fpr": {
+    "no_vad_raw_baseline": {
+      "fp": 36,
+      "fpr": 0.45
+    },
+    "no_vad_recalibrated": {
+      "fp": 7,
+      "fpr": 0.0875
+    },
+    "with_vad_only_raw": {
+      "fp": 4,
+      "fpr": 0.05
+    },
+    "silentlens_full_defense": {
+      "fp": 2,
+      "fpr": 0.025
+    }
+  },
+  "vocal_music_9_subset_fpr": {
+    "with_vad_only_raw": {
+      "fp": 4,
+      "fpr": 0.4444
+    },
+    "silentlens_full_defense": {
+      "fp": 2,
+      "fpr": 0.2222
+    }
+  }
+}

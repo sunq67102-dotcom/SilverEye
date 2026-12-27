@@ -324,25 +324,25 @@ class SilentLensUnitTest {
     @Test
     fun testSasteShotCutInstantDetectionAndZeroTrailingFalseAlarm() {
         val smoother = LiveTemporalSmoother()
-        // 镜头 1：4 帧实拍
+        // 镜头 1：3 帧实拍
         smoother.smoothVerdict(makeRawVerdict(0.08f), visionQuality = 0.90f, shotCutScore = 0.0f)
         val r2 = smoother.smoothVerdict(makeRawVerdict(0.10f), visionQuality = 0.90f, shotCutScore = 0.05f)
         assertEquals(VerdictLevel.LOW, r2.level)
         smoother.smoothVerdict(makeRawVerdict(0.09f), visionQuality = 0.90f, shotCutScore = 0.04f)
 
-        // 镜头 2：硬切入短 AI 片段（仅 2 帧）—— 第 1 帧必须 0 延迟立刻告警！
-        val ai1 = smoother.smoothVerdict(makeRawVerdict(0.91f), visionQuality = 0.92f, shotCutScore = 0.34f)
-        assertEquals("硬切入 AI 片段应 0 帧延迟立即报高危", VerdictLevel.HIGH, ai1.level)
-        assertTrue(ai1.visionAlert)
+        // 镜头 2：硬切入 AI 混剪片段（SASTE v2：第 1 帧先停 MEDIUM 试探防硬切糊帧误报，第 2 帧连续强确认立即锁定 HIGH！）
+        val ai1 = smoother.smoothVerdict(makeRawVerdict(0.91f), visionQuality = 0.92f, shotCutScore = 0.42f)
+        assertNotEquals("硬切第 1 帧不得 0 帧直爆 HIGH，防止转场糊帧误报", VerdictLevel.HIGH, ai1.level)
         assertEquals(2, ai1.spliceSummary?.currentShotId)
-        assertEquals(1, ai1.spliceSummary?.aiSegmentCount)
-        assertTrue(ai1.spliceSummary?.hasMixedSplice == true)
 
-        val ai2 = smoother.smoothVerdict(makeRawVerdict(0.89f), visionQuality = 0.90f, shotCutScore = 0.05f)
-        assertEquals(VerdictLevel.HIGH, ai2.level)
+        val ai2 = smoother.smoothVerdict(makeRawVerdict(0.92f), visionQuality = 0.90f, shotCutScore = 0.05f)
+        assertEquals("硬切后连续第 2 帧极强高危应锁定 HIGH", VerdictLevel.HIGH, ai2.level)
+        assertTrue(ai2.visionAlert)
+        assertEquals(1, ai2.spliceSummary?.aiSegmentCount)
+        assertTrue(ai2.spliceSummary?.hasMixedSplice == true)
 
         // 镜头 3：硬切回实拍 —— 第 1 帧必须 0 拖尾立刻回落 LOW，同时保留混剪账本提示！
-        val backReal = smoother.smoothVerdict(makeRawVerdict(0.07f), visionQuality = 0.91f, shotCutScore = 0.36f)
+        val backReal = smoother.smoothVerdict(makeRawVerdict(0.07f), visionQuality = 0.91f, shotCutScore = 0.45f)
         assertEquals("硬切回实拍应 0 拖尾立刻回落安全", VerdictLevel.LOW, backReal.level)
         assertFalse(backReal.visionAlert)
         val ledger = backReal.spliceSummary!!
@@ -386,17 +386,39 @@ class SilentLensUnitTest {
     }
 
     @Test
-    fun testSasteDissolveTransitionConvergesWithinTwoFrames() {
+    fun testSasteAudioSingleSpikeRejectedAndSustainedConfirmed() {
+        val smoother = LiveTemporalSmoother()
+        // 连续 3 帧真人安全配音，第 4 帧突发一声电子音效飙到 0.88，第 5 帧回落真人 0.12 -> 绝不误报 HIGH！
+        smoother.smoothVerdict(makeRawVerdict(0.10f, 0.12f), 0.9f, 0.0f)
+        smoother.smoothVerdict(makeRawVerdict(0.10f, 0.14f), 0.9f, 0.02f)
+        smoother.smoothVerdict(makeRawVerdict(0.10f, 0.11f), 0.9f, 0.02f)
+        val spike = smoother.smoothVerdict(makeRawVerdict(0.10f, 0.88f), 0.9f, 0.02f)
+        assertNotEquals("单窗突发声学毛刺绝不能直接爆红", VerdictLevel.HIGH, spike.level)
+        val back = smoother.smoothVerdict(makeRawVerdict(0.10f, 0.12f), 0.9f, 0.02f)
+        assertEquals(VerdictLevel.LOW, back.level)
+
+        // 若持续 4 个窗口均为高危 AI 配音（0.94），则稳稳锁定 HIGH 报警！
+        var last = back
+        repeat(4) {
+            last = smoother.smoothVerdict(makeRawVerdict(0.10f, 0.94f), 0.9f, 0.02f)
+        }
+        assertEquals("持续多窗 AI 配音必须稳稳锁定 HIGH", VerdictLevel.HIGH, last.level)
+        assertTrue(last.audioAlert)
+    }
+
+    @Test
+    fun testSasteDissolveTransitionConvergesWithinThreeFrames() {
         val smoother = LiveTemporalSmoother()
         smoother.smoothVerdict(makeRawVerdict(0.08f), 0.9f, 0.0f)
         smoother.smoothVerdict(makeRawVerdict(0.09f), 0.9f, 0.04f)
         smoother.smoothVerdict(makeRawVerdict(0.10f), 0.9f, 0.05f)
-        // 无硬切的渐变溶解切入 AI 片段：第 1 帧试探防毛刺，第 2 帧触发 Soft-Cut Reset 瞬间锁定 HIGH！
+        // 无硬切的渐变溶解切入 AI 片段：第 1 帧先试探防毛刺，连续第 2~3 帧稳健确认锁定 HIGH！
         val d1 = smoother.smoothVerdict(makeRawVerdict(0.90f), 0.9f, 0.08f)
         assertNotEquals("渐变首帧先防毛刺不误报", VerdictLevel.HIGH, d1.level)
-        val d2 = smoother.smoothVerdict(makeRawVerdict(0.92f), 0.9f, 0.07f)
-        assertEquals("渐变第 2 帧触发 Soft-Cut Reset 必须直接锁定 HIGH", VerdictLevel.HIGH, d2.level)
-        assertTrue("渐变第 2 帧应直接锚定到新段高分", (d2.visionProbGated ?: 0f) >= 0.89f)
+        smoother.smoothVerdict(makeRawVerdict(0.92f), 0.9f, 0.07f)
+        val d3 = smoother.smoothVerdict(makeRawVerdict(0.93f), 0.9f, 0.06f)
+        assertEquals("渐变连续 3 帧稳定高危应锁定 HIGH", VerdictLevel.HIGH, d3.level)
+        assertTrue("渐变确认后分数应锚定到新段高分", (d3.visionProbGated ?: 0f) >= 0.85f)
     }
 
     @Test
@@ -441,13 +463,17 @@ class SilentLensUnitTest {
         assertTrue("纯真人联合分应 < 0.10，实际 $pReal", pReal < 0.10f)
         assertEquals(0.04f, peakReal, 1e-4f)
 
-        // 2. 3s 局部拼接 AI（仅 0.5s 即 4 槽为 AI 0.94，其余 20 槽为真人 0.05，全局分被稀释为 0.25）：
-        // 同口径 Top-4 联合必须稳定越过 th_alert = 0.42！
-        val spliceSlots = FloatArray(24) { idx -> if (idx in 10..13) 0.94f else 0.05f }
+        // 2. 孤立零散 4 槽鼓点/电音毛刺（非连续，全局真人 0.10）：门控必须拦截，绝不顶破 0.72 红线！
+        val scatteredGlitch = FloatArray(24) { idx -> if (idx in setOf(2, 9, 15, 21)) 0.92f else 0.05f }
+        val (pGlitch, _) = SilverEyeOrtEngine.combineAudioGlobalAndLocalProb(0.10f, scatteredGlitch)
+        assertTrue("零散电音毛刺不得顶破红线（应 < 0.35），实际 $pGlitch", pGlitch < 0.35f)
+
+        // 3. 真实 3s 局部连续拼接 AI（连续 6 槽 = 0.75s 均为 AI 0.94，全局被稀释为 0.25）：必须稳定越过 0.72 红线！
+        val spliceSlots = FloatArray(24) { idx -> if (idx in 9..14) 0.94f else 0.05f }
         val (pSplice, peakSplice) = SilverEyeOrtEngine.combineAudioGlobalAndLocalProb(0.25f, spliceSlots)
         assertEquals(0.94f, peakSplice, 1e-4f)
-        assertEquals(0.88f * 0.94f, pSplice, 1e-4f)
-        assertTrue("3s 局部拼接联合分必须明显越过 0.42 红线", pSplice >= 0.80f)
+        assertEquals(0.86f * 0.94f, pSplice, 1e-4f)
+        assertTrue("真实 0.75s 连续局部拼接联合分必须越过 0.72 红线", pSplice >= 0.78f)
     }
 
     @Test

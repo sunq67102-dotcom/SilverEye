@@ -181,9 +181,12 @@ class SilverEyeOrtEngine(private val context: Context) {
         }
 
         /**
-         * v3.5.1 声学全局与 24 槽（125ms）Top-4 局部峰值同口径联合决策（与云端盲测 100% 1:1 对齐）：
-         * 兼顾整段 AI 配音与 3 秒局部拼接 AI（实测 3s 拼接检出率从 5.0% 跃升至 96.7%，未知真人误报 0.0%）。
-         * 返回 Pair(联合概率, Top-4 局部峰值概率)。
+         * v3.6.1 声学全局与 24 槽（125ms）局部峰值抗误报门控联合决策：
+         * - 防止短视频中 0.25~0.5s 的突发鼓点/电音/笑声毛刺把整段正常人声强行顶破红线；
+         * - 仅当满足以下任一“持续异常证据”时才允许局部峰值抬升全局分：
+         *   (1) 至少连续 4 槽（0.5s）处于高位 (>=0.65) 且全局分已存在明显底噪支持 (>=0.28)；
+         *   (2) 或至少连续 6 槽（0.75s）持续高危 (>=0.78，典型局部拼接 AI 语音段)；
+         * - 否则以全局主分主导，仅允许微弱加权，大幅压低复杂抖音 BGM/内录真人误报率！
          */
         fun combineAudioGlobalAndLocalProb(globalProb: Float, frameRiskMap: FloatArray?): Pair<Float, Float> {
             val pG = globalProb.coerceIn(0f, 1f)
@@ -192,7 +195,32 @@ class SilverEyeOrtEngine(private val context: Context) {
             }
             val sorted = frameRiskMap.sortedDescending()
             val top4 = (sorted[0] + sorted[1] + sorted[2] + sorted[3]) * 0.25f
-            val combined = max(pG, 0.88f * top4).coerceIn(0f, 1f)
+
+            // 扫描最长连续高位槽数（过滤孤立零散毛刺，精准识别真实连续拼接片段）
+            var maxRun65 = 0
+            var curRun65 = 0
+            var maxRun78 = 0
+            var curRun78 = 0
+            for (p in frameRiskMap) {
+                if (p >= 0.65f) {
+                    curRun65++
+                    if (curRun65 > maxRun65) maxRun65 = curRun65
+                } else {
+                    curRun65 = 0
+                }
+                if (p >= 0.78f) {
+                    curRun78++
+                    if (curRun78 > maxRun78) maxRun78 = curRun78
+                } else {
+                    curRun78 = 0
+                }
+            }
+
+            val combined = when {
+                maxRun78 >= 6 -> max(pG, 0.86f * top4)
+                maxRun65 >= 4 && pG >= 0.28f -> max(pG, 0.78f * top4)
+                else -> (0.85f * pG + 0.15f * top4)
+            }.coerceIn(0f, 1f)
             return combined to top4
         }
 
@@ -929,25 +957,27 @@ class SilverEyeOrtEngine(private val context: Context) {
         val s = sessVT ?: return null
         if (seqFeats.size < 4) return null
         val slice = if (seqFeats.size > 8) seqFeats.takeLast(8) else seqFeats
-        val tLen = slice.size
-        val buf = FloatArray(tLen * 268)
-        for (t in 0 until tLen) {
-            val row = slice[t]
+        val validLen = slice.size
+        // 严格对齐训练口径：4..7 帧按尾帧重复补齐至固定 T=8，彻底兼容 Transformer 常量折叠 Reshape 节点
+        val buf = FloatArray(8 * 268)
+        for (t in 0 until 8) {
+            val row = slice[min(t, validLen - 1)]
             val cp = min(268, row.size)
             System.arraycopy(row, 0, buf, t * 268, cp)
         }
-        val inTensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(buf), longArrayOf(1L, tLen.toLong(), 268L))
+        val inTensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(buf), longArrayOf(1L, 8L, 268L))
         return inTensor.use { tin ->
             s.run(mapOf("seq_feat" to tin)).use { res ->
                 val m = extractResultMap(res)
                 val logit = readScalarFloat(m["logit_temporal"])
                 val rawAnom = readVectorFloat(m["frame_anomaly_map"])
-                val anomProbs = FloatArray(rawAnom.size) { i -> sigmoid(rawAnom[i] / calibration.T_vt) }
+                val outLen = min(validLen, rawAnom.size)
+                val anomProbs = FloatArray(outLen) { i -> sigmoid(rawAnom[i] / calibration.T_vt) }
                 VideoTemporalOutput(
                     logit = logit,
                     prob = sigmoid(logit / calibration.T_vt),
                     frameAnomalyMap = anomProbs,
-                    frameCount = tLen,
+                    frameCount = validLen,
                 )
             }
         }
@@ -1077,17 +1107,21 @@ class SilverEyeOrtEngine(private val context: Context) {
         val strName = if (isAudioWaveformV3 && effId > 0) AUDIO_STRENGTH_CN.getOrElse(strId) { "" } else ""
         val topEffs = if (isAudioWaveformV3) topKLabels(avgEffProbs, AUDIO_EFFECT_CN, 3) else emptyList()
 
-        // 强 BGM 阻尼仅作旧版 v3.1 兼容回退；v3.5.1（具备 24 槽局部热力头）已在 6dB 强 BGM 与 10 类后期上联合校准，
-        // 盲测真人误报 0.0% 且强 BGM 检出 82.3%，直接输出精准校准分！
+        // v3.6.1 强 BGM / 歌唱音乐 / 嘈杂内录置信度阻尼保护（全版本生效）：
+        // 端侧实测发现抖音带人声歌唱 BGM 与重混音场景下 Silero VAD 可能放行部分伴奏人声；
+        // 当 VAD 活跃置信度偏低或声学后期头检出 BGM/混响/复合后期时，对正向可疑分做温和阻尼，
+        // 显著压低复杂短视频真人误报，同时对清晰 AI 配音（VAD > 0.88 且 SNR >= 10dB）保持零衰减！
         var aggLogit = rawAggLogit
-        if (isAudioWaveformV3 && !hasV35FrameMap && aggLogit > 0f) {
-            val isBgmOrMix = (effId == 5 || effId == 10) && effConf >= 0.45f
-            val lowVadConf = prep.vadActiveMeanProb < 0.80f
-            val lowSnrSparse = prep.snrDb < 7.0f && prep.vadSpeechRatio < 0.55f
-            if (lowVadConf && (isBgmOrMix || lowSnrSparse)) {
-                aggLogit *= 0.62f
-            } else if (lowVadConf || (isBgmOrMix && prep.vadSpeechRatio < 0.62f)) {
-                aggLogit *= 0.78f
+        if (isAudioWaveformV3 && aggLogit > 0f) {
+            val isBgmOrMix = (effId == 5 || effId == 6 || effId == 10) && effConf >= 0.40f
+            val lowVadConf = prep.vadActiveMeanProb < 0.84f
+            val lowSnrOrSparse = prep.snrDb < 9.5f || prep.vadSpeechRatio < 0.58f
+            if (lowVadConf && (isBgmOrMix || lowSnrOrSparse)) {
+                aggLogit *= 0.58f
+            } else if (lowVadConf || (isBgmOrMix && lowSnrOrSparse)) {
+                aggLogit *= 0.74f
+            } else if (isBgmOrMix) {
+                aggLogit *= 0.84f
             }
         }
         return AudioResult(
@@ -1448,14 +1482,18 @@ class SilverEyeOrtEngine(private val context: Context) {
         val thVW = calibration.th_m3_v_watch
         val thAW = calibration.th_m3_a_watch
 
-        // v3.6 Motion-Decoupled Temporal-Diff v3.5 跨帧运动伪影复核（补强单帧漏检的 Sora/可灵 AI 视频）
+        // v3.6.1 Motion-Decoupled Temporal-Diff v3.5 保守复核门控：
+        // 禁止时序头单次误报一票否决极度确信的实拍画面（pvSingle < 0.15 时仅允许温和观察，绝不强拉红灯）！
         val vtProb = if (hasV && vision!!.temporalAvailable) vision.temporalProb else null
         val vtFrames = if (hasV && vision!!.temporalAvailable) vision.temporalFrameCount else 0
-        val vtAlert = vtProb != null && vtProb >= calibration.th_vt_alert
-        val vtWatch = vtProb != null && vtProb >= calibration.th_vt_watch && vtProb < calibration.th_vt_alert
+        val singleNotStronglyReal = pvS == null || pvS >= 0.15f
+        val vtAlert = vtProb != null && vtProb >= calibration.th_vt_alert && singleNotStronglyReal
+        val vtWatch = vtProb != null && !vtAlert && vtProb >= calibration.th_vt_watch
 
-        val effectivePvG = if (pvG != null && vtProb != null && (vtAlert || vtWatch)) {
+        val effectivePvG = if (pvG != null && vtProb != null && vtAlert) {
             max(pvG, vtProb)
+        } else if (pvG != null && vtProb != null && vtWatch) {
+            max(pvG, min(thV - 0.03f, max(thVW, 0.5f * (pvG + vtProb))))
         } else {
             pvG
         }
