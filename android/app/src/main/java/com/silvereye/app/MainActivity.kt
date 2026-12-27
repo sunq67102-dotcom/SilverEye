@@ -257,7 +257,8 @@ private fun SilverEyeRootApp(
 
     val isDev = settings.appMode == AppMode.DEVELOPER
     val isInDetail = currentRoute !is AppRoute.Tabs
-    val isImmersiveDarkFeed = currentRoute is AppRoute.Tabs && currentTab == 1 && feedVideos.isNotEmpty()
+    var isBuiltInDemoStageActive by remember { mutableStateOf(false) }
+    val isImmersiveDarkFeed = currentRoute is AppRoute.Tabs && currentTab == 1 && (feedVideos.isNotEmpty() || isBuiltInDemoStageActive)
 
     // 根据是否处于深色沉浸视频页动态切换状态栏图标亮度
     LaunchedEffect(isImmersiveDarkFeed) {
@@ -558,6 +559,8 @@ private fun SilverEyeRootApp(
                                                 onOpenReportDetail = { rep, prefix ->
                                                     currentRoute = AppRoute.ReportDetail(rep, prefix)
                                                 },
+                                                isBuiltInStageActive = isBuiltInDemoStageActive,
+                                                onSetBuiltInStageActive = { isBuiltInDemoStageActive = it },
                                             )
 
                                             2 -> InspectScreen(

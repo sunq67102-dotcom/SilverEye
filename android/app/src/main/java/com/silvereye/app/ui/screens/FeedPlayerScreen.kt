@@ -89,7 +89,28 @@ fun FeedPlayerScreen(
     onAddVideos: () -> Unit,
     onSpeak: (String) -> Unit,
     onOpenReportDetail: (FullDetectionReport, String) -> Unit,
+    isBuiltInStageActive: Boolean = false,
+    onSetBuiltInStageActive: (Boolean) -> Unit = {},
 ) {
+    if (isBuiltInStageActive) {
+        CompetitionDemoStageScreen(
+            settings = settings,
+            isDeveloperMode = isDeveloperMode,
+            coordinator = coordinator,
+            contentPadding = contentPadding,
+            sharedTransitionScope = sharedTransitionScope,
+            animatedVisibilityScope = animatedVisibilityScope,
+            onExitStage = { onSetBuiltInStageActive(false) },
+            onPickCustomVideos = {
+                onSetBuiltInStageActive(false)
+                onAddVideos()
+            },
+            onSpeak = onSpeak,
+            onOpenReportDetail = onOpenReportDetail,
+        )
+        return
+    }
+
     if (videos.isEmpty()) {
         Box(
             modifier = Modifier
@@ -118,27 +139,27 @@ fun FeedPlayerScreen(
                 }
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = "静鉴 · 静音连播演示台",
-                    fontSize = 20.sp,
+                    text = "静鉴 · 静音连播与赛场演示台",
+                    fontSize = 19.sp,
                     fontWeight = FontWeight.Bold,
                     color = SilverEyeColors.InkPrimary,
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "导入多条本机短视频即可沉浸连播。即使一键静音，引擎仍直接离线解析原视频音轨，同步给出手心震动、音画分离结论与荧光笔字幕。",
-                    fontSize = 14.sp,
-                    lineHeight = 21.sp,
+                    text = "内置 4 大典型场景（假养老金 AI 配音、AI 假养生操、聊天荧光上下文对照、正常美颜定心丸），100% 实时调用手机本地模型，一键静音即可完整录屏或现场演示。",
+                    fontSize = 13.5.sp,
+                    lineHeight = 20.5.sp,
                     color = SilverEyeColors.InkSecondary,
                 )
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(18.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(SilverEyeColors.TechBlue)
-                        .springPress(onClick = onAddVideos),
+                        .springPress(onClick = { onSetBuiltInStageActive(true) }),
                     contentAlignment = Alignment.Center,
                 ) {
                     Row(
@@ -146,16 +167,45 @@ fun FeedPlayerScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         SfIcon(
-                            systemName = "plus",
+                            systemName = "play.fill",
                             contentDescription = null,
                             tint = Color.White,
-                            size = 16.dp,
+                            size = 15.dp,
                             weight = FontWeight.SemiBold,
                         )
                         Text(
-                            text = "从相册导入多条短视频",
+                            text = "启动 55 秒赛场全真演示剧场",
                             color = Color.White,
-                            fontSize = 16.sp,
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(SilverEyeColors.SurfaceSubtle)
+                        .springPress(onClick = onAddVideos),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        SfIcon(
+                            systemName = "plus",
+                            contentDescription = null,
+                            tint = SilverEyeColors.InkPrimary,
+                            size = 14.dp,
+                            weight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = "或从相册导入自定义短视频",
+                            color = SilverEyeColors.InkPrimary,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
                     }

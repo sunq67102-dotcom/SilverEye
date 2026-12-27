@@ -27,8 +27,8 @@ android {
         applicationId = "com.silvereye.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 19
-        versionName = "3.7.2-silentlens"
+        versionCode = 20
+        versionName = "3.7.3-silentlens"
 
         ndk {
             // 覆盖主流真机 arm64-v8a 与常见模拟器 x86_64
