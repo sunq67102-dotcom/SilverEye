@@ -328,16 +328,16 @@ fun FeedPlayerScreen(
                         )
                     }
 
-                    // 暂停时居中雾聚浮现液态玻璃播放钮
+                    // 暂停时居中雾聚浮现安全微光播放钮（规避 Backdrop 源树内自递归 RenderNode）
                     MistVisibility(
                         visible = isCurrent && isPaused,
                         modifier = Modifier.align(Alignment.Center),
-                        maxBlurDp = 16.dp,
+                        maxBlurDp = 10.dp,
                     ) {
-                        FloatingGlassCapsule(
+                        SafeFrostedOverlayPill(
                             modifier = Modifier.size(68.dp),
                             shape = CircleShape,
-                            material = NavigationGlassMaterial.Clear,
+                            containerColor = Color(0xBB0F172A),
                         ) {
                             SfIcon(
                                 systemName = "play.fill",
@@ -349,7 +349,7 @@ fun FeedPlayerScreen(
                         }
                     }
 
-                    // 顶部悬浮液态玻璃状态与实时鉴伪胶囊层
+                    // 顶部悬浮微光状态与实时鉴伪胶囊层
                     Column(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
@@ -363,9 +363,9 @@ fun FeedPlayerScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            FloatingGlassCapsule(
+                            SafeFrostedOverlayPill(
                                 shape = CircleShape,
-                                material = NavigationGlassMaterial.Clear,
+                                containerColor = Color(0xCC0F172A),
                             ) {
                                 Text(
                                     text = "${page + 1} / ${videos.size} · ${settings.effectiveTier.displayName}",
@@ -378,9 +378,9 @@ fun FeedPlayerScreen(
                             }
 
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                FloatingGlassCapsule(
+                                SafeFrostedOverlayPill(
                                     shape = CircleShape,
-                                    surfaceTint = if (isMutedDemo) Color(0x880F172A) else SilverEyeColors.SafeGreen.copy(alpha = 0.78f),
+                                    containerColor = if (isMutedDemo) Color(0xCC0F172A) else Color(0xDD059669),
                                     onClick = { isMutedDemo = !isMutedDemo },
                                 ) {
                                     Text(
@@ -391,9 +391,9 @@ fun FeedPlayerScreen(
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                                     )
                                 }
-                                FloatingGlassCapsule(
+                                SafeFrostedOverlayPill(
                                     shape = CircleShape,
-                                    surfaceTint = SilverEyeColors.TechBlue.copy(alpha = 0.85f),
+                                    containerColor = Color(0xDD1D4ED8),
                                     onClick = onAddVideos,
                                 ) {
                                     Row(
@@ -419,12 +419,12 @@ fun FeedPlayerScreen(
                             }
                         }
 
-                        // 检测中雾聚玻璃扫描胶囊
-                        MistVisibility(visible = analyzingIndex == page && report == null, maxBlurDp = 12.dp) {
-                            FloatingGlassCapsule(
+                        // 检测中微光扫描胶囊
+                        MistVisibility(visible = analyzingIndex == page && report == null, maxBlurDp = 8.dp) {
+                            SafeFrostedOverlayPill(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(20.dp),
-                                material = NavigationGlassMaterial.Clear,
+                                containerColor = Color(0xCC0F172A),
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -448,13 +448,13 @@ fun FeedPlayerScreen(
                             }
                         }
 
-                        // 已出结果：悬浮液态玻璃结论胶囊（点击止震并通过共享元素平滑展开为完整详情页！）
+                        // 已出结果：安全微光结论胶囊
                         if (report != null) {
                             val v = report.verdict
                             val vis = verdictVisualOf(v.level)
                             val sensory = SensoryCompensationFormatter.format(report)
                             val key = "feed_${report.id}"
-                            FloatingGlassCapsule(
+                            SafeFrostedOverlayPill(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .sharedBounds(
@@ -463,7 +463,8 @@ fun FeedPlayerScreen(
                                         boundsTransform = LiquidMotion.SharedBoundsTransform,
                                     ),
                                 shape = RoundedCornerShape(22.dp),
-                                material = NavigationGlassMaterial.RegularMedium,
+                                containerColor = Color(0xD90F172A),
+                                borderColor = vis.accent.copy(alpha = 0.55f),
                                 onClick = {
                                     hapticManager.cancel()
                                     onOpenReportDetail(report, "feed")
@@ -488,7 +489,7 @@ fun FeedPlayerScreen(
                                                     boundsTransform = LiquidMotion.SharedBoundsTransform,
                                                 )
                                                 .clip(CircleShape)
-                                                .background(vis.accent.copy(alpha = 0.28f))
+                                                .background(vis.accent.copy(alpha = 0.88f))
                                                 .padding(horizontal = 9.dp, vertical = 3.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -507,19 +508,26 @@ fun FeedPlayerScreen(
                                         ) {
                                             Text(
                                                 text = if (isDeveloperMode) "点击展开详情" else sensory.capsuleStage2Issue,
-                                                color = SilverEyeColors.TechBlueBright,
+                                                color = Color(0xFF7DD3FC),
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                             )
-                                            FloatingGlassIconButton(
-                                                systemIcon = "speaker.wave.2.fill",
-                                                contentDescription = "按需朗读",
-                                                onClick = { onSpeak("${sensory.mainTitle}。${sensory.calmGuidance}") },
-                                                tint = Color.White,
-                                                size = 32.dp,
-                                                iconSize = 14.dp,
-                                                surfaceTint = Color(0x66FFFFFF),
-                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(32.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color.White.copy(alpha = 0.16f))
+                                                    .springPress(onClick = { onSpeak("${sensory.mainTitle}。${sensory.calmGuidance}") }),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                SfIcon(
+                                                    systemName = "speaker.wave.2.fill",
+                                                    contentDescription = "按需朗读",
+                                                    tint = Color.White,
+                                                    size = 14.dp,
+                                                    weight = FontWeight.SemiBold,
+                                                )
+                                            }
                                         }
                                     }
 

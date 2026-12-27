@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -50,6 +51,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -71,12 +73,10 @@ import com.silvereye.app.engine.FullPipelineCoordinator
 import com.silvereye.app.model.FullDetectionReport
 import com.silvereye.app.model.VerdictLevel
 import com.silvereye.app.ui.components.verdictVisualOf
-import com.silvereye.app.ui.motion.FloatingGlassCapsule
-import com.silvereye.app.ui.motion.FloatingGlassIconButton
 import com.silvereye.app.ui.motion.LiquidMotion
 import com.silvereye.app.ui.motion.MistVisibility
+import com.silvereye.app.ui.motion.springPress
 import com.silvereye.app.ui.theme.SilverEyeColors
-import io.github.neoruaa.glasmio.glass.NavigationGlassMaterial
 import io.github.neoruaa.glasmio.icons.SfIcon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -89,7 +89,7 @@ import java.io.File
  * - 内置 4 个与真实生活痛点 1:1 对应的完整案例（仿新闻假养老金 AI 配音、AI 假养生操双假+热力光晕、
  *   仿聊天页上下文荧光笔对照防误伤反诈科普、普通人正常美颜自拍+纯轻音乐定心丸）；
  * - 全部 100% 实时调用手机本机 ONNX 多模态引擎（零硬编码假结果），点开胶囊可直看真实 6 阶段耗时与 24 格声纹详情；
- * - 默认开启「🔇 静音演示」，完美适配 55 秒一镜到底视频录制与终评现场评委上手实测。
+ * - 所有悬浮卡片均采用独立半透明微光磨砂容器，严禁在 Backdrop 内容源树内二次采样 LocalGlassBackdrop，彻底杜绝 Skia RenderNode 环状递归崩溃。
  */
 private enum class DemoSceneKind { VIDEO, CHAT_COMPARE }
 
@@ -160,6 +160,29 @@ private const val DEMO_CHAT_PHISH_TEXT =
 
 private const val DEMO_CHAT_SAFE_EDU_TEXT =
     "【警方反诈科普提醒】近期多地出现冒充官方客服、编造养老补贴申领、推销祖传秘方诱导停掉降压药的新型骗局。请广大群众提高警惕，切勿轻信陌生链接，不要透露短信验证码，更不要向所谓安全账户转账。"
+
+/** 安全无环的半透明微光玻璃卡片（用于位于 Backdrop 源树内部的沉浸页面，零 RenderNode 自递归风险）。 */
+@Composable
+internal fun SafeFrostedOverlayPill(
+    modifier: Modifier = Modifier,
+    shape: Shape = CircleShape,
+    containerColor: Color = Color(0xCC0F172A),
+    borderColor: Color = Color.White.copy(alpha = 0.20f),
+    onClick: (() -> Unit)? = null,
+    contentAlignment: Alignment = Alignment.Center,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val clickMod = if (onClick != null) Modifier.springPress(onClick = onClick) else Modifier
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(containerColor)
+            .border(width = 0.85.dp, color = borderColor, shape = shape)
+            .then(clickMod),
+        contentAlignment = contentAlignment,
+        content = content,
+    )
+}
 
 /** 将 APK 内置演示 MP4 解压至应用私有缓存并返回可播放/可解码的 file:// Uri（仅首次耗时 < 20ms）。 */
 private suspend fun extractDemoAssetToCache(context: Context, assetPath: String): Uri = withContext(Dispatchers.IO) {
@@ -301,7 +324,6 @@ fun CompetitionDemoStageScreen(
                 val isCurrent = pagerState.currentPage == page
 
                 if (scene.kind == DemoSceneKind.CHAT_COMPARE) {
-                    // ========== 场景 3：仿聊天对话页上下文荧光笔对照 ==========
                     DemoChatCompareStagePage(
                         phishReport = chatPhishReport,
                         safeReport = chatSafeReport,
@@ -313,7 +335,6 @@ fun CompetitionDemoStageScreen(
                         },
                     )
                 } else {
-                    // ========== 场景 1 / 2 / 4：全屏沉浸静音短视频真机推理演示 ==========
                     val report = videoReports[page]
                     Box(
                         modifier = Modifier
@@ -350,7 +371,7 @@ fun CompetitionDemoStageScreen(
                             VisionForgeryGlowOverlay(modifier = Modifier.fillMaxSize())
                         }
 
-                        // 底部暗渐变护眼遮罩，保证仿短视频字幕清晰可读
+                        // 底部暗渐变护眼遮罩
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
@@ -409,16 +430,16 @@ fun CompetitionDemoStageScreen(
                             )
                         }
 
-                        // 暂停雾聚播放图标
+                        // 暂停居中播放图标（安全独立磨砂容器）
                         MistVisibility(
                             visible = isCurrent && isPaused,
                             modifier = Modifier.align(Alignment.Center),
-                            maxBlurDp = 16.dp,
+                            maxBlurDp = 10.dp,
                         ) {
-                            FloatingGlassCapsule(
-                                modifier = Modifier.size(68.dp),
+                            SafeFrostedOverlayPill(
+                                modifier = Modifier.size(66.dp),
                                 shape = CircleShape,
-                                material = NavigationGlassMaterial.Clear,
+                                containerColor = Color(0xBB0F172A),
                             ) {
                                 SfIcon(
                                     systemName = "play.fill",
@@ -430,7 +451,7 @@ fun CompetitionDemoStageScreen(
                             }
                         }
 
-                        // 顶部悬浮鉴伪结论玻璃胶囊（含 24 格声纹热力条 + 荧光字幕）
+                        // 顶部悬浮鉴伪结论微光卡片（含 24 格声纹热力条 + 荧光字幕）
                         Column(
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
@@ -439,11 +460,11 @@ fun CompetitionDemoStageScreen(
                                 .padding(horizontal = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            MistVisibility(visible = analyzingPage == page && report == null, maxBlurDp = 12.dp) {
-                                FloatingGlassCapsule(
+                            MistVisibility(visible = analyzingPage == page && report == null, maxBlurDp = 8.dp) {
+                                SafeFrostedOverlayPill(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(20.dp),
-                                    material = NavigationGlassMaterial.Clear,
+                                    containerColor = Color(0xCC0F172A),
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -472,7 +493,7 @@ fun CompetitionDemoStageScreen(
                                 val vis = verdictVisualOf(v.level)
                                 val sensory = SensoryCompensationFormatter.format(report)
                                 val key = "demo_${report.id}"
-                                FloatingGlassCapsule(
+                                SafeFrostedOverlayPill(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .sharedBounds(
@@ -481,7 +502,8 @@ fun CompetitionDemoStageScreen(
                                             boundsTransform = LiquidMotion.SharedBoundsTransform,
                                         ),
                                     shape = RoundedCornerShape(22.dp),
-                                    material = NavigationGlassMaterial.RegularMedium,
+                                    containerColor = Color(0xD90F172A),
+                                    borderColor = vis.accent.copy(alpha = 0.55f),
                                     onClick = {
                                         hapticManager.cancel()
                                         onOpenReportDetail(report, "demo")
@@ -501,7 +523,7 @@ fun CompetitionDemoStageScreen(
                                             Row(
                                                 modifier = Modifier
                                                     .clip(CircleShape)
-                                                    .background(vis.accent.copy(alpha = 0.30f))
+                                                    .background(vis.accent.copy(alpha = 0.88f))
                                                     .padding(horizontal = 9.dp, vertical = 3.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                             ) {
@@ -518,19 +540,26 @@ fun CompetitionDemoStageScreen(
                                             ) {
                                                 Text(
                                                     text = sensory.capsuleStage2Issue,
-                                                    color = SilverEyeColors.TechBlueBright,
+                                                    color = Color(0xFF7DD3FC),
                                                     fontSize = 11.sp,
                                                     fontWeight = FontWeight.SemiBold,
                                                 )
-                                                FloatingGlassIconButton(
-                                                    systemIcon = "speaker.wave.2.fill",
-                                                    contentDescription = "按需朗读",
-                                                    onClick = { onSpeak("${sensory.mainTitle}。${sensory.calmGuidance}") },
-                                                    tint = Color.White,
-                                                    size = 30.dp,
-                                                    iconSize = 13.dp,
-                                                    surfaceTint = Color(0x66FFFFFF),
-                                                )
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(30.dp)
+                                                        .clip(CircleShape)
+                                                        .background(Color.White.copy(alpha = 0.16f))
+                                                        .springPress(onClick = { onSpeak("${sensory.mainTitle}。${sensory.calmGuidance}") }),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    SfIcon(
+                                                        systemName = "speaker.wave.2.fill",
+                                                        contentDescription = "按需朗读",
+                                                        tint = Color.White,
+                                                        size = 13.dp,
+                                                        weight = FontWeight.SemiBold,
+                                                    )
+                                                }
                                             }
                                         }
 
@@ -551,7 +580,6 @@ fun CompetitionDemoStageScreen(
                                             overflow = TextOverflow.Ellipsis,
                                         )
 
-                                        // 真实 24 格声纹热力条（端侧 WavLM 实时 24×125ms 输出！）
                                         val frmMap = report.audio?.frameRiskMap ?: v.audioFrameRiskMap
                                         if (frmMap != null && frmMap.size >= 8) {
                                             DemoMiniAudio24SlotBar(
@@ -560,13 +588,12 @@ fun CompetitionDemoStageScreen(
                                             )
                                         }
 
-                                        // 离线滚动字幕 + 手帐荧光笔高亮
                                         if (sensory.liveSubtitle.isNotBlank()) {
                                             Box(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .clip(RoundedCornerShape(10.dp))
-                                                    .background(Color.Black.copy(alpha = 0.30f))
+                                                    .background(Color.Black.copy(alpha = 0.34f))
                                                     .padding(horizontal = 9.dp, vertical = 6.dp),
                                             ) {
                                                 JournalHighlightedText(
@@ -582,7 +609,6 @@ fun CompetitionDemoStageScreen(
                                             }
                                         }
 
-                                        // 底部紧凑耗时与可溯源提示
                                         Text(
                                             text = "● 真机实测 ${report.telemetry.totalMs}ms · ${report.telemetry.activeTierName} · 点击看完整报告",
                                             fontSize = 10.sp,
@@ -612,7 +638,7 @@ fun CompetitionDemoStageScreen(
                 }
             }
 
-            // 顶部全局控制条（场景计数 + 静音图标 + 换自选片/退出）
+            // 顶部全局控制条（安全无环磨砂胶囊）
             Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -622,9 +648,9 @@ fun CompetitionDemoStageScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                FloatingGlassCapsule(
+                SafeFrostedOverlayPill(
                     shape = CircleShape,
-                    surfaceTint = Color(0xAA0F172A),
+                    containerColor = Color(0xCC0F172A),
                     onClick = {
                         hapticManager.cancel()
                         onExitStage()
@@ -640,9 +666,9 @@ fun CompetitionDemoStageScreen(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FloatingGlassCapsule(
+                    SafeFrostedOverlayPill(
                         shape = CircleShape,
-                        surfaceTint = if (isMutedDemo) Color(0xBB0F172A) else SilverEyeColors.SafeGreen.copy(alpha = 0.85f),
+                        containerColor = if (isMutedDemo) Color(0xCC0F172A) else Color(0xDD059669),
                         onClick = { isMutedDemo = !isMutedDemo },
                     ) {
                         Text(
@@ -653,9 +679,9 @@ fun CompetitionDemoStageScreen(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                         )
                     }
-                    FloatingGlassCapsule(
+                    SafeFrostedOverlayPill(
                         shape = CircleShape,
-                        surfaceTint = SilverEyeColors.TechBlue.copy(alpha = 0.88f),
+                        containerColor = Color(0xDD1D4ED8),
                         onClick = onPickCustomVideos,
                     ) {
                         Text(
@@ -669,7 +695,7 @@ fun CompetitionDemoStageScreen(
                 }
             }
 
-            // 底部 4 场景快捷跳转药丸栏（支持上下划或直接点跳，方便 55 秒一镜到底卡点！）
+            // 底部 4 场景快捷跳转药丸栏
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -684,10 +710,10 @@ fun CompetitionDemoStageScreen(
                         modifier = Modifier
                             .weight(1f)
                             .clip(CircleShape)
-                            .background(if (active) Color(0xEE1D4ED8) else Color(0x990F172A))
+                            .background(if (active) Color(0xEE1D4ED8) else Color(0xCC0F172A))
                             .border(
-                                width = if (active) 1.dp else 0.5.dp,
-                                color = if (active) Color(0xFF93C5FD) else Color.White.copy(alpha = 0.22f),
+                                width = if (active) 1.dp else 0.6.dp,
+                                color = if (active) Color(0xFF93C5FD) else Color.White.copy(alpha = 0.24f),
                                 shape = CircleShape,
                             )
                             .clickable {
@@ -710,7 +736,6 @@ fun CompetitionDemoStageScreen(
     }
 }
 
-/** 24 格细粒度声纹热力条（紧凑版，直连端侧 24×125ms 真实概率数组）。 */
 @Composable
 private fun DemoMiniAudio24SlotBar(
     frameRiskMap: FloatArray,
@@ -721,7 +746,7 @@ private fun DemoMiniAudio24SlotBar(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(Color.Black.copy(alpha = 0.28f))
+            .background(Color.Black.copy(alpha = 0.30f))
             .padding(horizontal = 9.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -769,7 +794,6 @@ private fun DemoMiniAudio24SlotBar(
     }
 }
 
-/** 场景 2 AI 假画面柔和局部伪造光晕覆盖层（贴近手帐荧光批注风格，绝不刺眼）。 */
 @Composable
 private fun VisionForgeryGlowOverlay(modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
@@ -800,7 +824,6 @@ private fun VisionForgeryGlowOverlay(modifier: Modifier = Modifier) {
     }
 }
 
-/** 场景 3：仿聊天对话界面——同屏实时跑端侧 text_branch.onnx 对照“钓鱼补贴精准荧光圈词 vs 警方反诈科普零误圈”。 */
 @Composable
 private fun DemoChatCompareStagePage(
     phishReport: FullDetectionReport?,
@@ -823,7 +846,6 @@ private fun DemoChatCompareStagePage(
             ),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // 顶部语境复核状态横幅
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -860,7 +882,6 @@ private fun DemoChatCompareStagePage(
             }
         }
 
-        // 对照气泡 1：高危钓鱼养老补贴消息（精准荧光圈词！）
         val pTextRes = phishReport?.text
         val pRiskPct = ((pTextRes?.riskProb ?: 0f) * 100f).toInt()
         val pKeywords = pTextRes?.matchedClueWords.orEmpty()
@@ -935,7 +956,6 @@ private fun DemoChatCompareStagePage(
             }
         }
 
-        // 对照气泡 2：含相同高敏词但语境为“警方反诈科普”的正常消息（零误圈！）
         val sTextRes = safeReport?.text
         val sRiskPct = ((sTextRes?.riskProb ?: 0f) * 100f).toInt()
         val sFlagged = sTextRes?.riskFlagged == true
@@ -990,7 +1010,7 @@ private fun DemoChatCompareStagePage(
             ) {
                 JournalHighlightedText(
                     text = DEMO_CHAT_SAFE_EDU_TEXT,
-                    keywords = if (sFlagged) sTextRes?.matchedClueWords.orEmpty() else emptyList(),
+                    keywords = if (sFlagged && sTextRes != null) sTextRes.matchedClueWords else emptyList(),
                     fontSize = 14.sp,
                     lineHeight = 22.sp,
                     baseColor = Color(0xFF1E293B),
