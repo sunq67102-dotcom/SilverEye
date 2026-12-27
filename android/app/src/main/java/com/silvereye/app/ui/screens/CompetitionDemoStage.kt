@@ -2,6 +2,8 @@ package com.silvereye.app.ui.screens
 
 import android.content.Context
 import android.net.Uri
+import android.graphics.Matrix
+import android.view.TextureView
 import android.view.ViewGroup
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -62,8 +64,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.PlayerView
 import com.silvereye.app.accessibility.HapticAlertManager
 import com.silvereye.app.accessibility.JournalColors
 import com.silvereye.app.accessibility.JournalHighlightedText
@@ -181,6 +183,87 @@ internal fun SafeFrostedOverlayPill(
             .then(clickMod),
         contentAlignment = contentAlignment,
         content = content,
+    )
+}
+
+/**
+ * 基于原生 TextureView 的视频渲染层（完美兼容 Compose GraphicsLayer / Glasmio Backdrop 合成层，
+ * 彻底根治 SurfaceView 被离屏层遮挡导致的黑屏问题，并自动按 Center-Crop 铺满全屏无拉伸）。
+ */
+@Composable
+internal fun DemoTextureVideoSurface(
+    exoPlayer: ExoPlayer,
+    modifier: Modifier = Modifier,
+) {
+    var textureViewRef by remember { mutableStateOf<TextureView?>(null) }
+
+    fun applyCenterCropTransform(tv: TextureView, videoW: Int, videoH: Int) {
+        val vw = tv.width.toFloat()
+        val vh = tv.height.toFloat()
+        if (vw <= 0f || vh <= 0f || videoW <= 0 || videoH <= 0) return
+        val videoRatio = videoW.toFloat() / videoH.toFloat()
+        val viewRatio = vw / vh
+        val scaleX: Float
+        val scaleY: Float
+        if (videoRatio > viewRatio) {
+            scaleX = videoRatio / viewRatio
+            scaleY = 1f
+        } else {
+            scaleX = 1f
+            scaleY = viewRatio / videoRatio
+        }
+        val matrix = Matrix()
+        matrix.setScale(scaleX, scaleY, vw / 2f, vh / 2f)
+        tv.setTransform(matrix)
+    }
+
+    DisposableEffect(exoPlayer, textureViewRef) {
+        val tv = textureViewRef
+        val listener = object : Player.Listener {
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                tv?.let { applyCenterCropTransform(it, videoSize.width, videoSize.height) }
+            }
+        }
+        if (tv != null) {
+            exoPlayer.setVideoTextureView(tv)
+            exoPlayer.addListener(listener)
+            val vs = exoPlayer.videoSize
+            if (vs.width > 0 && vs.height > 0) {
+                applyCenterCropTransform(tv, vs.width, vs.height)
+            }
+        }
+        onDispose {
+            exoPlayer.removeListener(listener)
+            if (tv != null) {
+                exoPlayer.clearVideoTextureView(tv)
+            }
+        }
+    }
+
+    AndroidView(
+        factory = { ctx ->
+            TextureView(ctx).apply {
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+                isOpaque = false
+                addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                    val vs = exoPlayer.videoSize
+                    if (vs.width > 0 && vs.height > 0) {
+                        applyCenterCropTransform(this, vs.width, vs.height)
+                    }
+                }
+                textureViewRef = this
+            }
+        },
+        update = { tv ->
+            val vs = exoPlayer.videoSize
+            if (vs.width > 0 && vs.height > 0) {
+                applyCenterCropTransform(tv, vs.width, vs.height)
+            }
+        },
+        modifier = modifier,
     )
 }
 
@@ -351,17 +434,8 @@ fun CompetitionDemoStageScreen(
                             },
                     ) {
                         if (isCurrent) {
-                            AndroidView(
-                                factory = { ctx ->
-                                    PlayerView(ctx).apply {
-                                        player = exoPlayer
-                                        useController = false
-                                        layoutParams = ViewGroup.LayoutParams(
-                                            ViewGroup.LayoutParams.MATCH_PARENT,
-                                            ViewGroup.LayoutParams.MATCH_PARENT,
-                                        )
-                                    }
-                                },
+                            DemoTextureVideoSurface(
+                                exoPlayer = exoPlayer,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
@@ -1010,7 +1084,7 @@ private fun DemoChatCompareStagePage(
             ) {
                 JournalHighlightedText(
                     text = DEMO_CHAT_SAFE_EDU_TEXT,
-                    keywords = if (sFlagged && sTextRes != null) sTextRes.matchedClueWords else emptyList(),
+                    keywords = if (sFlagged) sTextRes.matchedClueWords else emptyList(),
                     fontSize = 14.sp,
                     lineHeight = 22.sp,
                     baseColor = Color(0xFF1E293B),

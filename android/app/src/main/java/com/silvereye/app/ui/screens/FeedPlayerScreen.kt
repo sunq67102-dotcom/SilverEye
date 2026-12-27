@@ -313,17 +313,8 @@ fun FeedPlayerScreen(
                         },
                 ) {
                     if (isCurrent) {
-                        AndroidView(
-                            factory = { ctx ->
-                                PlayerView(ctx).apply {
-                                    player = exoPlayer
-                                    useController = false
-                                    layoutParams = ViewGroup.LayoutParams(
-                                        ViewGroup.LayoutParams.MATCH_PARENT,
-                                        ViewGroup.LayoutParams.MATCH_PARENT,
-                                    )
-                                }
-                            },
+                        DemoTextureVideoSurface(
+                            exoPlayer = exoPlayer,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
